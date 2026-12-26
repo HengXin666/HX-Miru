@@ -26,6 +26,7 @@ Rectangle {
         id: grid
         anchors.fill: parent
         anchors.margins: Theme.space2
+        clip: true
         flow: GridView.FlowTopToBottom
         cellHeight: height
         cellWidth: Math.round((height - spacing) / aspect) + spacing
