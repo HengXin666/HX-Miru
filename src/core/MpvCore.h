@@ -1,0 +1,123 @@
+// libmpv handle with the player's defaults, observed properties as Qt signals; GUI thread only
+#pragma once
+
+#include <QImage>
+#include <QObject>
+#include <QVariantList>
+
+#include <atomic>
+#include <memory>
+
+struct mpv_handle;
+struct mpv_event;
+
+namespace miru {
+
+struct MpvOptions
+{
+    bool headless = false;      // vo=null, ao=null, no user config: tests and frame grabs
+    bool loadUserConfig = true; // config=yes, so ~/.config/mpv/mpv.conf applies
+    QString configDir;          // empty keeps mpv's default
+    QString stateDir;           // empty: $XDG_STATE_HOME/hx-miru, watch_later lives below it
+    QString hwdec = QStringLiteral("auto-safe");
+};
+
+// $XDG_STATE_HOME/hx-miru, else ~/.local/state/hx-miru
+QString miruStateDir();
+
+class MpvCore : public QObject
+{
+    Q_OBJECT
+
+public:
+    explicit MpvCore(const MpvOptions &options = {}, QObject *parent = nullptr);
+    ~MpvCore() override;
+
+    bool isValid() const { return bool(m_handle); }
+    // Shared so the render context can outlive this object until the render thread frees it
+    std::shared_ptr<mpv_handle> handle() const { return m_handle; }
+
+    QString path() const { return m_path; }
+    bool paused() const { return m_paused; }
+    double position() const { return m_position; }
+    double duration() const { return m_duration; }
+    double volume() const { return m_volume; }
+    bool muted() const { return m_muted; }
+    double speed() const { return m_speed; }
+    QString hwdec() const { return m_hwdec; }
+    QString hwdecCurrent() const { return m_hwdecCurrent; }
+    QString mediaTitle() const { return m_mediaTitle; }
+    bool eofReached() const { return m_eof; }
+    QVariantList audioTracks() const { return m_audioTracks; }
+    QVariantList subtitleTracks() const { return m_subtitleTracks; }
+    QVariantList videoTracks() const { return m_videoTracks; }
+    QVariantList chapters() const { return m_chapters; }
+    QVariantList bufferedRanges() const { return m_buffered; }
+
+    // Saves the current file's position (watch_later) before switching
+    void load(const QString &path);
+    void stop();
+    void setPaused(bool on);
+    void seek(double seconds, bool relative = false, bool exact = true);
+    void setVolume(double v);
+    void setMuted(bool on);
+    void setSpeed(double s);
+    void setHwdec(const QString &mode);
+    void stepFrame(bool backwards = false);
+    // type is "audio", "sub" or "video"; id < 0 turns the track off
+    void selectTrack(const QString &type, int id);
+    void addSubtitle(const QString &file, bool select = true);
+    void setPropertyString(const QString &name, const QString &value);
+    void command(const QStringList &args);
+    // Current frame, synchronously; subtitles burnt in when asked
+    QImage screenshot(bool withSubtitles = false);
+
+signals:
+    void pathChanged();
+    void pausedChanged();
+    void positionChanged();
+    void durationChanged();
+    void volumeChanged();
+    void mutedChanged();
+    void speedChanged();
+    void hwdecChanged();
+    void hwdecCurrentChanged();
+    void mediaTitleChanged();
+    void eofReachedChanged();
+    void tracksChanged();
+    void chaptersChanged();
+    void bufferedRangesChanged();
+    void fileLoaded();
+    void endFile(const QString &reason);
+    void errorOccurred(const QString &message);
+
+private:
+    void initHandle(const MpvOptions &options);
+    void observeAll();
+    void drainEvents();
+    void handleEvent(const mpv_event *event);
+    void handleProperty(quint64 id, const void *data);
+    void setTracks(const QVariantList &list);
+    static void onWakeup(void *ctx);
+
+    std::shared_ptr<mpv_handle> m_handle;
+    std::atomic_bool m_wakeupQueued{false};
+    QString m_path;
+    bool m_paused = false;
+    double m_position = 0;
+    double m_duration = 0;
+    double m_volume = 100;
+    bool m_muted = false;
+    double m_speed = 1;
+    QString m_hwdec;
+    QString m_hwdecCurrent;
+    QString m_mediaTitle;
+    bool m_eof = false;
+    QVariantList m_audioTracks;
+    QVariantList m_subtitleTracks;
+    QVariantList m_videoTracks;
+    QVariantList m_chapters;
+    QVariantList m_buffered;
+};
+
+} // namespace miru

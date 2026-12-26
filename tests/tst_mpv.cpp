@@ -1,0 +1,114 @@
+// libmpv loads, reports duration and tracks headless; enforced options hold; MpvItem compiles and constructs
+#include "MpvCore.h"
+#include "MpvItem.h"
+#include "testutil.h"
+
+#include <QSignalSpy>
+#include <QTemporaryDir>
+#include <QtTest>
+
+#include <mpv/client.h>
+
+class TstMpv : public QObject
+{
+    Q_OBJECT
+
+private:
+    QTemporaryDir m_tmp;
+    QString m_video;
+
+    static QString prop(miru::MpvCore &core, const char *name)
+    {
+        char *v = mpv_get_property_string(core.handle().get(), name);
+        const QString out = v ? QString::fromUtf8(v) : QString();
+        mpv_free(v);
+        return out;
+    }
+
+    miru::MpvOptions headless() const
+    {
+        miru::MpvOptions o;
+        o.headless = true;
+        o.stateDir = m_tmp.filePath("state");
+        return o;
+    }
+
+private slots:
+    void initTestCase()
+    {
+        QVERIFY(m_tmp.isValid());
+        m_video = m_tmp.filePath("tiny.mp4");
+        if (!testutil::makeVideo(m_video, 1.0))
+            m_video.clear();
+    }
+
+    void enforcedOptions()
+    {
+        miru::MpvCore core(headless());
+        QVERIFY(core.isValid());
+        QCOMPARE(prop(core, "sub-ass-override"), QStringLiteral("no"));
+        QCOMPARE(prop(core, "sub-auto"), QStringLiteral("fuzzy"));
+        QCOMPARE(prop(core, "hwdec"), QStringLiteral("auto-safe"));
+        QCOMPARE(prop(core, "keep-open"), QStringLiteral("yes"));
+        QVERIFY(QFileInfo(m_tmp.filePath("state/watch_later")).isDir());
+    }
+
+    void loadsAndReportsDuration()
+    {
+        if (m_video.isEmpty())
+            QSKIP("ffmpeg not available to make a test video");
+        miru::MpvCore core(headless());
+        QSignalSpy loaded(&core, &miru::MpvCore::fileLoaded);
+        core.load(m_video);
+        QVERIFY(loaded.wait(10000));
+        QTRY_VERIFY_WITH_TIMEOUT(core.duration() > 0, 5000);
+        QVERIFY2(qAbs(core.duration() - 1.0) < 0.1, qPrintable(QString::number(core.duration())));
+        QTRY_COMPARE_WITH_TIMEOUT(core.videoTracks().size(), 1, 5000);
+        QCOMPARE(core.path(), m_video);
+    }
+
+    void externalAssTrack()
+    {
+        if (m_video.isEmpty())
+            QSKIP("ffmpeg not available to make a test video");
+        const QString ass = m_tmp.filePath("tiny.ja.ass");
+        QVERIFY(testutil::touch(
+            ass, "[Script Info]\nScriptType: v4.00+\n\n[V4+ Styles]\n"
+                 "Format: Name, Fontname, Fontsize, PrimaryColour\nStyle: Default,Arial,20,&H00FFFFFF\n\n"
+                 "[Events]\nFormat: Layer, Start, End, Style, Text\n"
+                 "Dialogue: 0,0:00:00.00,0:00:01.00,Default,{\\k20}テ{\\k20}スト\n"));
+        miru::MpvCore core(headless());
+        QSignalSpy loaded(&core, &miru::MpvCore::fileLoaded);
+        core.load(m_video);
+        QVERIFY(loaded.wait(10000));
+        // sub-auto=fuzzy picks up tiny.ja.ass next to tiny.mp4
+        QTRY_VERIFY_WITH_TIMEOUT(!core.subtitleTracks().isEmpty(), 5000);
+        const QVariantMap t = core.subtitleTracks().first().toMap();
+        QVERIFY(t.value("external").toBool());
+        QCOMPARE(t.value("codec").toString(), QStringLiteral("ass"));
+    }
+
+    void itemConstructs()
+    {
+        miru::MpvItem item;
+        QVERIFY(item.core()->isValid());
+        QCOMPARE(item.paused(), false);
+        item.setPath(QString());
+        QVERIFY(item.subtitleTracks().isEmpty());
+    }
+
+    void itemWaitsForRenderContext()
+    {
+        // without a render context mpv would open the file with no video, so the load waits for one
+        miru::MpvItem item;
+        QSignalSpy loaded(&item, &miru::MpvItem::fileLoaded);
+        item.setPath(m_video);
+        QVERIFY(!loaded.wait(800));
+        item.onRendererReady();
+        QVERIFY(loaded.wait(5000));
+        QCOMPARE(item.path(), m_video);
+    }
+};
+
+QTEST_MAIN(TstMpv)
+#include "tst_mpv.moc"

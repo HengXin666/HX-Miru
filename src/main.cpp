@@ -1,0 +1,126 @@
+// hx-miru [file|dir]: image viewer and anime player. Options:
+//   --theme dark|light        start in this theme (saved for next time)
+//   --screenshot-dir DIR      with --screenshot-all: render viewer, grid, classify panel, player and anime list
+//   --screenshot-all          in dark and light to DIR/<theme>-<NN>-<name>.png, then quit
+//   --shot-data DIR           fixtures for the shots (scripts/shot-data.sh makes them)
+//   --bench-switch DIR        hold → through the images of DIR and print time to first pixels and to sharp
+#include "MiruTypes.h"
+#include "MpvItem.h"
+#include "ui/MiruApp.h"
+#include "ui/Shooter.h"
+#include "ui/SwitchBench.h"
+
+#include <HxUi/HxUi.h>
+
+#include <QCommandLineParser>
+#include <QDir>
+#include <QFileInfo>
+#include <QGuiApplication>
+#include <QQmlApplicationEngine>
+#include <QQuickWindow>
+
+#include <clocale>
+
+namespace {
+
+struct Cli
+{
+    miru::StartOptions start;
+    QString shotDir;
+    QString benchDir;
+    int benchSteps = 20;
+    int benchIntervalMs = 150;
+};
+
+Cli parseCli(const QGuiApplication &app)
+{
+    QCommandLineParser p;
+    p.setApplicationDescription(QStringLiteral("HX-Miru: image viewer and anime player"));
+    p.addHelpOption();
+    p.addVersionOption();
+    const QCommandLineOption theme(QStringLiteral("theme"), QStringLiteral("dark or light"), QStringLiteral("theme"));
+    const QCommandLineOption shotDir(QStringLiteral("screenshot-dir"), QStringLiteral("where shots go"),
+                                     QStringLiteral("dir"));
+    const QCommandLineOption shotAll(QStringLiteral("screenshot-all"), QStringLiteral("shoot every view and quit"));
+    const QCommandLineOption shotData(QStringLiteral("shot-data"), QStringLiteral("fixtures for the shots"),
+                                      QStringLiteral("dir"), QStringLiteral("/tmp/miru-shot"));
+    const QCommandLineOption bench(QStringLiteral("bench-switch"), QStringLiteral("key-hold benchmark over dir"),
+                                   QStringLiteral("dir"));
+    const QCommandLineOption steps(QStringLiteral("bench-steps"), QStringLiteral("steps"), QStringLiteral("n"),
+                                   QStringLiteral("20"));
+    const QCommandLineOption interval(QStringLiteral("bench-interval"), QStringLiteral("ms per step"),
+                                      QStringLiteral("ms"), QStringLiteral("150"));
+    p.addOptions({theme, shotDir, shotAll, shotData, bench, steps, interval});
+    p.addPositionalArgument(QStringLiteral("path"), QStringLiteral("image, video or directory to open"));
+    p.process(app);
+
+    Cli c;
+    if (!p.positionalArguments().isEmpty())
+        c.start.path = QFileInfo(p.positionalArguments().constFirst()).absoluteFilePath();
+    c.start.theme = p.value(theme);
+    c.start.shooting = p.isSet(shotAll) && p.isSet(shotDir);
+    c.start.shotDataDir = p.value(shotData);
+    c.shotDir = p.value(shotDir);
+    c.benchDir = p.value(bench);
+    c.benchSteps = p.value(steps).toInt();
+    c.benchIntervalMs = p.value(interval).toInt();
+    if (!c.benchDir.isEmpty())
+        c.start.path = QDir(c.benchDir).absolutePath();
+    return c;
+}
+
+// The shooter and the bench must not touch the user's state, progress or thumbnail cache
+void isolateState(const QString &tag)
+{
+    const QString base = QDir::temp().filePath(QStringLiteral("hx-miru-") + tag);
+    QDir().mkpath(base);
+    qputenv("XDG_STATE_HOME", QFile::encodeName(base + QStringLiteral("/state")));
+    if (qEnvironmentVariableIsEmpty("MIRU_KEEP_CACHE"))
+        qputenv("XDG_CACHE_HOME", QFile::encodeName(base + QStringLiteral("/cache")));
+}
+
+} // namespace
+
+int main(int argc, char *argv[])
+{
+    QGuiApplication app(argc, argv);
+    QGuiApplication::setApplicationName(QStringLiteral("hx-miru"));
+    QGuiApplication::setApplicationDisplayName(QStringLiteral("HX-Miru"));
+    QGuiApplication::setApplicationVersion(QStringLiteral(MIRU_VERSION));
+    QGuiApplication::setDesktopFileName(QStringLiteral("hx-miru"));
+    std::setlocale(LC_NUMERIC, "C"); // libmpv requires it, after QGuiApplication
+
+    const Cli cli = parseCli(app);
+    if (cli.start.shooting) {
+        isolateState(QStringLiteral("shooter"));
+        qputenv("HXUI_REDUCED_MOTION", "1"); // each shot is the end state
+    } else if (!cli.benchDir.isEmpty()) {
+        isolateState(QStringLiteral("bench"));
+    }
+
+    miru::MpvItem::requireOpenGL(); // before the first QQuickWindow
+    hxui::init(app);
+    miru::registerQmlTypes();
+    miru::MiruApp state(cli.start);
+    miru::MiruApp::setInstance(&state);
+
+    QQmlApplicationEngine engine;
+    miru::installImageProvider(&engine);
+    QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app, [] { QCoreApplication::exit(1); },
+                     Qt::QueuedConnection);
+    engine.loadFromModule("HxMiru.App", "Main");
+    if (engine.rootObjects().isEmpty())
+        return 1;
+    auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().constFirst());
+
+    if (cli.start.shooting) {
+        auto *shooter = new miru::Shooter(window, cli.shotDir, &app);
+        QObject::connect(shooter, &miru::Shooter::finished, &app, [](int fails) { QCoreApplication::exit(fails ? 2 : 0); });
+        shooter->start();
+    } else if (!cli.benchDir.isEmpty()) {
+        auto *bench = new miru::SwitchBench(window, cli.benchSteps, cli.benchIntervalMs, &app);
+        QObject::connect(bench, &miru::SwitchBench::finished, &app, [] { QCoreApplication::exit(0); });
+        bench->start();
+    }
+    return app.exec();
+}

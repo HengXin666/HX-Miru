@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=HX-Miru
+GenericName=Image Viewer and Video Player
+GenericName[zh_CN]=看图与番剧播放
+Comment=View images and play anime
+Comment[zh_CN]=查看图片, 播放番剧
+Exec=hx-miru %f
+TryExec=hx-miru
+Icon=hx-miru
+Terminal=false
+Categories=Graphics;Viewer;AudioVideo;Video;Player;Qt;
+Keywords=image;photo;viewer;video;anime;player;图片;看图;番剧;
+StartupWMClass=hx-miru
+MimeType=image/jpeg;image/png;image/gif;image/webp;image/bmp;image/tiff;image/svg+xml;image/jxl;image/avif;image/heif;image/heic;image/x-portable-pixmap;image/x-tga;image/vnd.microsoft.icon;video/x-matroska;video/mp4;video/webm;video/x-msvideo;video/quicktime;video/mpeg;video/x-flv;video/ogg;video/mp2t;video/x-ms-wmv;video/3gpp;inode/directory;

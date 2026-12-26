@@ -1,0 +1,192 @@
+#include "MpvItem.h"
+
+#include <QGuiApplication>
+#include <QOpenGLContext>
+#include <QOpenGLFramebufferObject>
+#include <QPointer>
+#include <QQuickOpenGLUtils>
+#include <QQuickWindow>
+
+#include <mpv/render_gl.h>
+
+#include <atomic>
+
+namespace miru {
+namespace {
+
+void *getProcAddress(void *, const char *name)
+{
+    QOpenGLContext *ctx = QOpenGLContext::currentContext();
+    return ctx ? reinterpret_cast<void *>(ctx->getProcAddress(name)) : nullptr;
+}
+
+// Lives on the render thread; owns the mpv render context and frees it before the handle goes away
+class MpvRenderer : public QQuickFramebufferObject::Renderer
+{
+public:
+    MpvRenderer(std::shared_ptr<mpv_handle> handle, MpvItem *item) : m_handle(std::move(handle)), m_item(item) {}
+
+    ~MpvRenderer() override
+    {
+        if (m_ctx)
+            mpv_render_context_free(m_ctx);
+    }
+
+    QOpenGLFramebufferObject *createFramebufferObject(const QSize &size) override
+    {
+        if (!m_ctx && m_handle)
+            initContext();
+        return new QOpenGLFramebufferObject(size);
+    }
+
+    void render() override
+    {
+        m_updateQueued = false;
+        if (!m_ctx)
+            return;
+        QOpenGLFramebufferObject *fbo = framebufferObject();
+        mpv_opengl_fbo target{static_cast<int>(fbo->handle()), fbo->width(), fbo->height(), 0};
+        int flipY = 0; // the item mirrors vertically instead
+        mpv_render_param params[] = {{MPV_RENDER_PARAM_OPENGL_FBO, &target},
+                                     {MPV_RENDER_PARAM_FLIP_Y, &flipY},
+                                     {MPV_RENDER_PARAM_INVALID, nullptr}};
+        mpv_render_context_render(m_ctx, params);
+        QQuickOpenGLUtils::resetOpenGLState();
+    }
+
+private:
+    void initContext()
+    {
+        mpv_opengl_init_params gl{&getProcAddress, nullptr};
+        const char *api = MPV_RENDER_API_TYPE_OPENGL;
+        std::vector<mpv_render_param> params{{MPV_RENDER_PARAM_API_TYPE, const_cast<char *>(api)},
+                                             {MPV_RENDER_PARAM_OPENGL_INIT_PARAMS, &gl}};
+        // The native display lets VAAPI and VDPAU hand frames to GL without a copy
+#if defined(QT_FEATURE_xcb) && QT_CONFIG(xcb)
+        if (auto *x11 = qGuiApp->nativeInterface<QNativeInterface::QX11Application>())
+            params.push_back({MPV_RENDER_PARAM_X11_DISPLAY, x11->display()});
+#endif
+#if defined(QT_FEATURE_wayland) && QT_CONFIG(wayland)
+        if (auto *wl = qGuiApp->nativeInterface<QNativeInterface::QWaylandApplication>())
+            params.push_back({MPV_RENDER_PARAM_WL_DISPLAY, wl->display()});
+#endif
+        params.push_back({MPV_RENDER_PARAM_INVALID, nullptr});
+        if (mpv_render_context_create(&m_ctx, m_handle.get(), params.data()) < 0) {
+            qWarning("mpv: render context creation failed");
+            m_ctx = nullptr;
+            return;
+        }
+        mpv_render_context_set_update_callback(m_ctx, &MpvRenderer::onUpdate, this);
+        // a file loaded before this point would open without video, so the item loads only now
+        QMetaObject::invokeMethod(
+            qGuiApp,
+            [item = m_item] {
+                if (item)
+                    item->onRendererReady();
+            },
+            Qt::QueuedConnection);
+    }
+
+    // From an mpv thread: ask the GUI thread for one repaint; repeats are folded until render() runs
+    static void onUpdate(void *ctx)
+    {
+        auto *self = static_cast<MpvRenderer *>(ctx);
+        if (self->m_updateQueued.exchange(true))
+            return;
+        QMetaObject::invokeMethod(
+            qGuiApp,
+            [item = self->m_item] {
+                if (item)
+                    item->update();
+            },
+            Qt::QueuedConnection);
+    }
+
+    std::shared_ptr<mpv_handle> m_handle;
+    QPointer<MpvItem> m_item;
+    mpv_render_context *m_ctx = nullptr;
+    std::atomic_bool m_updateQueued{false};
+};
+
+} // namespace
+
+MpvItem::MpvItem(QQuickItem *parent) : QQuickFramebufferObject(parent), m_core(new MpvCore({}, this))
+{
+    setMirrorVertically(true);
+    forwardSignals();
+}
+
+MpvItem::~MpvItem() = default;
+
+void MpvItem::requireOpenGL()
+{
+    QQuickWindow::setGraphicsApi(QSGRendererInterface::OpenGL);
+}
+
+QQuickFramebufferObject::Renderer *MpvItem::createRenderer() const
+{
+    // Runs on the render thread while the GUI thread is blocked, so taking the QPointer here is safe
+    return new MpvRenderer(m_core->handle(), const_cast<MpvItem *>(this));
+}
+
+void MpvItem::setPath(const QString &path)
+{
+    if (path == m_path)
+        return;
+    m_path = path;
+    emit pathChanged();
+    if (path.isEmpty())
+        m_core->stop();
+    else if (m_rendererReady)
+        m_core->load(path);
+    else
+        update(); // the first frame creates the render context, then onRendererReady() loads
+}
+
+void MpvItem::onRendererReady()
+{
+    if (m_rendererReady)
+        return;
+    m_rendererReady = true;
+    if (!m_path.isEmpty())
+        m_core->load(m_path);
+}
+
+void MpvItem::seek(double seconds, bool relative, bool exact)
+{
+    m_core->seek(seconds, relative, exact);
+}
+
+void MpvItem::stop()
+{
+    m_core->stop();
+}
+
+void MpvItem::forwardSignals()
+{
+    connect(m_core, &MpvCore::pathChanged, this, [this] {
+        // A playlist or redirect may switch files on its own
+        if (!m_core->path().isEmpty() && m_core->path() != m_path) {
+            m_path = m_core->path();
+            emit pathChanged();
+        }
+    });
+    connect(m_core, &MpvCore::pausedChanged, this, &MpvItem::pausedChanged);
+    connect(m_core, &MpvCore::positionChanged, this, &MpvItem::positionChanged);
+    connect(m_core, &MpvCore::durationChanged, this, &MpvItem::durationChanged);
+    connect(m_core, &MpvCore::volumeChanged, this, &MpvItem::volumeChanged);
+    connect(m_core, &MpvCore::mutedChanged, this, &MpvItem::mutedChanged);
+    connect(m_core, &MpvCore::speedChanged, this, &MpvItem::speedChanged);
+    connect(m_core, &MpvCore::hwdecChanged, this, &MpvItem::hwdecChanged);
+    connect(m_core, &MpvCore::hwdecCurrentChanged, this, &MpvItem::hwdecCurrentChanged);
+    connect(m_core, &MpvCore::mediaTitleChanged, this, &MpvItem::mediaTitleChanged);
+    connect(m_core, &MpvCore::eofReachedChanged, this, &MpvItem::eofReachedChanged);
+    connect(m_core, &MpvCore::tracksChanged, this, &MpvItem::tracksChanged);
+    connect(m_core, &MpvCore::chaptersChanged, this, &MpvItem::chaptersChanged);
+    connect(m_core, &MpvCore::bufferedRangesChanged, this, &MpvItem::bufferedRangesChanged);
+    connect(m_core, &MpvCore::fileLoaded, this, &MpvItem::fileLoaded);
+    connect(m_core, &MpvCore::endFile, this, &MpvItem::endFile);
+    connect(m_core, &MpvCore::errorOccurred, this, &MpvItem::errorOccurred);
+}
+
+} // namespace miru

@@ -1,0 +1,107 @@
+// Qt Quick item that plays video through libmpv's OpenGL render API; needs the OpenGL scene graph
+#pragma once
+
+#include "MpvCore.h"
+
+#include <QQuickFramebufferObject>
+
+namespace miru {
+
+class MpvItem : public QQuickFramebufferObject
+{
+    Q_OBJECT
+    Q_PROPERTY(QString path READ path WRITE setPath NOTIFY pathChanged)
+    Q_PROPERTY(bool paused READ paused WRITE setPaused NOTIFY pausedChanged)
+    Q_PROPERTY(double position READ position WRITE setPosition NOTIFY positionChanged)
+    Q_PROPERTY(double duration READ duration NOTIFY durationChanged)
+    Q_PROPERTY(double volume READ volume WRITE setVolume NOTIFY volumeChanged)
+    Q_PROPERTY(bool muted READ muted WRITE setMuted NOTIFY mutedChanged)
+    Q_PROPERTY(double speed READ speed WRITE setSpeed NOTIFY speedChanged)
+    Q_PROPERTY(QString hwdec READ hwdec WRITE setHwdec NOTIFY hwdecChanged)
+    Q_PROPERTY(QString hwdecCurrent READ hwdecCurrent NOTIFY hwdecCurrentChanged)
+    Q_PROPERTY(QString mediaTitle READ mediaTitle NOTIFY mediaTitleChanged)
+    Q_PROPERTY(bool eofReached READ eofReached NOTIFY eofReachedChanged)
+    Q_PROPERTY(QVariantList audioTracks READ audioTracks NOTIFY tracksChanged)
+    Q_PROPERTY(QVariantList subtitleTracks READ subtitleTracks NOTIFY tracksChanged)
+    Q_PROPERTY(QVariantList videoTracks READ videoTracks NOTIFY tracksChanged)
+    Q_PROPERTY(QVariantList chapters READ chapters NOTIFY chaptersChanged)
+    Q_PROPERTY(QVariantList bufferedRanges READ bufferedRanges NOTIFY bufferedRangesChanged)
+
+public:
+    explicit MpvItem(QQuickItem *parent = nullptr);
+    ~MpvItem() override;
+
+    // Call before the first QQuickWindow exists: the item renders only on the OpenGL scene graph
+    static void requireOpenGL();
+
+    Renderer *createRenderer() const override;
+    MpvCore *core() const { return m_core; }
+
+    QString path() const { return m_path; }
+    void setPath(const QString &path);
+    bool paused() const { return m_core->paused(); }
+    void setPaused(bool on) { m_core->setPaused(on); }
+    double position() const { return m_core->position(); }
+    void setPosition(double s) { m_core->seek(s, false, false); }
+    double duration() const { return m_core->duration(); }
+    double volume() const { return m_core->volume(); }
+    void setVolume(double v) { m_core->setVolume(v); }
+    bool muted() const { return m_core->muted(); }
+    void setMuted(bool on) { m_core->setMuted(on); }
+    double speed() const { return m_core->speed(); }
+    void setSpeed(double s) { m_core->setSpeed(s); }
+    QString hwdec() const { return m_core->hwdec(); }
+    void setHwdec(const QString &mode) { m_core->setHwdec(mode); }
+    QString hwdecCurrent() const { return m_core->hwdecCurrent(); }
+    QString mediaTitle() const { return m_core->mediaTitle(); }
+    bool eofReached() const { return m_core->eofReached(); }
+    QVariantList audioTracks() const { return m_core->audioTracks(); }
+    QVariantList subtitleTracks() const { return m_core->subtitleTracks(); }
+    QVariantList videoTracks() const { return m_core->videoTracks(); }
+    QVariantList chapters() const { return m_core->chapters(); }
+    QVariantList bufferedRanges() const { return m_core->bufferedRanges(); }
+
+    Q_INVOKABLE void play() { m_core->setPaused(false); }
+    Q_INVOKABLE void pause() { m_core->setPaused(true); }
+    Q_INVOKABLE void togglePause() { m_core->setPaused(!m_core->paused()); }
+    Q_INVOKABLE void seek(double seconds, bool relative = false, bool exact = true);
+    Q_INVOKABLE void stepFrame(bool backwards = false) { m_core->stepFrame(backwards); }
+    Q_INVOKABLE void selectTrack(const QString &type, int id) { m_core->selectTrack(type, id); }
+    Q_INVOKABLE void addSubtitle(const QString &file) { m_core->addSubtitle(file, true); }
+    Q_INVOKABLE void setOption(const QString &name, const QString &value) { m_core->setPropertyString(name, value); }
+    Q_INVOKABLE void command(const QStringList &args) { m_core->command(args); }
+    Q_INVOKABLE void stop();
+    // Current frame without subtitles
+    Q_INVOKABLE QImage screenshot() { return m_core->screenshot(false); }
+
+    // The render thread made its mpv render context; a path set before is loaded now
+    void onRendererReady();
+
+signals:
+    void pathChanged();
+    void pausedChanged();
+    void positionChanged();
+    void durationChanged();
+    void volumeChanged();
+    void mutedChanged();
+    void speedChanged();
+    void hwdecChanged();
+    void hwdecCurrentChanged();
+    void mediaTitleChanged();
+    void eofReachedChanged();
+    void tracksChanged();
+    void chaptersChanged();
+    void bufferedRangesChanged();
+    void fileLoaded();
+    void endFile(const QString &reason);
+    void errorOccurred(const QString &message);
+
+private:
+    void forwardSignals();
+
+    MpvCore *m_core;
+    QString m_path;
+    bool m_rendererReady = false;
+};
+
+} // namespace miru
