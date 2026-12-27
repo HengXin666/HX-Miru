@@ -1,0 +1,430 @@
+#include "MpvCore.h"
+
+#include "MpvNode.h"
+
+#include <QDir>
+#include <QFile>
+#include <QVariantMap>
+
+#include <mpv/client.h>
+
+#include <algorithm>
+#include <clocale>
+#include <cmath>
+
+namespace miru {
+namespace {
+
+enum Prop : quint64 {
+    PPath = 1,
+    PPause,
+    PTimePos,
+    PDuration,
+    PVolume,
+    PMute,
+    PSpeed,
+    PHwdec,
+    PHwdecCurrent,
+    PMediaTitle,
+    PEof,
+    PTrackList,
+    PChapterList,
+    PCacheState,
+    PDWidth,
+    PDHeight
+};
+
+struct Observed
+{
+    Prop id;
+    const char *name;
+    mpv_format format;
+};
+
+constexpr Observed kObserved[] = {
+    {PPath, "path", MPV_FORMAT_STRING},
+    {PPause, "pause", MPV_FORMAT_FLAG},
+    {PTimePos, "time-pos", MPV_FORMAT_DOUBLE},
+    {PDuration, "duration", MPV_FORMAT_DOUBLE},
+    {PVolume, "volume", MPV_FORMAT_DOUBLE},
+    {PMute, "mute", MPV_FORMAT_FLAG},
+    {PSpeed, "speed", MPV_FORMAT_DOUBLE},
+    {PHwdec, "hwdec", MPV_FORMAT_STRING},
+    {PHwdecCurrent, "hwdec-current", MPV_FORMAT_STRING},
+    {PMediaTitle, "media-title", MPV_FORMAT_STRING},
+    {PEof, "eof-reached", MPV_FORMAT_FLAG},
+    {PTrackList, "track-list", MPV_FORMAT_NODE},
+    {PChapterList, "chapter-list", MPV_FORMAT_NODE},
+    {PCacheState, "demuxer-cache-state", MPV_FORMAT_NODE},
+    {PDWidth, "dwidth", MPV_FORMAT_INT64},
+    {PDHeight, "dheight", MPV_FORMAT_INT64},
+};
+
+void setOpt(mpv_handle *h, const char *name, const QString &value)
+{
+    if (mpv_set_option_string(h, name, value.toUtf8().constData()) < 0)
+        qWarning("mpv: cannot set %s=%s", name, qPrintable(value));
+}
+
+QVariantMap trackEntry(const QVariantMap &t)
+{
+    QString label = t.value(QStringLiteral("title")).toString();
+    const QString lang = t.value(QStringLiteral("lang")).toString();
+    if (label.isEmpty())
+        label = lang;
+    if (label.isEmpty())
+        label = QStringLiteral("#") + t.value(QStringLiteral("id")).toString();
+    else if (!lang.isEmpty() && label != lang)
+        label += QStringLiteral(" [") + lang + u']';
+    return {{QStringLiteral("id"), t.value(QStringLiteral("id"))},
+            {QStringLiteral("label"), label},
+            {QStringLiteral("title"), t.value(QStringLiteral("title"))},
+            {QStringLiteral("lang"), lang},
+            {QStringLiteral("codec"), t.value(QStringLiteral("codec"))},
+            {QStringLiteral("selected"), t.value(QStringLiteral("selected")).toBool()},
+            {QStringLiteral("external"), t.value(QStringLiteral("external")).toBool()},
+            {QStringLiteral("default"), t.value(QStringLiteral("default")).toBool()},
+            {QStringLiteral("forced"), t.value(QStringLiteral("forced")).toBool()}};
+}
+
+QString endReason(int reason)
+{
+    switch (reason) {
+    case MPV_END_FILE_REASON_EOF: return QStringLiteral("eof");
+    case MPV_END_FILE_REASON_STOP: return QStringLiteral("stop");
+    case MPV_END_FILE_REASON_QUIT: return QStringLiteral("quit");
+    case MPV_END_FILE_REASON_ERROR: return QStringLiteral("error");
+    default: return QStringLiteral("redirect");
+    }
+}
+
+} // namespace
+
+QString miruStateDir()
+{
+    QString base = qEnvironmentVariable("XDG_STATE_HOME");
+    if (base.isEmpty() || !QDir::isAbsolutePath(base))
+        base = QDir::homePath() + QStringLiteral("/.local/state");
+    return base + QStringLiteral("/hx-miru");
+}
+
+MpvCore::MpvCore(const MpvOptions &options, QObject *parent) : QObject(parent)
+{
+    // libmpv refuses to start under a locale whose decimal point is not '.'
+    std::setlocale(LC_NUMERIC, "C");
+    initHandle(options);
+}
+
+MpvCore::~MpvCore()
+{
+    if (m_handle)
+        mpv_set_wakeup_callback(m_handle.get(), nullptr, nullptr);
+}
+
+void MpvCore::initHandle(const MpvOptions &o)
+{
+    mpv_handle *raw = mpv_create();
+    if (!raw) {
+        qWarning("mpv: mpv_create failed");
+        return;
+    }
+    // mpv_terminate_destroy writes watch_later when save-position-on-quit is on
+    std::shared_ptr<mpv_handle> h(raw, [](mpv_handle *p) { mpv_terminate_destroy(p); });
+    const QString state = o.stateDir.isEmpty() ? miruStateDir() : o.stateDir;
+    QDir().mkpath(state + QStringLiteral("/watch_later"));
+    // Defaults before init, so the user's mpv.conf can override them
+    setOpt(raw, "config", o.loadUserConfig && !o.headless ? QStringLiteral("yes") : QStringLiteral("no"));
+    if (!o.configDir.isEmpty())
+        setOpt(raw, "config-dir", o.configDir);
+    setOpt(raw, "hwdec", o.hwdec);
+    setOpt(raw, "sub-auto", QStringLiteral("fuzzy"));
+    // without a default-flagged track or an slang match mpv would leave the only subtitle track off
+    setOpt(raw, "subs-fallback", QStringLiteral("yes"));
+    setOpt(raw, "keep-open", QStringLiteral("yes"));
+    setOpt(raw, "idle", QStringLiteral("yes"));
+    setOpt(raw, "save-position-on-quit", o.headless ? QStringLiteral("no") : QStringLiteral("yes"));
+    setOpt(raw, "watch-later-dir", state + QStringLiteral("/watch_later"));
+    if (o.headless)
+        setOpt(raw, "ao", QStringLiteral("null"));
+    if (mpv_initialize(raw) < 0) {
+        qWarning("mpv: mpv_initialize failed");
+        return;
+    }
+    // Enforced after the config file: rendering goes through us, ASS keeps its own styling, no mpv UI or keys
+    for (const auto &[name, value] :
+         {std::pair{"vo", o.headless ? "null" : "libmpv"}, std::pair{"sub-ass-override", "no"},
+          std::pair{"input-default-bindings", "no"}, std::pair{"input-vo-keyboard", "no"}, std::pair{"osc", "no"}})
+        mpv_set_property_string(raw, name, value);
+    // Lifting subtitles above the player bar: sub-ass-override=scale lets libass take sub-pos (its line position,
+    // which only moves bottom-aligned events up; signs, \pos and styling stay as authored) and sub-scale, so it
+    // is used only while sub-scale is 1. At sub-pos=100 it renders the same pixels as "no".
+    double subScale = 1.0;
+    mpv_get_property(raw, "sub-scale", MPV_FORMAT_DOUBLE, &subScale);
+    if (!o.headless && std::abs(subScale - 1.0) < 1e-6) {
+        mpv_set_property_string(raw, "sub-ass-override", "scale");
+        mpv_set_property_string(raw, "sub-pos", "100");
+        m_subLift = true;
+    }
+    mpv_request_log_messages(raw, "warn");
+    m_handle = std::move(h);
+    observeAll();
+    mpv_set_wakeup_callback(raw, &MpvCore::onWakeup, this);
+}
+
+void MpvCore::observeAll()
+{
+    for (const Observed &o : kObserved)
+        mpv_observe_property(m_handle.get(), o.id, o.name, o.format);
+}
+
+void MpvCore::onWakeup(void *ctx)
+{
+    // From an mpv thread: queue one drain at a time on the GUI thread
+    auto *self = static_cast<MpvCore *>(ctx);
+    if (!self->m_wakeupQueued.exchange(true))
+        QMetaObject::invokeMethod(self, &MpvCore::drainEvents, Qt::QueuedConnection);
+}
+
+void MpvCore::drainEvents()
+{
+    m_wakeupQueued = false;
+    if (!m_handle)
+        return;
+    while (true) {
+        const mpv_event *ev = mpv_wait_event(m_handle.get(), 0);
+        if (!ev || ev->event_id == MPV_EVENT_NONE)
+            break;
+        handleEvent(ev);
+    }
+}
+
+void MpvCore::handleEvent(const mpv_event *ev)
+{
+    switch (ev->event_id) {
+    case MPV_EVENT_PROPERTY_CHANGE: {
+        const auto *p = static_cast<const mpv_event_property *>(ev->data);
+        handleProperty(ev->reply_userdata, p->format == MPV_FORMAT_NONE ? nullptr : p->data);
+        break;
+    }
+    case MPV_EVENT_FILE_LOADED: emit fileLoaded(); break;
+    case MPV_EVENT_END_FILE: {
+        const auto *e = static_cast<const mpv_event_end_file *>(ev->data);
+        if (e->reason == MPV_END_FILE_REASON_ERROR)
+            emit errorOccurred(QString::fromUtf8(mpv_error_string(e->error)));
+        emit endFile(endReason(e->reason));
+        break;
+    }
+    case MPV_EVENT_LOG_MESSAGE: {
+        const auto *m = static_cast<const mpv_event_log_message *>(ev->data);
+        qWarning("mpv[%s] %s", m->prefix, QByteArray(m->text).trimmed().constData());
+        break;
+    }
+    default: break;
+    }
+}
+
+void MpvCore::handleProperty(quint64 id, const void *data)
+{
+    const auto str = [data] { return data ? QString::fromUtf8(*static_cast<char *const *>(data)) : QString(); };
+    const auto flag = [data] { return data && *static_cast<const int *>(data) != 0; };
+    const auto dbl = [data] { return data ? *static_cast<const double *>(data) : 0.0; };
+    const auto node = [data] { return nodeToVariant(static_cast<const mpv_node *>(data)); };
+    switch (Prop(id)) {
+    case PPath:
+        m_path = str();
+        emit pathChanged();
+        break;
+    case PPause:
+        m_paused = flag();
+        emit pausedChanged();
+        break;
+    case PTimePos:
+        m_position = dbl();
+        emit positionChanged();
+        break;
+    case PDuration:
+        m_duration = dbl();
+        emit durationChanged();
+        break;
+    case PVolume:
+        m_volume = dbl();
+        emit volumeChanged();
+        break;
+    case PMute:
+        m_muted = flag();
+        emit mutedChanged();
+        break;
+    case PSpeed:
+        m_speed = data ? dbl() : 1.0;
+        emit speedChanged();
+        break;
+    case PHwdec:
+        m_hwdec = str();
+        emit hwdecChanged();
+        break;
+    case PHwdecCurrent:
+        m_hwdecCurrent = str();
+        emit hwdecCurrentChanged();
+        break;
+    case PMediaTitle:
+        m_mediaTitle = str();
+        emit mediaTitleChanged();
+        break;
+    case PEof:
+        m_eof = flag();
+        emit eofReachedChanged();
+        break;
+    case PTrackList: setTracks(node().toList()); break;
+    case PChapterList:
+        m_chapters = node().toList();
+        emit chaptersChanged();
+        break;
+    case PDWidth:
+    case PDHeight: {
+        const qint64 v = data ? *static_cast<const qint64 *>(data) : 0;
+        QSize s = m_videoSize;
+        if (Prop(id) == PDWidth)
+            s.setWidth(int(v));
+        else
+            s.setHeight(int(v));
+        if (s != m_videoSize) {
+            m_videoSize = s;
+            emit videoSizeChanged();
+        }
+        break;
+    }
+    case PCacheState:
+        m_buffered = node().toMap().value(QStringLiteral("seekable-ranges")).toList();
+        emit bufferedRangesChanged();
+        break;
+    }
+}
+
+void MpvCore::setTracks(const QVariantList &list)
+{
+    m_audioTracks.clear();
+    m_subtitleTracks.clear();
+    m_videoTracks.clear();
+    for (const QVariant &v : list) {
+        const QVariantMap t = v.toMap();
+        const QString type = t.value(QStringLiteral("type")).toString();
+        QVariantList *target = type == u"audio"   ? &m_audioTracks
+                               : type == u"sub"   ? &m_subtitleTracks
+                               : type == u"video" ? &m_videoTracks
+                                                  : nullptr;
+        if (target)
+            target->append(trackEntry(t));
+    }
+    emit tracksChanged();
+}
+
+void MpvCore::command(const QStringList &args)
+{
+    if (!m_handle || args.isEmpty())
+        return;
+    QList<QByteArray> utf8;
+    utf8.reserve(args.size());
+    std::vector<const char *> argv;
+    for (const QString &a : args)
+        argv.push_back(utf8.emplace_back(a.toUtf8()).constData());
+    argv.push_back(nullptr);
+    mpv_command_async(m_handle.get(), 0, argv.data());
+}
+
+void MpvCore::setPropertyString(const QString &name, const QString &value)
+{
+    if (!m_handle)
+        return;
+    const QByteArray v = value.toUtf8();
+    const char *s = v.constData();
+    mpv_set_property_async(m_handle.get(), 0, name.toUtf8().constData(), MPV_FORMAT_STRING, &s);
+}
+
+void MpvCore::load(const QString &path)
+{
+    if (!m_path.isEmpty())
+        command({QStringLiteral("write-watch-later-config")});
+    command({QStringLiteral("loadfile"), path, QStringLiteral("replace")});
+}
+
+void MpvCore::stop()
+{
+    if (!m_path.isEmpty())
+        command({QStringLiteral("write-watch-later-config")});
+    command({QStringLiteral("stop")});
+}
+
+void MpvCore::setSubtitleLift(double fraction)
+{
+    if (!m_subLift)
+        return;
+    // libass line position in percent of the video height, 100 = as authored
+    const int pos = int(std::lround(100.0 - std::clamp(fraction, 0.0, 0.5) * 100.0));
+    if (pos == m_subPos)
+        return;
+    m_subPos = pos;
+    setPropertyString(QStringLiteral("sub-pos"), QString::number(pos));
+}
+
+void MpvCore::setPaused(bool on)
+{
+    setPropertyString(QStringLiteral("pause"), on ? QStringLiteral("yes") : QStringLiteral("no"));
+}
+
+void MpvCore::seek(double seconds, bool relative, bool exact)
+{
+    const QString mode = QString(relative ? QStringLiteral("relative") : QStringLiteral("absolute")) +
+                         (exact ? QStringLiteral("+exact") : QStringLiteral("+keyframes"));
+    command({QStringLiteral("seek"), QString::number(seconds, 'f', 3), mode});
+}
+
+void MpvCore::setVolume(double v)
+{
+    setPropertyString(QStringLiteral("volume"), QString::number(std::clamp(v, 0.0, 150.0), 'f', 1));
+}
+
+void MpvCore::setMuted(bool on)
+{
+    setPropertyString(QStringLiteral("mute"), on ? QStringLiteral("yes") : QStringLiteral("no"));
+}
+
+void MpvCore::setSpeed(double s)
+{
+    setPropertyString(QStringLiteral("speed"), QString::number(std::clamp(s, 0.01, 100.0), 'f', 3));
+}
+
+void MpvCore::setHwdec(const QString &mode)
+{
+    setPropertyString(QStringLiteral("hwdec"), mode);
+}
+
+void MpvCore::stepFrame(bool backwards)
+{
+    command({backwards ? QStringLiteral("frame-back-step") : QStringLiteral("frame-step")});
+}
+
+void MpvCore::selectTrack(const QString &type, int id)
+{
+    const QString prop = type == u"audio"   ? QStringLiteral("aid")
+                         : type == u"video" ? QStringLiteral("vid")
+                                            : QStringLiteral("sid");
+    setPropertyString(prop, id < 0 ? QStringLiteral("no") : QString::number(id));
+}
+
+void MpvCore::addSubtitle(const QString &file, bool select)
+{
+    command({QStringLiteral("sub-add"), file, select ? QStringLiteral("select") : QStringLiteral("auto")});
+}
+
+QImage MpvCore::screenshot(bool withSubtitles)
+{
+    if (!m_handle)
+        return {};
+    const char *args[] = {"screenshot-raw", withSubtitles ? "subtitles" : "video", nullptr};
+    NodeGuard result;
+    if (mpv_command_ret(m_handle.get(), args, &result.node) < 0)
+        return {};
+    return screenshotNodeToImage(&result.node);
+}
+
+} // namespace miru

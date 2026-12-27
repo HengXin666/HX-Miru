@@ -1,0 +1,207 @@
+#include "Thumbnailer.h"
+
+#include "ImageDecoder.h"
+#include "MediaTypes.h"
+#include "MpvFrameGrab.h"
+
+#include <QFileInfo>
+#include <QMimeDatabase>
+#include <QProcess>
+#include <QStandardPaths>
+#include <QTemporaryDir>
+
+namespace miru {
+namespace {
+
+constexpr int kProcessTimeoutMs = 20000;
+
+bool runTool(const QString &program, const QStringList &args, QByteArray *out, QString *error)
+{
+    QProcess proc;
+    proc.setProcessChannelMode(QProcess::SeparateChannels);
+    proc.start(program, args, QIODevice::ReadOnly);
+    if (!proc.waitForStarted(kProcessTimeoutMs) || !proc.waitForFinished(kProcessTimeoutMs)) {
+        proc.kill();
+        proc.waitForFinished(1000);
+        *error = program + QStringLiteral(" timed out");
+        return false;
+    }
+    if (proc.exitStatus() != QProcess::NormalExit || proc.exitCode() != 0) {
+        *error = QString::fromUtf8(proc.readAllStandardError()).trimmed();
+        return false;
+    }
+    if (out)
+        *out = proc.readAllStandardOutput();
+    return true;
+}
+
+QImage viaFfmpegThumbnailer(const QString &path, int edge, QString *error)
+{
+    QTemporaryDir tmp;
+    const QString out = tmp.filePath(QStringLiteral("t.png"));
+    const QStringList args{QStringLiteral("-i"), path,
+                           QStringLiteral("-o"), out,
+                           QStringLiteral("-s"), QString::number(edge),
+                           QStringLiteral("-t"), QStringLiteral("10%"),
+                           QStringLiteral("-c"), QStringLiteral("png")};
+    if (!runTool(QStringLiteral("ffmpegthumbnailer"), args, nullptr, error))
+        return {};
+    return QImage(out);
+}
+
+QImage viaFfmpeg(const QString &path, int edge, QString *error)
+{
+    QByteArray duration;
+    const QStringList probe{QStringLiteral("-v"),
+                            QStringLiteral("error"),
+                            QStringLiteral("-show_entries"),
+                            QStringLiteral("format=duration"),
+                            QStringLiteral("-of"),
+                            QStringLiteral("csv=p=0"),
+                            path};
+    double seconds = 0;
+    if (runTool(QStringLiteral("ffprobe"), probe, &duration, error))
+        seconds = duration.trimmed().toDouble() * 0.1;
+    const QString scale = QStringLiteral("scale=%1:%1:force_original_aspect_ratio=decrease").arg(edge);
+    const QStringList args{QStringLiteral("-v"),        QStringLiteral("error"),
+                           QStringLiteral("-ss"),       QString::number(seconds, 'f', 3),
+                           QStringLiteral("-i"),        path,
+                           QStringLiteral("-frames:v"), QStringLiteral("1"),
+                           QStringLiteral("-vf"),       scale,
+                           QStringLiteral("-f"),        QStringLiteral("image2pipe"),
+                           QStringLiteral("-vcodec"),   QStringLiteral("png"),
+                           QStringLiteral("-")};
+    QByteArray png;
+    if (!runTool(QStringLiteral("ffmpeg"), args, &png, error))
+        return {};
+    return QImage::fromData(png, "PNG");
+}
+
+QImage scaledToEdge(const QImage &img, int edge)
+{
+    if (img.isNull() || (img.width() <= edge && img.height() <= edge))
+        return img;
+    return img.scaled(edge, edge, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+}
+
+} // namespace
+
+Thumbnailer::Thumbnailer(QObject *parent) : QObject(parent)
+{
+    m_pool.setMaxThreadCount(2);
+    m_pool.setObjectName(QStringLiteral("miru-thumbs"));
+}
+
+Thumbnailer::~Thumbnailer()
+{
+    m_pool.clear();
+    m_pool.waitForDone();
+}
+
+void Thumbnailer::setMaxConcurrency(int n)
+{
+    n = std::clamp(n, 1, 16);
+    if (n == m_pool.maxThreadCount())
+        return;
+    m_pool.setMaxThreadCount(n);
+    emit maxConcurrencyChanged();
+}
+
+Thumbnailer::VideoTool Thumbnailer::resolveTool(VideoTool tool)
+{
+    if (tool != VideoTool::Auto)
+        return tool;
+    static const VideoTool found = [] {
+        if (!QStandardPaths::findExecutable(QStringLiteral("ffmpegthumbnailer")).isEmpty())
+            return VideoTool::FfmpegThumbnailer;
+        if (!QStandardPaths::findExecutable(QStringLiteral("ffmpeg")).isEmpty())
+            return VideoTool::Ffmpeg;
+        return VideoTool::Mpv;
+    }();
+    return found;
+}
+
+QImage Thumbnailer::videoFrame(const QString &path, int edge, VideoTool tool, QString *error)
+{
+    switch (resolveTool(tool)) {
+    case VideoTool::FfmpegThumbnailer: return viaFfmpegThumbnailer(path, edge, error);
+    case VideoTool::Ffmpeg: return viaFfmpeg(path, edge, error);
+    default: return scaledToEdge(MpvFrameGrab::grabAtFraction(path, 0.1, error), edge);
+    }
+}
+
+QImage Thumbnailer::loadOrCreate(const QString &path, thumbs::Flavor flavor, VideoTool tool, QString *error)
+{
+    const int edge = int(flavor);
+    // Any fresh flavor at least this big will do, so Dolphin's thumbnails are reused
+    for (thumbs::Flavor f :
+         {thumbs::Flavor::Normal, thumbs::Flavor::Large, thumbs::Flavor::XLarge, thumbs::Flavor::XXLarge}) {
+        if (int(f) < edge)
+            continue;
+        const QString tp = thumbs::thumbnailPath(path, f);
+        if (QFileInfo::exists(tp) && thumbs::isFresh(tp, path))
+            return scaledToEdge(QImage(tp), edge);
+    }
+    if (QFileInfo::exists(thumbs::failPath(path)) && thumbs::isFresh(thumbs::failPath(path), path)) {
+        *error = QStringLiteral("thumbnail failed before");
+        return {};
+    }
+    const MediaKind kind = kindOf(path);
+    QImage img;
+    if (kind == MediaKind::Image)
+        img = decoder::decodeFit(path, QSize(edge, edge)).image;
+    else if (kind == MediaKind::Video)
+        img = videoFrame(path, edge, tool, error);
+    if (img.isNull()) {
+        if (error->isEmpty())
+            *error = QStringLiteral("cannot thumbnail ") + path;
+        thumbs::saveFailure(path);
+        return {};
+    }
+    static const QMimeDatabase mimeDb;
+    thumbs::save(img, path, flavor, mimeDb.mimeTypeForFile(path, QMimeDatabase::MatchExtension).name());
+    return img;
+}
+
+TicketPtr Thumbnailer::request(const QString &path, QSize requested, ImageTicket::Callback cb)
+{
+    auto ticket = std::make_shared<ImageTicket>(std::move(cb));
+    const int edge = requested.isValid() ? std::max(requested.width(), requested.height()) : 256;
+    const thumbs::Flavor flavor = thumbs::flavorFor(edge);
+    const QString key = QString::number(int(flavor)) + u'|' + path;
+    {
+        std::lock_guard lock(m_mutex);
+        auto it = m_inflight.find(key);
+        if (it != m_inflight.end()) {
+            it->push_back(ticket);
+            return ticket;
+        }
+        m_inflight.insert(key, {ticket});
+    }
+    const VideoTool tool = m_videoTool;
+    m_pool.start([this, key, path, flavor, tool] {
+        {
+            // Scrolled out of view before a worker got to it
+            std::lock_guard lock(m_mutex);
+            const auto &w = m_inflight[key];
+            if (std::none_of(w.begin(), w.end(), [](const TicketPtr &t) { return !t->cancelled(); })) {
+                m_inflight.remove(key);
+                return;
+            }
+        }
+        QString error;
+        const QImage img = loadOrCreate(path, flavor, tool, &error);
+        std::vector<TicketPtr> waiters;
+        {
+            std::lock_guard lock(m_mutex);
+            waiters = m_inflight.take(key);
+        }
+        for (const TicketPtr &t : waiters)
+            t->deliver(img, error);
+        if (!img.isNull())
+            emit thumbnailReady(path, thumbs::thumbnailPath(path, flavor));
+    });
+    return ticket;
+}
+
+} // namespace miru

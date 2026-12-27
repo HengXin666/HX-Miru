@@ -1,0 +1,131 @@
+// Shot script for --screenshot-all: which view each shot shows, over the fixtures in App.shotDataDir
+import QtQuick
+import HxUi
+import HxMiru.App
+
+QtObject {
+    id: shots
+    required property var win
+    readonly property string data: App.shotDataDir
+    property Timer later: Timer { property var job; onTriggered: job() }
+
+    function list() {
+        const views = [
+            { name: "viewer", wait: 1600 },
+            { name: "viewer-info", wait: 1200 },
+            { name: "grid", wait: 1800 },
+            { name: "classify", wait: 1200 },
+            { name: "player", wait: 7000 },
+            { name: "player-clean", wait: 8000 },
+            { name: "player-seek", wait: 8000, hoverAt: 5000 },
+            { name: "player-osd", wait: 7000 },
+            { name: "player-episodes", wait: 7000 },
+            { name: "player-speed", wait: 7000 },
+            { name: "player-upnext", wait: 8000 },
+            { name: "anime", wait: 2200 }
+        ];
+        const out = [];
+        ["dark", "light"].forEach((theme, t) => views.forEach((v, i) => {
+            const o = { file: theme + "-" + String(t * views.length + i + 1).padStart(2, "0") + "-" + v.name, theme: theme,
+                        view: v.name, wait: v.wait };
+            if (v.hoverAt !== undefined)
+                o.hoverAt = v.hoverAt;
+            out.push(o);
+        }));
+        return out;
+    }
+    function after(ms, job) {
+        later.stop();
+        later.interval = ms;
+        later.job = job;
+        later.start();
+    }
+    function prepare(s) {
+        Theme.mode = s.theme;
+        win.clearToasts();
+        win.viewer.infoShown = false;
+        switch (s.view) {
+        case "viewer":
+        case "viewer-info":
+            win.showImage(data + "/photos/03-晚霞.jpg");
+            win.viewer.infoShown = s.view === "viewer-info";
+            break;
+        case "grid":
+            win.openFolder(data + "/photos");
+            after(600, () => { win.grid.grid.select(1, 0); win.grid.grid.select(4, Qt.ControlModifier); win.grid.grid.select(6, Qt.ControlModifier); });
+            break;
+        case "classify":
+            win.openFolder(data + "/mixed");
+            after(400, () => win.classify.show(data + "/mixed"));
+            break;
+        case "player":
+        case "player-clean":
+        case "player-seek":
+        case "player-osd":
+        case "player-episodes":
+        case "player-speed":
+        case "player-upnext":
+            preparePlayer(s.view);
+            break;
+        case "anime":
+            App.animeRoot = data + "/anime";
+            win.showAnime();
+            break;
+        }
+    }
+    // the 30 s episode paused on a frame with all three ASS styles (6.2 s), or near its end for the up-next chip
+    function preparePlayer(view) {
+        const show = data + "/anime/魔法少女テスト/";
+        win.shotHover = Qt.point(-1, -1);
+        win.playVideo(show + "[Miru] 魔法少女テスト - 01 [1080p].mkv");
+        const p = win.player;
+        p.shotHold = true;
+        p.holdWhilePaused = true;
+        p.osd.timeout = 20000;
+        p.library.markFinished(show + "[Miru] 魔法少女テスト - 02 [1080p].mkv", true);
+        const target = view === "player-upnext" ? 26.5 : 6.2;
+        // on mpv's state, not fixed delays: loaded (and its resume seek done), then paused on the target frame
+        let tries = 0;
+        const settle = () => {
+            if (++tries < 40 && p.mpv.duration <= 0) { after(150, settle); return; }
+            p.mpv.pause();
+            p.mpv.seek(target, false, true);
+            p.osd.hide();
+            p.overlay.wake();
+            const landed = () => {
+                if (++tries < 60 && Math.abs(p.mpv.position - target) > 0.1) { after(150, landed); return; }
+                after(400, () => act(view));
+            };
+            after(300, landed);
+        };
+        after(800, settle);
+    }
+    function act(view) {
+        const p = win.player;
+        if (view === "player-clean") {
+            p.shotHold = false;
+            p.holdWhilePaused = false;
+            p.overlay.hide();
+        } else if (view === "player-seek") {
+            const sb = p.bar.seekBar;
+            win.shotHover = sb.mapToItem(null, sb.width * 0.42, sb.height / 2);
+        } else if (view === "player-osd") {
+            p.setVolume(60);
+        } else if (view === "player-episodes") {
+            p.episodePopup.open();
+        } else if (view === "player-speed") {
+            p.bar.openPopup("speed");
+        }
+    }
+    function finish(s) {
+        if (s.view === "classify")
+            win.classify.close();
+        if (s.view.startsWith("player")) {
+            win.player.bar.closePopups();
+            win.player.episodePopup.close();
+            win.player.osd.hide();
+            win.player.saveProgress();
+            win.back();
+        }
+    }
+}

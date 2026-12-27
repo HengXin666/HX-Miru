@@ -1,0 +1,117 @@
+// App glue: start mode by path, trash with undo, ThumbnailGrid roles over a DirModel, anime shelf labels
+#include "AnimeLibrary.h"
+#include "AnimeShelf.h"
+#include "DirModel.h"
+#include "MediaListModel.h"
+#include "MiruApp.h"
+
+#include <QFile>
+#include <QSignalSpy>
+#include <QTemporaryDir>
+#include <QtTest>
+
+namespace {
+
+bool touch(const QString &path, const QByteArray &data = "x")
+{
+    QFile f(path);
+    return f.open(QIODevice::WriteOnly) && f.write(data) == data.size();
+}
+
+} // namespace
+
+class TstUi : public QObject
+{
+    Q_OBJECT
+    QTemporaryDir m_tmp;
+
+private slots:
+    void initTestCase()
+    {
+        QVERIFY(m_tmp.isValid());
+        qputenv("LC_ALL", "en_US.UTF-8"); // natural sort needs a real collation locale
+        qputenv("XDG_DATA_HOME", QFile::encodeName(m_tmp.filePath("data"))); // trash lives below it
+        qputenv("XDG_STATE_HOME", QFile::encodeName(m_tmp.filePath("state")));
+        QDir().mkpath(m_tmp.filePath("pics"));
+        QImage img(64, 48, QImage::Format_RGB32);
+        img.fill(Qt::blue);
+        QVERIFY(img.save(m_tmp.filePath("pics/a2.png")));
+        QVERIFY(img.save(m_tmp.filePath("pics/a10.png")));
+        QVERIFY(touch(m_tmp.filePath("pics/clip.mkv")));
+    }
+
+    void startMode()
+    {
+        auto mode = [](const QString &p) {
+            miru::StartOptions o;
+            o.path = p;
+            o.shooting = true; // a scratch settings file
+            return miru::MiruApp(o).startMode();
+        };
+        QCOMPARE(mode({}), QStringLiteral("anime"));
+        QCOMPARE(mode(m_tmp.filePath("pics")), QStringLiteral("grid"));
+        QCOMPARE(mode(m_tmp.filePath("pics/a2.png")), QStringLiteral("viewer"));
+        QCOMPARE(mode(m_tmp.filePath("pics/clip.mkv")), QStringLiteral("player"));
+    }
+
+    void trashAndRestore()
+    {
+        miru::StartOptions o;
+        o.shooting = true;
+        miru::MiruApp app(o);
+        const QString file = m_tmp.filePath("pics/gone.png");
+        QVERIFY(touch(file));
+        const QVariantMap r = app.trash(file);
+        if (!r.value("ok").toBool() && QFile::remove(file))
+            QSKIP(qPrintable("no trash here: " + r.value("error").toString()));
+        QVERIFY(!QFile::exists(file));
+        QVERIFY(app.restore(r.value("token").toInt()));
+        QVERIFY(QFile::exists(file));
+        QVERIFY(!app.restore(r.value("token").toInt())); // once only
+        QFile::remove(file);
+    }
+
+    void gridRoles()
+    {
+        miru::DirModel dir;
+        QSignalSpy loaded(&dir, &miru::DirModel::loaded);
+        dir.setFolder(m_tmp.filePath("pics"));
+        QVERIFY(loaded.wait(5000));
+        miru::MediaListModel media;
+        media.setDirModel(&dir);
+        QCOMPARE(media.rowCount(), 3);
+        const auto roles = media.roleNames();
+        const int source = roles.key("source"), title = roles.key("title"), badge = roles.key("badge");
+        QCOMPARE(media.data(media.index(0, 0), title).toString(), QStringLiteral("a2.png")); // natural order
+        QVERIFY(media.data(media.index(0, 0), source).toString().startsWith(QStringLiteral("image://miru/thumb/")));
+        QCOMPARE(media.data(media.index(2, 0), badge).toString(), QStringLiteral("视频"));
+        QVERIFY(roles.values().contains("path")); // DirModel's own roles stay
+    }
+
+    void shelfLabels()
+    {
+        const QString root = m_tmp.filePath("anime");
+        QDir().mkpath(root + "/Show A");
+        QDir().mkpath(root + "/empty");
+        for (const char *n : {"Show A - 01.mkv", "Show A - 02.mkv", "Show A - 03.mkv"})
+            QVERIFY(touch(root + "/Show A/" + n));
+        miru::AnimeShelf shelf;
+        shelf.setRoot(root);
+        QCOMPARE(shelf.rowCount(), 1); // folders without episodes are not shows
+        QVariantMap s = shelf.get(0);
+        QCOMPARE(s.value("title").toString(), QStringLiteral("Show A"));
+        QCOMPARE(s.value("episodes").toInt(), 3);
+        QCOMPARE(s.value("subtitle").toString(), QString::fromUtf8("从 第 1 集 开始"));
+        miru::AnimeLibrary lib;
+        lib.setFolder(root + "/Show A");
+        lib.saveProgress(root + "/Show A/Show A - 01.mkv", 1400, 1440); // finished
+        lib.saveProgress(root + "/Show A/Show A - 02.mkv", 300, 1440);
+        shelf.refresh();
+        s = shelf.get(0);
+        QCOMPARE(s.value("subtitle").toString(), QString::fromUtf8("继续看 第 2 集"));
+        QVERIFY(s.value("continuePath").toString().endsWith(QStringLiteral("02.mkv")));
+    }
+};
+
+QTEST_MAIN(TstUi)
+#include "tst_ui.moc"
