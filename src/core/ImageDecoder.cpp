@@ -6,6 +6,7 @@
 #include <QElapsedTimer>
 #include <QFile>
 #include <QImageReader>
+#include <QStringList>
 
 #include "VipsInclude.h"
 
@@ -307,6 +308,16 @@ QImage decodeRegion(const QString &path, int level, const QRect &rect, QString *
         return {};
     }
     return toQImage(area.p, src->alpha);
+}
+
+QString backendInfo()
+{
+    init();
+    QStringList found;
+    for (const char *loader : {"jpegload", "pngload", "webpload", "gifload", "tiffload", "heifload", "jxlload", "svgload"})
+        if (vips_type_find("VipsOperation", loader) != 0)
+            found.append(QString::fromLatin1(loader));
+    return QStringLiteral("%1, loaders: %2").arg(QString::fromLatin1(vips_version_string()), found.join(u' '));
 }
 
 void releaseRegionSources()

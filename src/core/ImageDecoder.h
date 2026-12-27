@@ -47,5 +47,8 @@ QSize levelSize(const QSize &sourceSize, int level);
 // Drops the opened images kept for region decoding
 void releaseRegionSources();
 
+// libvips version and which of its optional loaders (HEIF, JPEG XL, SVG, ...) it found
+QString backendInfo();
+
 } // namespace decoder
 } // namespace miru
