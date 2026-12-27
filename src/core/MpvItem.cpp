@@ -170,6 +170,18 @@ void MpvItem::setEnhance(const QString &preset)
         m_core->setEnhance(*p);
 }
 
+void MpvItem::setEnhanceLevel(const QString &level)
+{
+    if (const auto l = enhance::parseLevel(level))
+        m_core->setEnhanceLevel(*l);
+}
+
+void MpvItem::setInterpolation(const QString &mode)
+{
+    if (const auto m = interp::parse(mode))
+        m_core->setInterpolation(*m);
+}
+
 void MpvItem::itemChange(ItemChange change, const ItemChangeData &value)
 {
     QQuickFramebufferObject::itemChange(change, value);
@@ -182,14 +194,14 @@ void MpvItem::itemChange(ItemChange change, const ItemChangeData &value)
     }
 }
 
-// The preset picks its shaders for the picture at fullscreen on this screen
+// The preset picks its shaders for the picture at fullscreen on this screen, 补帧 its multiple by the refresh rate
 void MpvItem::trackScreen()
 {
     const QScreen *s = window() ? window()->screen() : nullptr;
     if (!s)
         return;
     const QSize px = (QSizeF(s->size()) * s->devicePixelRatio()).toSize();
-    m_core->setEnhanceScreen(px);
+    m_core->setEnhanceScreen(px, s->refreshRate());
 }
 
 void MpvItem::forwardSignals()
@@ -216,6 +228,7 @@ void MpvItem::forwardSignals()
     connect(m_core, &MpvCore::bufferedRangesChanged, this, &MpvItem::bufferedRangesChanged);
     connect(m_core, &MpvCore::videoSizeChanged, this, &MpvItem::videoSizeChanged);
     connect(m_core, &MpvCore::enhanceChanged, this, &MpvItem::enhanceChanged);
+    connect(m_core, &MpvCore::interpolationFellBack, this, &MpvItem::interpolationFellBack);
     connect(m_core, &MpvCore::fileLoaded, this, &MpvItem::fileLoaded);
     connect(m_core, &MpvCore::endFile, this, &MpvItem::endFile);
     connect(m_core, &MpvCore::errorOccurred, this, &MpvItem::errorOccurred);

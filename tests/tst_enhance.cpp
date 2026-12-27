@@ -1,8 +1,12 @@
-// 画质增强 presets: which shaders a source gets on a screen, Off, and a live player switching presets
+// 画质增强 presets: which shaders a source gets on a screen, Off, the 高 level, a live player switching presets, and
+// 补帧: its ladder of multipliers, the vf entry it sets, and the governor that steps it down
 #include "MpvCore.h"
+#include "Interpolation.h"
 #include "VideoEnhance.h"
 
 #include <QFileInfo>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QtTest>
 #include <mpv/client.h>
 
@@ -52,29 +56,29 @@ private slots:
     }
     void offSetsNothing()
     {
-        QVERIFY(options(Preset::Off, {{1280, 720}, k4k, QStringLiteral("/s")}).isEmpty());
-        QCOMPARE(describe(Preset::Off, {}), QStringLiteral("原画"));
+        QVERIFY(options(Preset::Off, Level::Standard, {{1280, 720}, k4k, QStringLiteral("/s")}).isEmpty());
+        QCOMPARE(describe(Preset::Off, Level::Standard, {}), QStringLiteral("原画"));
     }
     void animeModeFollowsTheSource()
     {
-        const QStringList sharp = shaderNames(options(Preset::Anime, {{1920, 1080}, k4k, QStringLiteral("/s")}));
+        const QStringList sharp = shaderNames(options(Preset::Anime, Level::Standard, {{1920, 1080}, k4k, QStringLiteral("/s")}));
         QVERIFY(sharp.contains(QStringLiteral("Anime4K_Restore_CNN_M.glsl")));
         QVERIFY(sharp.contains(QStringLiteral("Anime4K_Upscale_CNN_x2_M.glsl")));
-        const QStringList soft = shaderNames(options(Preset::Anime, {{1280, 720}, k4k, QStringLiteral("/s")}));
+        const QStringList soft = shaderNames(options(Preset::Anime, Level::Standard, {{1280, 720}, k4k, QStringLiteral("/s")}));
         QVERIFY(soft.contains(QStringLiteral("Anime4K_Restore_CNN_Soft_M.glsl")));
         QVERIFY(!soft.contains(QStringLiteral("Anime4K_Restore_CNN_M.glsl")));
     }
     void nativeSourcesAreNotUpscaled()
     {
         const Target t{{3840, 2160}, k4k, QStringLiteral("/s")};
-        QVERIFY(shaderNames(options(Preset::Anime, t)).isEmpty());
-        QVERIFY(shaderNames(options(Preset::Live, t)).isEmpty());
+        QVERIFY(shaderNames(options(Preset::Anime, Level::Standard, t)).isEmpty());
+        QVERIFY(shaderNames(options(Preset::Live, Level::Standard, t)).isEmpty());
         // a 1080p source on a 1080p screen likewise
-        QVERIFY(shaderNames(options(Preset::Anime, {{1920, 1080}, {1920, 1080}, {}})).isEmpty());
+        QVERIFY(shaderNames(options(Preset::Anime, Level::Standard, {{1920, 1080}, {1920, 1080}, {}})).isEmpty());
     }
     void liveUsesFsrcnnxAndDeband()
     {
-        const Options o = options(Preset::Live, {{1920, 1080}, k4k, QStringLiteral("/s")});
+        const Options o = options(Preset::Live, Level::Standard, {{1920, 1080}, k4k, QStringLiteral("/s")});
         QCOMPARE(shaderNames(o), QStringList{QStringLiteral("FSRCNNX_x2_8-0-4-1.glsl")});
         QCOMPARE(value(o, "deband"), QByteArray("yes"));
     }
@@ -82,9 +86,98 @@ private slots:
     {
         const QString dir = bundledShaderDir();
         for (Preset p : {Preset::Anime, Preset::Live})
-            for (const QSize src : {QSize(1920, 1080), QSize(1280, 720)})
-                for (const QString &s : QString::fromUtf8(value(options(p, {src, k4k, dir}), "glsl-shaders")).split(u':'))
-                    QVERIFY2(QFileInfo::exists(s), qPrintable(s));
+            for (Level l : {Level::Standard, Level::High})
+                for (const QSize src : {QSize(1920, 1080), QSize(1280, 720)})
+                    for (const QString &s : QString::fromUtf8(value(options(p, l, {src, k4k, dir}), "glsl-shaders")).split(u':'))
+                        QVERIFY2(QFileInfo::exists(s), qPrintable(s));
+    }
+    void highLevelUsesAnime4kVl()
+    {
+        for (Level l : {Level::Standard, Level::High})
+            QCOMPARE(parseLevel(name(l)), l);
+        const QStringList sharp = shaderNames(options(Preset::Anime, Level::High, {{1920, 1080}, k4k, QStringLiteral("/s")}));
+        QVERIFY(sharp.contains(QStringLiteral("Anime4K_Restore_CNN_VL.glsl")));
+        QVERIFY(sharp.contains(QStringLiteral("Anime4K_Upscale_CNN_x2_VL.glsl")));
+        QVERIFY(!sharp.contains(QStringLiteral("Anime4K_Restore_CNN_M.glsl")));
+        const QStringList soft = shaderNames(options(Preset::Anime, Level::High, {{1280, 720}, k4k, QStringLiteral("/s")}));
+        QVERIFY(soft.contains(QStringLiteral("Anime4K_Restore_CNN_Soft_VL.glsl")));
+        // FSRCNNX has one level
+        const Target live{{1920, 1080}, k4k, QStringLiteral("/s")};
+        QCOMPARE(options(Preset::Live, Level::High, live), options(Preset::Live, Level::Standard, live));
+    }
+    void interpolationLadder()
+    {
+        using interp::Mode;
+        for (Mode m : {Mode::Off, Mode::Double, Mode::Display})
+            QCOMPARE(interp::parse(interp::name(m)), m);
+        QVERIFY(interp::ladder(Mode::Off, 24, 144).isEmpty());
+        QCOMPARE(interp::ladder(Mode::Double, 24, 144), QList<int>({2}));
+        QCOMPARE(interp::ladder(Mode::Display, 24000.0 / 1001, 144), QList<int>({6, 3, 2}));
+        QCOMPARE(interp::ladder(Mode::Display, 24, 240), QList<int>({8, 4, 2})); // capped at kMaxMultiplier
+        QCOMPARE(interp::ladder(Mode::Display, 30000.0 / 1001, 59.94), QList<int>({2}));
+        QCOMPARE(interp::ladder(Mode::Display, 60, 60), QList<int>({2})); // never below 2x once asked for
+        QCOMPARE(interp::ladder(Mode::Display, 0, 144), QList<int>({2}));  // frame rate not known yet
+    }
+    void interpolationFilterCarriesItsParameters()
+    {
+        const interp::Bundle b{QStringLiteral("/a b/vs/interpolate.vpy"), QStringLiteral("/a b/lib/librife.so"),
+                               QStringLiteral("/a b/models")};
+        const QByteArray vf = interp::filter(b, interp::Model::Anime, 3, {3840, 2160});
+        QVERIFY(vf.startsWith("@miru-rife:vapoursynth=file=%23%/a b/vs/interpolate.vpy:"));
+        const qsizetype at = vf.indexOf(":user-data=%");
+        QVERIFY(at > 0);
+        const QByteArray rest = vf.mid(at + 12);
+        const int len = rest.left(rest.indexOf('%')).toInt();
+        const QByteArray json = rest.mid(rest.indexOf('%') + 1);
+        QCOMPARE(json.size(), len); // the quoting length covers exactly the JSON
+        const QJsonObject o = QJsonDocument::fromJson(json).object();
+        QCOMPARE(o.value(QStringLiteral("factor")).toInt(), 3);
+        QCOMPARE(o.value(QStringLiteral("model")).toString(), QStringLiteral("/a b/models/rife-v4.6_ensembleFalse"));
+        QCOMPARE(o.value(QStringLiteral("plugin")).toString(), b.plugin);
+        QVERIFY(o.value(QStringLiteral("uhd")).toBool());
+        const QByteArray live = interp::filter(b, interp::Model::General, 2, {1920, 1080});
+        QVERIFY(live.contains("rife-v4.25-lite_ensembleFalse"));
+        QVERIFY(live.contains("\"uhd\":false"));
+    }
+    void governorStepsDownOnlyOnSustainedDrops()
+    {
+        interp::Governor g;
+        const double fps = 48;
+        qint64 drops = 0;
+        double t = 0;
+        const auto tick = [&](qint64 dropped, bool playing = true, double avsync = 0) {
+            t += 1;
+            drops += dropped;
+            return g.overloaded({t, drops, avsync, playing}, fps);
+        };
+        // keeping up for a minute, with the odd dropped frame
+        for (int i = 0; i < 60; ++i)
+            QVERIFY(!tick(i % 10 == 0 ? 1 : 0));
+        // a burst during the warm-up after a pause does not count
+        QVERIFY(!tick(0, false));
+        for (int i = 0; i < 3; ++i)
+            QVERIFY(!tick(40));
+        // then a fifth of the frames dropped: the first bad window warns, the second steps down
+        int steps = 0;
+        bool down = false;
+        while (!down && steps < 10) {
+            down = tick(10);
+            ++steps;
+        }
+        QVERIFY(down);
+        QCOMPARE(steps, 4); // two 2-second windows
+        // the next rung warms up again before it is judged
+        for (int i = 0; i < 3; ++i)
+            QVERIFY(!tick(10));
+        // audio running away from video counts as well
+        interp::Governor h;
+        t = 0;
+        bool drift = false;
+        for (int i = 0; i < 10 && !drift; ++i) {
+            t += 1;
+            drift = h.overloaded({t, 0, 0.5, true}, fps);
+        }
+        QVERIFY(drift);
     }
     // A real player: a preset sets its options, Off puts back what was there before (mpv.conf values included)
     void playerSwitchesAndRestores()
@@ -100,6 +193,20 @@ private slots:
         QCOMPARE(prop(h, "deband"), QByteArray("no"));
         QCOMPARE(prop(h, "glsl-shaders"), QByteArray(""));
         QCOMPARE(core.enhanceInfo(), QStringLiteral("原画"));
+    }
+    // Without a VapourSynth libmpv and the bundled RIFE (the native test build), 补帧 is off and touches no filter
+    void interpolationNeedsTheBundle()
+    {
+        if (interp::bundled())
+            QSKIP("this build bundles RIFE");
+        MpvCore core({.headless = true});
+        mpv_handle *h = core.handle().get();
+        mpv_set_property_string(h, "vf", "lavfi=[hflip]");
+        core.setInterpolation(interp::Mode::Double);
+        QVERIFY(!core.interpolationAvailable());
+        QCOMPARE(core.interpolationMultiplier(), 0);
+        QVERIFY(prop(h, "vf").contains("hflip"));
+        QVERIFY(!prop(h, "vf").contains("vapoursynth"));
     }
 };
 

@@ -1,6 +1,7 @@
 #include "SelfTest.h"
 
 #include "ImageDecoder.h"
+#include "Interpolation.h"
 #include "MediaTypes.h"
 #include "MpvCore.h"
 
@@ -12,6 +13,9 @@
 #include <QTemporaryDir>
 #include <QTimer>
 
+#include <mpv/client.h>
+
+#include <cmath>
 #include <cstdio>
 
 namespace miru {
@@ -90,6 +94,54 @@ Check checkVideo(const QString &path, const QString &stateDir)
                 .arg(core.audioTracks().size())};
 }
 
+// 补帧 end to end on one video: the bundled Python, VapourSynth, the RIFE plugin and its model through mpv's
+// vapoursynth filter, passed when the filter's output runs at twice the source frame rate. The governor is not
+// involved (tst_enhance covers it): CI renders RIFE on a CPU Vulkan driver, far below real time
+Check checkInterpolation(const QString &path, const QString &stateDir)
+{
+    const QString name = QStringLiteral("interpolation ") + QFileInfo(path).fileName();
+    const auto bundle = interp::bundled();
+    if (!bundle)
+        return {name, true, QStringLiteral("skipped: this libmpv has no VapourSynth or RIFE is not bundled")};
+    if (!interp::prepareRuntime())
+        return {name, false, QStringLiteral("the bundled Python did not start")};
+    MpvOptions options;
+    options.headless = true;
+    options.stateDir = stateDir;
+    MpvCore core(options);
+    mpv_handle *h = core.handle().get();
+    const QByteArray vf = interp::filter(*bundle, interp::Model::Anime, 2, {});
+    if (mpv_set_property_string(h, "vf", vf.constData()) < 0)
+        return {name, false, QStringLiteral("mpv rejected vf=") + QString::fromUtf8(vf)};
+    QEventLoop loop;
+    QString failure;
+    double source = 0, output = 0;
+    QTimer poll;
+    QObject::connect(&poll, &QTimer::timeout, &loop, [&] {
+        mpv_get_property(h, "container-fps", MPV_FORMAT_DOUBLE, &source);
+        mpv_get_property(h, "estimated-vf-fps", MPV_FORMAT_DOUBLE, &output);
+        if (source > 0 && output > 0 && std::abs(output / source - 2.0) < 0.1)
+            loop.quit();
+    });
+    QObject::connect(&core, &MpvCore::endFile, &loop, [&](const QString &reason) {
+        failure = QStringLiteral("end-file (%1) before the filter ran at 2x").arg(reason);
+        loop.quit();
+    });
+    QTimer::singleShot(120000, &loop, [&] {
+        failure = QStringLiteral("no 2x output after 120 s");
+        loop.quit();
+    });
+    poll.start(200);
+    core.load(path);
+    loop.exec();
+    char *active = mpv_get_property_string(h, "vf");
+    const bool kept = active && QByteArray(active).contains("vapoursynth");
+    mpv_free(active);
+    if (!failure.isEmpty() || !kept)
+        return {name, false, failure.isEmpty() ? QStringLiteral("mpv dropped the vapoursynth filter") : failure};
+    return {name, true, QStringLiteral("%1 fps in, %2 fps out (RIFE 4.6)").arg(source, 0, 'f', 2).arg(output, 0, 'f', 2)};
+}
+
 } // namespace
 
 int runSelfTest(const QStringList &files)
@@ -104,6 +156,7 @@ int runSelfTest(const QStringList &files)
             break;
         case MediaKind::Video:
             checks.append(checkVideo(path, state.filePath(QStringLiteral("mpv"))));
+            checks.append(checkInterpolation(path, state.filePath(QStringLiteral("mpv"))));
             break;
         case MediaKind::Other:
             checks.append({QFileInfo(path).fileName(), false, QStringLiteral("neither image nor video")});

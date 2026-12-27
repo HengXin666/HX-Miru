@@ -31,7 +31,8 @@ enum Prop : quint64 {
     PChapterList,
     PCacheState,
     PDWidth,
-    PDHeight
+    PDHeight,
+    PContainerFps
 };
 
 struct Observed
@@ -58,6 +59,7 @@ constexpr Observed kObserved[] = {
     {PCacheState, "demuxer-cache-state", MPV_FORMAT_NODE},
     {PDWidth, "dwidth", MPV_FORMAT_INT64},
     {PDHeight, "dheight", MPV_FORMAT_INT64},
+    {PContainerFps, "container-fps", MPV_FORMAT_DOUBLE},
 };
 
 void setOpt(mpv_handle *h, const char *name, const QString &value)
@@ -141,6 +143,7 @@ MpvCore::MpvCore(const MpvOptions &options, QObject *parent) : QObject(parent)
     // libmpv refuses to start under a locale whose decimal point is not '.'
     std::setlocale(LC_NUMERIC, "C");
     initHandle(options);
+    connect(&m_interpTimer, &QTimer::timeout, this, &MpvCore::sampleInterpolation);
 }
 
 MpvCore::~MpvCore()
@@ -254,6 +257,14 @@ void MpvCore::handleEvent(const mpv_event *ev)
     case MPV_EVENT_LOG_MESSAGE: {
         const auto *m = static_cast<const mpv_event_log_message *>(ev->data);
         qWarning("mpv[%s] %s", m->prefix, QByteArray(m->text).trimmed().constData());
+        // the filter could not start (no Vulkan device, the script failed): no point retrying lower rungs
+        if (m->log_level <= MPV_LOG_LEVEL_ERROR && qstrcmp(m->prefix, "vapoursynth") == 0 && interpolationMultiplier() > 0) {
+            m_interpRung = int(m_interpLadder.size());
+            m_interpNote = QStringLiteral("补帧启动失败");
+            applyEnhance();
+            emit enhanceChanged();
+            emit interpolationFellBack(QStringLiteral("补帧启动失败, 已关闭"));
+        }
         break;
     }
     default: break;
@@ -327,13 +338,24 @@ void MpvCore::handleProperty(quint64 id, const void *data)
         if (s != m_videoSize) {
             m_videoSize = s;
             emit videoSizeChanged();
-            if (!s.isEmpty())
-                m_enhanceTarget.source = s; // between files the shaders stay, no recompile for a same-size next file
+            if (!s.isEmpty() && s != m_enhanceTarget.source) {
+                // between files the shaders stay, no recompile for a same-size next file; a new size gets 补帧's
+                // full ladder again
+                m_enhanceTarget.source = s;
+                resetInterpolation();
+            }
             if (!s.isEmpty() && applyEnhance())
                 emit enhanceChanged();
         }
         break;
     }
+    case PContainerFps:
+        if (data && dbl() > 0 && std::abs(dbl() - m_enhanceTarget.sourceFps) > 0.01) {
+            m_enhanceTarget.sourceFps = dbl();
+            if (m_interp == interp::Mode::Display && applyEnhance())
+                emit enhanceChanged();
+        }
+        break;
     case PCacheState:
         m_buffered = node().toMap().value(QStringLiteral("seekable-ranges")).toList();
         emit bufferedRangesChanged();
@@ -466,13 +488,86 @@ void MpvCore::setEnhance(enhance::Preset preset)
     emit enhanceChanged();
 }
 
-void MpvCore::setEnhanceScreen(QSize screen)
+void MpvCore::setEnhanceLevel(enhance::Level level)
 {
-    if (screen == m_enhanceTarget.screen)
+    if (level == m_level)
+        return;
+    m_level = level;
+    applyEnhance();
+    emit enhanceChanged();
+}
+
+void MpvCore::setEnhanceScreen(QSize screen, double refreshRate)
+{
+    if (screen == m_enhanceTarget.screen && std::abs(refreshRate - m_enhanceTarget.displayFps) < 0.01)
         return;
     m_enhanceTarget.screen = screen;
+    m_enhanceTarget.displayFps = refreshRate;
     if (applyEnhance())
         emit enhanceChanged();
+}
+
+void MpvCore::setInterpolation(interp::Mode mode)
+{
+    // picking a mode again is how the user asks for another try after a fallback
+    m_interp = mode;
+    resetInterpolation();
+    applyEnhance();
+    emit enhanceChanged();
+}
+
+int MpvCore::interpolationMultiplier() const
+{
+    if (m_interp == interp::Mode::Off || !m_interpBundle || m_interpRung >= m_interpLadder.size())
+        return 0;
+    return m_interpLadder.at(m_interpRung);
+}
+
+void MpvCore::resetInterpolation()
+{
+    m_interpRung = 0;
+    m_interpNote.clear();
+    m_governor.restart();
+}
+
+// Once a second while 补帧 runs: two bad windows after the warm-up and it goes down a rung
+void MpvCore::sampleInterpolation()
+{
+    const int multiplier = interpolationMultiplier();
+    if (!m_handle || multiplier == 0)
+        return;
+    mpv_handle *h = m_handle.get();
+    const auto i64 = [h](const char *name) {
+        int64_t v = 0;
+        mpv_get_property(h, name, MPV_FORMAT_INT64, &v);
+        return qint64(v);
+    };
+    const auto flag = [h](const char *name) {
+        int v = 0;
+        mpv_get_property(h, name, MPV_FORMAT_FLAG, &v);
+        return v != 0;
+    };
+    double avsync = 0;
+    mpv_get_property(h, "avsync", MPV_FORMAT_DOUBLE, &avsync);
+    interp::Sample s;
+    s.time = m_clock.elapsed() / 1000.0;
+    s.drops = i64("frame-drop-count") + i64("decoder-frame-drop-count");
+    s.avsync = avsync;
+    s.playing = !m_path.isEmpty() && !flag("pause") && !flag("seeking") && !flag("paused-for-cache") && !m_eof;
+    const double fps = (m_enhanceTarget.sourceFps > 0 ? m_enhanceTarget.sourceFps : 24.0) * multiplier;
+    if (m_governor.overloaded(s, fps))
+        stepDownInterpolation(QStringLiteral("显卡跟不上"));
+}
+
+void MpvCore::stepDownInterpolation(const QString &reason)
+{
+    ++m_interpRung;
+    m_interpNote = reason;
+    applyEnhance();
+    emit enhanceChanged();
+    const int next = interpolationMultiplier();
+    emit interpolationFellBack(next ? reason + QStringLiteral(", 补帧降到 ×") + QString::number(next)
+                                    : reason + QStringLiteral(", 已关闭补帧"));
 }
 
 bool MpvCore::applyEnhance()
@@ -489,8 +584,28 @@ bool MpvCore::applyEnhance()
         m_enhanceApplied = m_enhanceBase;
     }
     QHash<QByteArray, QByteArray> want = m_enhanceBase;
-    for (const auto &[key, value] : enhance::options(m_enhance, m_enhanceTarget))
+    for (const auto &[key, value] : enhance::options(m_enhance, m_level, m_enhanceTarget))
         want.insert(key, value);
+    m_interpLadder = interp::ladder(m_interp, m_enhanceTarget.sourceFps, m_enhanceTarget.displayFps);
+    const int multiplier = interpolationMultiplier();
+    if (multiplier > 0 && !interp::prepareRuntime()) {
+        m_interpRung = int(m_interpLadder.size());
+        m_interpNote = QStringLiteral("补帧启动失败");
+    } else if (multiplier > 0) {
+        const auto model = m_enhance == enhance::Preset::Anime ? interp::Model::Anime : interp::Model::General;
+        const QByteArray rife = interp::filter(*m_interpBundle, model, multiplier, m_enhanceTarget.source);
+        const QByteArray base = m_enhanceBase.value("vf");
+        want.insert("vf", base.isEmpty() ? rife : base + ',' + rife); // after the user's own filters
+    }
+    if (interpolationMultiplier() > 0) {
+        if (!m_interpTimer.isActive()) {
+            m_governor.restart();
+            m_clock.start();
+            m_interpTimer.start(1000);
+        }
+    } else {
+        m_interpTimer.stop();
+    }
     for (auto it = want.cbegin(); it != want.cend(); ++it) {
         if (m_enhanceApplied.value(it.key()) == it.value())
             continue;
@@ -498,9 +613,18 @@ bool MpvCore::applyEnhance()
             qWarning("mpv: cannot set %s=%s", it.key().constData(), it.value().constData());
         m_enhanceApplied.insert(it.key(), it.value());
     }
-    const QString info = enhance::describe(m_enhance, m_enhanceTarget);
-    const bool changed = info != m_enhanceInfo;
+    QString motion;
+    if (!m_interpBundle)
+        motion = QStringLiteral("此版本不含补帧");
+    else if (const int m = interpolationMultiplier())
+        motion = QStringLiteral("×%1 %2").arg(m).arg(interp::modelLabel(
+            m_enhance == enhance::Preset::Anime ? interp::Model::Anime : interp::Model::General));
+    else if (!m_interpNote.isEmpty())
+        motion = m_interpNote + QStringLiteral(", 已关");
+    const QString info = enhance::describe(m_enhance, m_level, m_enhanceTarget);
+    const bool changed = info != m_enhanceInfo || motion != m_interpInfo;
     m_enhanceInfo = info;
+    m_interpInfo = motion;
     return changed;
 }
 

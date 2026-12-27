@@ -28,12 +28,13 @@ qt_add_qml_module(hx-miru
 target_include_directories(hx-miru PRIVATE ${PROJECT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_definitions(hx-miru PRIVATE MIRU_VERSION="${PROJECT_VERSION}")
 target_compile_options(hx-miru PRIVATE $<$<CXX_COMPILER_ID:GNU,Clang>:-Wall -Wextra>)
-target_link_libraries(hx-miru PRIVATE Miru::Core Qt6::Network Qt6::Quick Qt6::QuickControls2)
+target_link_libraries(hx-miru PRIVATE Miru::Core PkgConfig::MPV Qt6::Network Qt6::Quick Qt6::QuickControls2)
 hxui_link(hx-miru)
 
 include(GNUInstallDirs)
 install(TARGETS hx-miru RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 install(DIRECTORY ${PROJECT_SOURCE_DIR}/third_party/shaders/ DESTINATION ${CMAKE_INSTALL_DATADIR}/hx-miru/shaders)
+install(FILES ${PROJECT_SOURCE_DIR}/vs/interpolate.vpy DESTINATION ${CMAKE_INSTALL_DATADIR}/hx-miru/vs)
 install(FILES ${PROJECT_SOURCE_DIR}/packaging/hx-miru.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
 install(FILES ${PROJECT_SOURCE_DIR}/packaging/hx-miru.svg
         DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps)
