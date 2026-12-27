@@ -28,6 +28,9 @@ class MpvItem : public QQuickFramebufferObject
     Q_PROPERTY(QVariantList bufferedRanges READ bufferedRanges NOTIFY bufferedRangesChanged)
     Q_PROPERTY(QSize videoSize READ videoSize NOTIFY videoSizeChanged)
     Q_PROPERTY(bool subtitleLiftSupported READ subtitleLiftSupported CONSTANT)
+    // 画质增强 preset: "off" | "anime" | "live"; enhanceInfo says what it does for this video on this screen
+    Q_PROPERTY(QString enhance READ enhance WRITE setEnhance NOTIFY enhanceChanged)
+    Q_PROPERTY(QString enhanceInfo READ enhanceInfo NOTIFY enhanceChanged)
 
 public:
     explicit MpvItem(QQuickItem *parent = nullptr);
@@ -64,6 +67,9 @@ public:
     QVariantList bufferedRanges() const { return m_core->bufferedRanges(); }
     QSize videoSize() const { return m_core->videoSize(); }
     bool subtitleLiftSupported() const { return m_core->subtitleLiftSupported(); }
+    QString enhance() const { return enhance::name(m_core->enhance()); }
+    void setEnhance(const QString &preset);
+    QString enhanceInfo() const { return m_core->enhanceInfo(); }
 
     Q_INVOKABLE void play() { m_core->setPaused(false); }
     Q_INVOKABLE void pause() { m_core->setPaused(true); }
@@ -99,16 +105,22 @@ signals:
     void chaptersChanged();
     void bufferedRangesChanged();
     void videoSizeChanged();
+    void enhanceChanged();
     void fileLoaded();
     void endFile(const QString &reason);
     void errorOccurred(const QString &message);
 
+protected:
+    void itemChange(ItemChange change, const ItemChangeData &value) override;
+
 private:
     void forwardSignals();
+    void trackScreen();
 
     MpvCore *m_core;
     QString m_path;
     bool m_rendererReady = false;
+    QMetaObject::Connection m_screenConnection;
 };
 
 } // namespace miru

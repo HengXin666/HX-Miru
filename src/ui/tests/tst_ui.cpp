@@ -57,6 +57,23 @@ private slots:
         QCOMPARE(mode(m_tmp.filePath("pics/clip.mkv")), QStringLiteral("player"));
     }
 
+    void videoKindAndEnhance()
+    {
+        miru::StartOptions o;
+        o.shooting = true;
+        miru::MiruApp app(o);
+        QCOMPARE(app.videoKind(QStringLiteral("/data/library/视频/001-番/Show [01].mkv")), QStringLiteral("anime"));
+        QCOMPARE(app.videoKind(QStringLiteral("/media/Anime/Show/S01E01.mkv")), QStringLiteral("anime"));
+        QCOMPARE(app.videoKind(QStringLiteral("/home/u/新番/x.mkv")), QStringLiteral("anime"));
+        QCOMPARE(app.videoKind(QStringLiteral("/home/u/Videos/番茄炒蛋.mp4")), QStringLiteral("video"));
+        QCOMPARE(app.videoKind(QStringLiteral("/home/u/Videos/review.mp4")), QStringLiteral("video"));
+        QCOMPARE(app.enhanceFor(QStringLiteral("anime")), QStringLiteral("anime"));
+        QCOMPARE(app.enhanceFor(QStringLiteral("video")), QStringLiteral("live"));
+        app.setEnhanceFor(QStringLiteral("video"), QStringLiteral("off"));
+        QCOMPARE(app.enhanceFor(QStringLiteral("video")), QStringLiteral("off"));
+        QCOMPARE(app.enhanceFor(QStringLiteral("anime")), QStringLiteral("anime"));
+    }
+
     void trashAndRestore()
     {
         miru::StartOptions o;

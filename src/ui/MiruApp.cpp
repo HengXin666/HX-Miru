@@ -12,6 +12,7 @@
 #include <QImageReader>
 #include <QLocale>
 #include <QMimeData>
+#include <QRegularExpression>
 #include <QScreen>
 #include <QStandardPaths>
 #include <QUrl>
@@ -121,6 +122,32 @@ void MiruApp::setWrapAround(bool on)
 {
     m_settings.setValue(QStringLiteral("wrapAround"), on);
     emit settingsChanged();
+}
+
+QString MiruApp::videoKind(const QString &path) const
+{
+    const QString root = animeRoot();
+    if (!root.isEmpty() && path.startsWith(QDir(root).absolutePath() + u'/'))
+        return QStringLiteral("anime");
+    static const QRegularExpression marker(
+        QStringLiteral("番剧|番劇|新番|旧番|动画|動畫|動画|アニメ|\\banime\\b|(^|[-_ .])番($|[-_ .])"),
+        QRegularExpression::CaseInsensitiveOption);
+    const QStringList dirs = QFileInfo(path).absolutePath().split(u'/', Qt::SkipEmptyParts);
+    for (const QString &d : dirs)
+        if (marker.match(d).hasMatch())
+            return QStringLiteral("anime");
+    return QStringLiteral("video");
+}
+
+QString MiruApp::enhanceFor(const QString &kind) const
+{
+    const QString fallback = kind == u"anime" ? QStringLiteral("anime") : QStringLiteral("live");
+    return m_settings.value(QStringLiteral("enhance/") + kind, fallback).toString();
+}
+
+void MiruApp::setEnhanceFor(const QString &kind, const QString &preset)
+{
+    m_settings.setValue(QStringLiteral("enhance/") + kind, preset);
 }
 
 bool MiruApp::fitWindowToVideo() const
