@@ -160,6 +160,17 @@ void MiruApp::setAudioFxFor(const QString &kind, const QString &preset)
     m_settings.setValue(QStringLiteral("audioFx/") + kind, preset);
 }
 
+QString MiruApp::pictureFor(const QString &kind, const QString &setting) const
+{
+    const QString fallback = setting == u"level" ? QStringLiteral("standard") : QStringLiteral("off");
+    return m_settings.value(setting + u'/' + kind, fallback).toString();
+}
+
+void MiruApp::setPictureFor(const QString &kind, const QString &setting, const QString &value)
+{
+    m_settings.setValue(setting + u'/' + kind, value);
+}
+
 bool MiruApp::fitWindowToVideo() const
 {
     return m_settings.value(QStringLiteral("fitWindowToVideo"), true).toBool();

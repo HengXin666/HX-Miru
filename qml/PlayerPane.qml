@@ -138,20 +138,34 @@ FocusScope {
     // ---- 画质增强 ----
     readonly property string videoKind: path ? App.videoKind(path) : ""
     readonly property var enhanceNames: ({ anime: "番剧增强", live: "真人增强", off: "原画" })
+    readonly property var levelNames: ({ standard: "标准", high: "高" })
+    readonly property var interpolationNames: ({ off: "关", x2: "2x", display: "满帧" })
+    onVideoKindChanged: if (videoKind) {
+        mpv.enhance = App.enhanceFor(videoKind);
+        mpv.enhanceLevel = App.pictureFor(videoKind, "level");
+        mpv.interpolation = App.pictureFor(videoKind, "interpolation");
+        mpv.audioFx = App.audioFxFor(videoKind);
+    }
     function setEnhance(preset) {
         App.setEnhanceFor(videoKind, preset);
         mpv.enhance = preset;
         osd.show("画质  " + enhanceNames[preset], "sparkles");
     }
-
-    // ---- 音效 ----
-    readonly property var audioFxNames: ({ anime: "番剧音效", live: "真人音效", surround: "环绕", off: "原声" })
-    onVideoKindChanged: if (videoKind) { mpv.enhance = App.enhanceFor(videoKind); mpv.audioFx = App.audioFxFor(videoKind); }
-    function setAudioFx(preset) {
-        App.setAudioFxFor(videoKind, preset);
-        mpv.audioFx = preset;
-        osd.show("音效  " + audioFxNames[preset], "audio-lines");
+    function setEnhanceLevel(level) {
+        App.setPictureFor(videoKind, "level", level);
+        mpv.enhanceLevel = level;
+        osd.show("画质  " + enhanceNames[mpv.enhance] + " · " + levelNames[level], "sparkles");
     }
+    function setInterpolation(mode) {
+        App.setPictureFor(videoKind, "interpolation", mode);
+        mpv.interpolation = mode;
+        osd.show("补帧  " + interpolationNames[mode], "sparkles");
+    }
+    Connections {
+        target: mpv
+        function onInterpolationFellBack(message) { osd.show(message, "sparkles"); }
+    }
+
     readonly property bool popupOpen: bar.popupOpen || episodePopup.opened || enhancePopup.opened || audioFxPopup.opened
     function closePopups() { bar.closePopups(); episodePopup.close(); enhancePopup.close(); audioFxPopup.close(); }
 
@@ -322,12 +336,7 @@ FocusScope {
                 active: enhancePopup.opened
                 onClicked: enhancePopup.toggle()
             }
-            MediaTextButton {
-                id: audioFxButton
-                text: mpv.audioFx === "off" ? "音效" : pane.audioFxNames[mpv.audioFx]
-                active: audioFxPopup.opened
-                onClicked: audioFxPopup.toggle()
-            }
+            MediaTextButton { id: audioFxButton; text: audioFxPopup.label; active: audioFxPopup.opened; onClicked: audioFxPopup.toggle() }
             MediaTextButton {
                 id: episodeButton
                 visible: pane.episodes.length > 1 && pane.episodeIndex >= 0
@@ -348,28 +357,38 @@ FocusScope {
             id: enhancePopup
             trigger: enhanceButton
             bounds: bar
-            MediaOptionList {
-                title: mpv.enhanceInfo || "画质增强"
-                align: Text.AlignLeft
-                minWidth: 160
-                model: ["anime", "live", "off"].map(p => ({ text: pane.enhanceNames[p], value: p }))
-                current: mpv.enhance
-                onPicked: v => { pane.setEnhance(v); enhancePopup.close(); }
+            // 画质 | 强度 (番剧 only: Anime4K VL) | 补帧 (bundled RIFE only); a pick keeps the popup open, so the
+            // columns can be combined
+            Row {
+                spacing: Theme.space2
+                MediaOptionList {
+                    title: mpv.enhanceInfo || "画质增强"
+                    align: Text.AlignLeft
+                    minWidth: 160
+                    model: ["anime", "live", "off"].map(p => ({ text: pane.enhanceNames[p], value: p }))
+                    current: mpv.enhance
+                    onPicked: v => pane.setEnhance(v)
+                }
+                MediaOptionList {
+                    visible: mpv.enhance === "anime"
+                    title: "强度"
+                    align: Text.AlignLeft
+                    model: ["standard", "high"].map(l => ({ text: pane.levelNames[l], value: l }))
+                    current: mpv.enhanceLevel
+                    onPicked: v => pane.setEnhanceLevel(v)
+                }
+                MediaOptionList {
+                    visible: mpv.interpolationAvailable
+                    title: mpv.interpolationInfo ? "补帧  " + mpv.interpolationInfo : "补帧"
+                    align: Text.AlignLeft
+                    minWidth: 120
+                    model: ["off", "x2", "display"].map(m => ({ text: pane.interpolationNames[m], value: m }))
+                    current: mpv.interpolation
+                    onPicked: v => pane.setInterpolation(v)
+                }
             }
         }
-        MediaPopup {
-            id: audioFxPopup
-            trigger: audioFxButton
-            bounds: bar
-            MediaOptionList {
-                title: mpv.audioFxInfo || "音效"
-                align: Text.AlignLeft
-                minWidth: 160
-                model: ["anime", "live", "surround", "off"].map(p => ({ text: pane.audioFxNames[p], value: p }))
-                current: mpv.audioFx
-                onPicked: v => { pane.setAudioFx(v); audioFxPopup.close(); }
-            }
-        }
+        AudioFxPopup { id: audioFxPopup; trigger: audioFxButton; bounds: bar; mpv: pane.mpv; kind: pane.videoKind; osd: pane.osd }
         MediaPopup {
             id: episodePopup
             trigger: episodeButton

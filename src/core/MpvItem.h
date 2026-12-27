@@ -34,6 +34,12 @@ class MpvItem : public QQuickFramebufferObject
     // 音效 preset: "off" | "anime" | "live" | "surround"; audioFxInfo says what it does to this track
     Q_PROPERTY(QString audioFx READ audioFx WRITE setAudioFx NOTIFY audioFxChanged)
     Q_PROPERTY(QString audioFxInfo READ audioFxInfo NOTIFY audioFxChanged)
+    // "standard" | "high" (Anime4K VL; only the anime preset has a second level)
+    Q_PROPERTY(QString enhanceLevel READ enhanceLevel WRITE setEnhanceLevel NOTIFY enhanceChanged)
+    // 补帧: "off" | "x2" | "display"; false in builds whose libmpv has no VapourSynth
+    Q_PROPERTY(QString interpolation READ interpolation WRITE setInterpolation NOTIFY enhanceChanged)
+    Q_PROPERTY(bool interpolationAvailable READ interpolationAvailable CONSTANT)
+    Q_PROPERTY(QString interpolationInfo READ interpolationInfo NOTIFY enhanceChanged)
 
 public:
     explicit MpvItem(QQuickItem *parent = nullptr);
@@ -76,6 +82,12 @@ public:
     QString audioFx() const { return audiofx::name(m_core->audioFx()); }
     void setAudioFx(const QString &preset);
     QString audioFxInfo() const { return m_core->audioFxInfo(); }
+    QString enhanceLevel() const { return enhance::name(m_core->enhanceLevel()); }
+    void setEnhanceLevel(const QString &level);
+    QString interpolation() const { return interp::name(m_core->interpolation()); }
+    void setInterpolation(const QString &mode);
+    bool interpolationAvailable() const { return m_core->interpolationAvailable(); }
+    QString interpolationInfo() const { return m_core->interpolationInfo(); }
 
     Q_INVOKABLE void play() { m_core->setPaused(false); }
     Q_INVOKABLE void pause() { m_core->setPaused(true); }
@@ -113,6 +125,7 @@ signals:
     void videoSizeChanged();
     void enhanceChanged();
     void audioFxChanged();
+    void interpolationFellBack(const QString &message);
     void fileLoaded();
     void endFile(const QString &reason);
     void errorOccurred(const QString &message);

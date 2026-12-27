@@ -2,7 +2,9 @@
 # Builds dist/HX-Miru-<version>-<arch>.AppImage and dist/SHA256SUMS: hx-miru (Release) with its Qt deployed by
 # linuxdeploy + linuxdeploy-plugin-qt (Quick, Dialogs, wayland/xcb/offscreen platforms), the wayland shell and EGL
 # integrations copied by hand, libmpv and libvips with their runtime libraries, the libvips loader modules (HEIF,
-# JPEG XL) and the libheif decoder plugins they need, packed by appimagetool.
+# JPEG XL) and the libheif decoder plugins they need, packed by appimagetool. With MIRU_DEPS_PREFIX (the output of
+# packaging/build-deps.sh) hx-miru is built against that libmpv instead of the system's, and the 补帧 stack comes
+# along: VapourSynth, its Python module and the Python stdlib it runs on, the RIFE plugin and its models.
 # Tools are pinned and sha256-checked (same releases as HX-Hako's gui/packaging/build-appimage.sh and HX-Island).
 #
 # Environment:
@@ -12,6 +14,8 @@
 #   MIRU_APPIMAGE_TOOLS  cache dir for the downloaded tools (default $BUILD_DIR/tools)
 #   QMAKE                qmake of the Qt to deploy (default: $QT_ROOT_DIR/bin/qmake, qmake6 or qmake)
 #   MIRU_APPDIR_ONLY=1   stop after the AppDir is deployed and checked (no appimagetool)
+#   MIRU_DEPS_PREFIX     prefix from packaging/build-deps.sh: libmpv with VapourSynth, VapourSynth, RIFE (CI sets it;
+#                        without it the AppImage has the system libmpv and no 补帧)
 #   HXUI_GIT             HX-UI-Qt git URL (default: derived from origin by CMake)
 #   FETCHCONTENT_SOURCE_DIR_HXUIQT  build against a local HX-UI-Qt checkout
 # shellcheck disable=SC2034,SC2016  # pins are read through pick(); '$ORIGIN' is for patchelf, not the shell
@@ -33,6 +37,10 @@ APPIMAGETOOL_SHA256_aarch64=f0837e7448a0c1e4e650a93bb3e85802546e60654ef287576f46
 # libva and its drivers come from the host: a bundled libva cannot load the host's newer VA-API drivers, which
 # would turn hardware decoding off. Every other library mpv and libvips link is bundled
 EXCLUDE_LIBS=(libva.so.2 libva-drm.so.2 libva-x11.so.2 libva-wayland.so.2)
+# the Vulkan loader must be the host's, so it finds the host's GPU drivers (RIFE runs on ncnn's Vulkan backend)
+EXCLUDE_LIBS+=(libvulkan.so.1)
+# stdlib parts a filter script never imports; _tkinter would drag Tk in
+SKIP_PYTHON='(test|idlelib|tkinter|turtledemo|ensurepip|lib2to3|pydoc_data|site-packages|dist-packages|config-[^/]*|__pycache__)'
 # vips modules not worth their dependencies: ImageMagick, OpenSlide, Poppler
 SKIP_VIPS_MODULES='vips-(magick|openslide|poppler)'
 # libheif plugins that decode (HEVC, AV1); encoders are not needed by a viewer
@@ -101,6 +109,30 @@ stage_loader_modules() {
     fi
 }
 
+# 补帧: the RIFE plugin and its models, VapourSynth's Python module and the stdlib of the Python libvsscript links
+# (hx-miru points Python at usr/ itself, see src/core/Interpolation.cpp). The module goes to lib-dynload, which is
+# on sys.path without site; linuxdeploy deploys what the plugin and the stdlib's extension modules link
+stage_interpolation() {
+    local deps="$1" pyver pylib d m
+    pyver="$(/usr/bin/python3 -c 'import sys; print(f"{sys.version_info[0]}.{sys.version_info[1]}")')"
+    pylib="/usr/lib/python${pyver}"
+    compgen -G "${deps}/lib/python${pyver}/site-packages/vapoursynth*.so" >/dev/null \
+        || die "VapourSynth in ${deps} was not built for Python ${pyver}"
+    mkdir -p "${APPDIR}/usr/lib/vapoursynth" "${APPDIR}/usr/share/hx-miru/vs/models" "${APPDIR}/usr/share/hx-miru/licenses"
+    cp -L "${deps}/lib/vapoursynth/librife.so" "${APPDIR}/usr/lib/vapoursynth/"
+    for m in "${deps}"/lib/vapoursynth/models/*/; do cp -r "${m}" "${APPDIR}/usr/share/hx-miru/vs/models/"; done
+    (cd /usr/lib && find "python${pyver}" \( -type f -o -type l \) -print) \
+        | grep -Ev "^python${pyver}/(${SKIP_PYTHON})(/|$)|/__pycache__/|/_tkinter|^python${pyver}/sitecustomize\.py$" \
+        | tar -C /usr/lib -cf - -T - | tar -C "${APPDIR}/usr/lib" -xf -
+    [[ -f "${APPDIR}/usr/lib/python${pyver}/os.py" ]] || die "the Python stdlib was not copied from ${pylib}"
+    cp -L "${deps}"/lib/python"${pyver}"/site-packages/vapoursynth*.so "${APPDIR}/usr/lib/python${pyver}/lib-dynload/"
+    cp -r "${deps}/share/licenses/." "${APPDIR}/usr/share/hx-miru/licenses/"
+    for d in "/usr/share/doc/libpython${pyver}-stdlib" "/usr/share/doc/libpython${pyver}-minimal"; do
+        if [[ -f "${d}/copyright" ]]; then mkdir -p "${APPDIR}/usr/share/hx-miru/licenses/python"; cp "${d}/copyright" "${APPDIR}/usr/share/hx-miru/licenses/python/"; break; fi
+    done
+    cp "${deps}/share/miru-deps.txt" "${APPDIR}/usr/share/hx-miru/"
+}
+
 # Wayland needs xdg-shell and the EGL client integration (mpv renders through OpenGL), which linuxdeploy-plugin-qt
 # does not deploy (as in HX-Hako and HX-Island)
 deploy_wayland_integrations() {
@@ -129,9 +161,23 @@ verify_appdir() {
         usr/plugins/wayland-shell-integration/libxdg-shell.so usr/plugins/wayland-graphics-integration-client \
         usr/qml/QtQuick/Dialogs usr/qml/QtQuick/Layouts usr/share/applications/hx-miru.desktop \
         usr/share/icons/hicolor/scalable/apps/hx-miru.svg usr/share/hx-miru/shaders/Anime4K_Upscale_CNN_x2_M.glsl \
-        usr/share/hx-miru/shaders/FSRCNNX_x2_8-0-4-1.glsl usr/share/hx-miru/sofa/sadie2-d1-horizontal.sofa; do
+        usr/share/hx-miru/shaders/FSRCNNX_x2_8-0-4-1.glsl usr/share/hx-miru/shaders/Anime4K_Restore_CNN_VL.glsl \
+        usr/share/hx-miru/vs/interpolate.vpy usr/share/hx-miru/sofa/sadie2-d1-horizontal.sofa; do
         if [[ ! -e "${APPDIR}/${f}" ]]; then echo "missing: ${f}" >&2; missing=1; fi
     done
+    if [[ -n "${MIRU_DEPS_PREFIX:-}" ]]; then
+        for f in usr/lib/libvapoursynth-script.so.0 usr/lib/libvapoursynth.so usr/lib/vapoursynth/librife.so \
+            usr/share/hx-miru/vs/models/rife-v4.6_ensembleFalse/flownet.bin \
+            usr/share/hx-miru/vs/models/rife-v4.25-lite_ensembleFalse/flownet.bin usr/share/hx-miru/licenses/mpv; do
+            if [[ ! -e "${APPDIR}/${f}" ]]; then echo "missing: ${f}" >&2; missing=1; fi
+        done
+        compgen -G "${APPDIR}/usr/lib/libpython3*.so*" >/dev/null || { echo "missing: usr/lib/libpython3*.so" >&2; missing=1; }
+        compgen -G "${APPDIR}/usr/lib/python3*/lib-dynload/vapoursynth*.so" >/dev/null \
+            || { echo "missing: usr/lib/python3*/lib-dynload/vapoursynth*.so" >&2; missing=1; }
+        out="$(env -u LD_LIBRARY_PATH ldd "${APPDIR}/usr/lib/libmpv.so.2")"
+        grep -q "libvapoursynth-script.so.0 => ${APPDIR}/" <<<"${out}" \
+            || { echo "the bundled libmpv does not link the bundled VSScript:" >&2; echo "${out}" >&2; missing=1; }
+    fi
     compgen -G "${APPDIR}/usr/plugins/platforms/libqwayland*.so" >/dev/null \
         || { echo "missing: usr/plugins/platforms/libqwayland*.so" >&2; missing=1; }
     bad="$(grep -cE '^(Plugins|Qml2Imports|QmlImports)' "${APPDIR}/usr/bin/qt.conf" || true)"
@@ -145,7 +191,7 @@ verify_appdir() {
         if grep -q 'not found' <<<"${out}"; then
             echo "unresolved in ${f#"${APPDIR}"/}:" >&2; grep 'not found' <<<"${out}" >&2; missing=1
         fi
-        bad="$(grep -E 'lib(Qt6|icu|mpv|vips|av[a-z]+|sw[a-z]+|heif|ass|placebo|mysofa)[^ ]* => ' <<<"${out}" | grep -v -F "${APPDIR}/" || true)"
+        bad="$(grep -E 'lib(Qt6|icu|mpv|vips|av[a-z]+|sw[a-z]+|heif|ass|placebo|vapoursynth|python3|mysofa)[^ ]* => ' <<<"${out}" | grep -v -F "${APPDIR}/" || true)"
         if [[ -n "${bad}" ]]; then echo "resolves outside the AppDir in ${f#"${APPDIR}"/}:" >&2; echo "${bad}" >&2; missing=1; fi
     done < <(find "${APPDIR}/usr" -type f \( -name '*.so*' -o -path '*/usr/bin/*' \) -print0)
     [[ "${missing}" -eq 0 ]] || die "AppDir check failed"
@@ -173,7 +219,15 @@ main() {
     qt_libs="$("${qmake}" -query QT_INSTALL_LIBS)"
     plugdir="$("${qmake}" -query QT_INSTALL_PLUGINS)"
 
-    log "hx-miru ${VERSION} (Release) against Qt $("${qmake}" -query QT_VERSION)"
+    local deps="${MIRU_DEPS_PREFIX:-}"
+    if [[ -n "${deps}" ]]; then
+        [[ -f "${deps}/lib/pkgconfig/mpv.pc" ]] || die "MIRU_DEPS_PREFIX=${deps} has no libmpv; run packaging/build-deps.sh"
+        # pkg-config finds that libmpv first; the linker and linuxdeploy find VSScript and libvapoursynth beside it
+        export PKG_CONFIG_PATH="${deps}/lib/pkgconfig${PKG_CONFIG_PATH:+:${PKG_CONFIG_PATH}}"
+        export LD_LIBRARY_PATH="${deps}/lib${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}"
+    fi
+
+    log "hx-miru ${VERSION} (Release) against Qt $("${qmake}" -query QT_VERSION), libmpv $(pkg-config --modversion mpv)"
     cmake -S "${ROOT}" -B "${BUILD_DIR}/qt" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr \
         -DCMAKE_PREFIX_PATH="${qt_prefix}" -DMIRU_BUILD_TESTS=OFF -DMIRU_BUILD_BENCH=OFF \
         ${HXUI_GIT:+-DHXUI_GIT="${HXUI_GIT}"} \
@@ -181,6 +235,7 @@ main() {
     cmake --build "${BUILD_DIR}/qt"
     DESTDIR="${APPDIR}" cmake --install "${BUILD_DIR}/qt"
     stage_loader_modules
+    if [[ -n "${deps}" ]]; then stage_interpolation "${deps}"; fi
 
     log "linuxdeploy (Qt plugins, QML from qml/ and HX-UI-Qt, mpv and vips dependencies)"
     local platforms="" hxui_qml args=() d lib
@@ -189,7 +244,8 @@ main() {
         if [[ -f "${plugdir}/platforms/${p}" ]]; then platforms="${platforms:+${platforms};}${p}"; fi
     done
     for lib in "${EXCLUDE_LIBS[@]}"; do args+=(--exclude-library "${lib}"); done
-    for d in "${APPDIR}"/usr/*/vips-modules-* "${APPDIR}/usr/lib/libheif/plugins"; do
+    for d in "${APPDIR}"/usr/*/vips-modules-* "${APPDIR}/usr/lib/libheif/plugins" "${APPDIR}/usr/lib/vapoursynth" \
+        "${APPDIR}"/usr/lib/python3*/lib-dynload; do
         if [[ -d "${d}" ]]; then args+=(--deploy-deps-only "${d}"); fi
     done
     hxui_qml="${FETCHCONTENT_SOURCE_DIR_HXUIQT:-${BUILD_DIR}/qt/_deps/hxuiqt-src}/src/qml"
@@ -216,6 +272,11 @@ main() {
     done
     d="${APPDIR}/usr/lib/libheif/plugins"
     if compgen -G "${d}/*.so" >/dev/null; then patchelf --set-rpath '$ORIGIN/../..' "${d}"/*.so; fi
+    d="${APPDIR}/usr/lib/vapoursynth"
+    if compgen -G "${d}/*.so" >/dev/null; then patchelf --set-rpath '$ORIGIN/..' "${d}"/*.so; fi
+    for d in "${APPDIR}"/usr/lib/python3*/lib-dynload; do
+        if compgen -G "${d}/*.so" >/dev/null; then patchelf --set-rpath '$ORIGIN/../..' "${d}"/*.so; fi
+    done
     deploy_wayland_integrations "${plugdir}" "${qt_libs}"
     if command -v rsvg-convert >/dev/null; then
         # AppImage thumbnails (.DirIcon) and some launchers want a PNG

@@ -12,9 +12,9 @@ namespace {
 // A shader chain and its menu line. Anime4K's mode A (sharp sources) and B (soft, low-res sources) in their fast
 // variants (M, then S for a second doubling), from its mpv instructions: measured on an RTX 4080 Laptop at 4K output
 // they add about 3.5 ms a frame and no dropped frames, where the VL variants add about 10 ms and load the shared GPU
-// enough to make the desktop stutter. The second x2 runs only when one doubling is not enough (AutoDownscalePre and
-// the shaders' own WHEN lines decide by the output size). FSRCNNX (8 filters) doubles luma only when the picture is
-// scaled up 1.3x or more
+// enough to make the desktop stutter, so VL is the opt-in 高 level. The second x2 runs only when one doubling is not
+// enough (AutoDownscalePre and the shaders' own WHEN lines decide by the output size). FSRCNNX (8 filters) doubles
+// luma only when the picture is scaled up 1.3x or more
 struct Chain
 {
     const char *label;
@@ -29,6 +29,15 @@ const Chain kAnimeSoft{"Anime4K B",
                        {"Anime4K_Clamp_Highlights.glsl", "Anime4K_Restore_CNN_Soft_M.glsl",
                         "Anime4K_Upscale_CNN_x2_M.glsl", "Anime4K_AutoDownscalePre_x2.glsl",
                         "Anime4K_AutoDownscalePre_x4.glsl", "Anime4K_Upscale_CNN_x2_S.glsl"}};
+// 高: the VL restore and first doubling from Anime4K's high-end GPU instructions, M for a second doubling
+const Chain kAnimeSharpHigh{"Anime4K A 高",
+                            {"Anime4K_Clamp_Highlights.glsl", "Anime4K_Restore_CNN_VL.glsl",
+                             "Anime4K_Upscale_CNN_x2_VL.glsl", "Anime4K_AutoDownscalePre_x2.glsl",
+                             "Anime4K_AutoDownscalePre_x4.glsl", "Anime4K_Upscale_CNN_x2_M.glsl"}};
+const Chain kAnimeSoftHigh{"Anime4K B 高",
+                           {"Anime4K_Clamp_Highlights.glsl", "Anime4K_Restore_CNN_Soft_VL.glsl",
+                            "Anime4K_Upscale_CNN_x2_VL.glsl", "Anime4K_AutoDownscalePre_x2.glsl",
+                            "Anime4K_AutoDownscalePre_x4.glsl", "Anime4K_Upscale_CNN_x2_M.glsl"}};
 const Chain kLive{"FSRCNNX", {"FSRCNNX_x2_8-0-4-1.glsl"}};
 
 constexpr int kSoftBelow = 900;     // sources under 900 lines take Anime4K's mode B
@@ -42,13 +51,16 @@ double fitScale(const Target &t)
     return std::min(double(t.screen.width()) / t.source.width(), double(t.screen.height()) / t.source.height());
 }
 
-const Chain *chainFor(Preset p, const Target &t)
+const Chain *chainFor(Preset p, Level l, const Target &t)
 {
     if (p == Preset::Off || fitScale(t) < kNativeBelow)
         return nullptr;
     if (p == Preset::Live)
         return &kLive;
-    return t.source.height() < kSoftBelow ? &kAnimeSoft : &kAnimeSharp;
+    const bool soft = t.source.height() < kSoftBelow;
+    if (l == Level::High)
+        return soft ? &kAnimeSoftHigh : &kAnimeSharpHigh;
+    return soft ? &kAnimeSoft : &kAnimeSharp;
 }
 
 } // namespace
@@ -74,12 +86,26 @@ QString name(Preset preset)
     return QStringLiteral("off");
 }
 
-Options options(Preset preset, const Target &target)
+std::optional<Level> parseLevel(const QString &name)
+{
+    if (name == u"standard")
+        return Level::Standard;
+    if (name == u"high")
+        return Level::High;
+    return std::nullopt;
+}
+
+QString name(Level level)
+{
+    return level == Level::High ? QStringLiteral("high") : QStringLiteral("standard");
+}
+
+Options options(Preset preset, Level level, const Target &target)
 {
     Options out;
     if (preset == Preset::Off)
         return out;
-    if (const Chain *c = chainFor(preset, target)) {
+    if (const Chain *c = chainFor(preset, level, target)) {
         QStringList paths;
         for (const char *s : c->shaders)
             paths << QDir(target.shaderDir).filePath(QString::fromLatin1(s));
@@ -90,13 +116,13 @@ Options options(Preset preset, const Target &target)
     return out;
 }
 
-QString describe(Preset preset, const Target &target)
+QString describe(Preset preset, Level level, const Target &target)
 {
     if (preset == Preset::Off)
         return QStringLiteral("原画");
     if (target.source.isEmpty())
         return {};
-    const Chain *c = chainFor(preset, target);
+    const Chain *c = chainFor(preset, level, target);
     return c ? QString::fromLatin1(c->label) : QStringLiteral("片源已够清晰, 不放大");
 }
 

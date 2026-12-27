@@ -94,6 +94,9 @@ public:
     // The 音效 preset last picked for a kind of video; both kinds start on "off" (原声)
     Q_INVOKABLE QString audioFxFor(const QString &kind) const;
     Q_INVOKABLE void setAudioFxFor(const QString &kind, const QString &preset);
+    // The rest of the 画质 popup per video kind: "level" (standard | high) and "interpolation" (off | x2 | display)
+    Q_INVOKABLE QString pictureFor(const QString &kind, const QString &setting) const;
+    Q_INVOKABLE void setPictureFor(const QString &kind, const QString &setting, const QString &value);
 
     // Another launch handed this one a file (single instance); token: its XDG activation token, if any
     void handOff(const QString &path, const QString &activationToken);
