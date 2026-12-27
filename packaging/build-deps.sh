@@ -25,6 +25,9 @@ ROOT="$(cd -- "${HERE}/.." && pwd)"
 PREFIX="${MIRU_DEPS_PREFIX:-${ROOT}/build/deps/prefix}"
 SRC="${MIRU_DEPS_SRC:-${ROOT}/build/deps/src}"
 JOBS="${JOBS:-$(nproc)}"
+# The distribution's Python: its libpython and stdlib are what the AppImage bundles (a runner's toolcache Python
+# earlier on PATH would otherwise win)
+PYTHON="${PYTHON:-/usr/bin/python3}"
 
 MPV_REPO=https://github.com/mpv-player/mpv
 MPV_COMMIT=41f6a645068483470267271e1d09966ca3b9f413 # v0.41.0
@@ -74,7 +77,7 @@ build_vapoursynth() {
         cd "${d}"
         ./autogen.sh
         # vspipe stays: CI runs the script through it before mpv does
-        ./configure --prefix="${PREFIX}" --disable-static --enable-vsscript --enable-python-module --enable-vspipe
+        PYTHON="${PYTHON}" ./configure --prefix="${PREFIX}" --disable-static --enable-vsscript --enable-python-module --enable-vspipe
         make -j"${JOBS}"
         make install
     )

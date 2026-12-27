@@ -114,7 +114,7 @@ stage_loader_modules() {
 # on sys.path without site; linuxdeploy deploys what the plugin and the stdlib's extension modules link
 stage_interpolation() {
     local deps="$1" pyver pylib d m
-    pyver="$(python3 -c 'import sys; print(f"{sys.version_info[0]}.{sys.version_info[1]}")')"
+    pyver="$(/usr/bin/python3 -c 'import sys; print(f"{sys.version_info[0]}.{sys.version_info[1]}")')"
     pylib="/usr/lib/python${pyver}"
     compgen -G "${deps}/lib/python${pyver}/site-packages/vapoursynth*.so" >/dev/null \
         || die "VapourSynth in ${deps} was not built for Python ${pyver}"
