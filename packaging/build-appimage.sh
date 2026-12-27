@@ -210,9 +210,11 @@ main() {
             "${args[@]}" \
             --plugin qt
     )
-    for d in "${APPDIR}"/usr/*/vips-modules-* "${APPDIR}/usr/lib/libheif/plugins"; do
+    for d in "${APPDIR}"/usr/*/vips-modules-*; do
         if compgen -G "${d}/*.so" >/dev/null; then patchelf --set-rpath '$ORIGIN/../../lib' "${d}"/*.so; fi
     done
+    d="${APPDIR}/usr/lib/libheif/plugins"
+    if compgen -G "${d}/*.so" >/dev/null; then patchelf --set-rpath '$ORIGIN/../..' "${d}"/*.so; fi
     deploy_wayland_integrations "${plugdir}" "${qt_libs}"
     if command -v rsvg-convert >/dev/null; then
         # AppImage thumbnails (.DirIcon) and some launchers want a PNG
