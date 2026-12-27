@@ -8,6 +8,8 @@
 #include <QMutex>
 #include <QQuickTextureFactory>
 
+#include <atomic>
+
 namespace miru {
 
 QString encodePathId(const QString &path)
@@ -28,10 +30,11 @@ ProviderRequest parseProviderId(const QString &raw)
     const QString id = raw.section(u'?', 0, 0).section(u'#', 0, 0);
     const QStringList parts = id.split(u'/');
     ProviderRequest r;
-    if (parts.size() == 2 && (parts[0] == u"fit" || parts[0] == u"thumb" || parts[0] == u"exif")) {
-        r.kind = parts[0] == u"fit" ? ProviderRequest::Fit
-                 : parts[0] == u"thumb" ? ProviderRequest::Thumb
-                                        : ProviderRequest::Exif;
+    if (parts.size() == 2 && (parts[0] == u"fit" || parts[0] == u"thumb" || parts[0] == u"preview" || parts[0] == u"exif")) {
+        r.kind = parts[0] == u"fit"   ? ProviderRequest::Fit
+                 : parts[0] == u"exif" ? ProviderRequest::Exif
+                                       : ProviderRequest::Thumb;
+        r.urgent = parts[0] == u"preview";
         r.path = decodePathId(parts[1]);
     } else if (parts.size() == 5 && parts[0] == u"tile") {
         bool ok[3] = {};
@@ -68,7 +71,7 @@ public:
             m_image = image;
             m_error = error;
         }
-        QMetaObject::invokeMethod(this, &QQuickImageResponse::finished, Qt::QueuedConnection);
+        finish();
     }
 
     void setTicket(TicketPtr ticket) { m_ticket = std::move(ticket); }
@@ -85,10 +88,12 @@ public:
         return m_error;
     }
 
+    // Qt waits for finished() after cancel() before it lets the response go
     void cancel() override
     {
         if (m_ticket)
             m_ticket->cancel();
+        finish();
     }
 
     ~Response() override
@@ -98,6 +103,13 @@ public:
     }
 
 private:
+    void finish()
+    {
+        if (!m_finished.exchange(true))
+            QMetaObject::invokeMethod(this, &QQuickImageResponse::finished, Qt::QueuedConnection);
+    }
+
+    std::atomic_bool m_finished{false};
     mutable QMutex m_mutex;
     QImage m_image;
     QString m_error;
@@ -137,7 +149,7 @@ QQuickImageResponse *MiruImageProvider::requestImageResponse(const QString &id, 
         break;
     case ProviderRequest::Thumb:
         if (m_thumbnailer) {
-            response->setTicket(m_thumbnailer->request(req.path, requestedSize, done));
+            response->setTicket(m_thumbnailer->request(req.path, requestedSize, done, req.urgent));
             break;
         }
         [[fallthrough]];

@@ -1,5 +1,6 @@
-// One image in a ZoomPanView: EXIF thumbnail, then freedesktop thumbnail, then the fit decode (requested only
-// once stepping pauses for settleMs), then native tiles past the fit zoom. R turns the view, not the file
+// One image in a ZoomPanView: EXIF thumbnail, then freedesktop thumbnail, then the fit decode (at once for a
+// first image, while stepping only once it pauses for settleMs), then native tiles past the fit zoom; each layer
+// shows as soon as it is ready. R turns the view, not the file
 import QtQuick
 import QtQuick.Window
 import HxUi
@@ -23,6 +24,7 @@ Item {
                                  : thumb.frontPath === path && path ? "thumb"
                                  : exif.frontPath === path && path ? "exif" : ""
     property string lastBest: ""
+    property real lastChange: 0
     signal shown(string path, string layer)
     signal settled(string path)
     signal doubleClicked()
@@ -50,9 +52,13 @@ Item {
         } else {
             if (MiruImages.hasExifThumbnail(path))
                 exif.load(MiruImages.exifUrl(path), path);
-            thumb.load(MiruImages.thumbUrl(path), path);
+            thumb.load(MiruImages.previewUrl(path), path);
         }
-        settle.restart();
+        // the first image, or one picked after a pause, decodes now; while stepping, only once it settles
+        const now = Date.now();
+        const stepping = now - lastChange < settleMs;
+        lastChange = now;
+        if (stepping) settle.restart(); else requestFit();
     }
     onBestChanged: {
         if (best === "")

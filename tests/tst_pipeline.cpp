@@ -221,6 +221,13 @@ private slots:
         QCOMPARE(req.width, 176);
         QCOMPARE(req.seconds, 12.346);
         QCOMPARE(miru::parseProviderId("frame/-5/176/" + miru::encodePathId(path)).kind, miru::ProviderRequest::Invalid);
+        req = miru::parseProviderId(p.thumbUrl(path).mid(13));
+        QCOMPARE(req.kind, miru::ProviderRequest::Thumb);
+        QVERIFY(!req.urgent);
+        req = miru::parseProviderId(p.previewUrl(path).mid(13));
+        QCOMPARE(req.kind, miru::ProviderRequest::Thumb);
+        QVERIFY(req.urgent);
+        QCOMPARE(req.path, path);
     }
 
     void exifThumbnailAndMetadata()
@@ -253,6 +260,20 @@ private slots:
         std::unique_ptr<QQuickTextureFactory> f(r->textureFactory());
         QCOMPARE(f->image().size(), QSize(400, 300));
         QVERIFY(r->errorString().isEmpty());
+        delete r;
+    }
+
+    // Qt waits for finished() after it cancels a response; it comes once, even if the decode lands too
+    void cancelledResponseFinishes()
+    {
+        ImagePipeline p;
+        miru::MiruImageProvider provider(&p, nullptr);
+        QQuickImageResponse *r = provider.requestImageResponse(p.fitUrl(img(6)).mid(13), QSize(400, 400));
+        QSignalSpy finished(r, &QQuickImageResponse::finished);
+        r->cancel();
+        QVERIFY(finished.wait(5000));
+        QTest::qWait(300);
+        QCOMPARE(finished.count(), 1);
         delete r;
     }
 };

@@ -190,8 +190,9 @@ AppWindow {
     Timer { id: targetTimer; interval: 250; onTriggered: win.updateTarget() } // not every frame of a resize
 
     DirModel { id: dir; showDirs: true }
-    MediaListModel { id: media; dirModel: dir }
-    MediaListModel { id: files; dirModel: dir; filesOnly: true } // the filmstrip: no folders
+    // only the shown pane asks for thumbnails
+    MediaListModel { id: media; dirModel: dir; active: win.mode === "grid" }
+    MediaListModel { id: files; dirModel: dir; filesOnly: true; active: win.mode === "viewer" } // the filmstrip: no folders
 
     ViewerPane {
         id: viewer

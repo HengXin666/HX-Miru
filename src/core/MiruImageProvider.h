@@ -24,6 +24,7 @@ struct ProviderRequest
     int ty = 0;
     double seconds = 0; // Frame
     int width = 0;      // Frame
+    bool urgent = false; // Thumb asked as preview/: the viewer's own image, ahead of the grids
 };
 
 ProviderRequest parseProviderId(const QString &id);

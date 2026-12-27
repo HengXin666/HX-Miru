@@ -36,6 +36,16 @@ void MediaListModel::setFilesOnly(bool on)
     emit filesOnlyChanged();
 }
 
+void MediaListModel::setActive(bool on)
+{
+    if (on == m_active)
+        return;
+    m_active = on;
+    if (rowCount() > 0)
+        emit dataChanged(index(0, 0), index(rowCount() - 1, 0), {SourceRole});
+    emit activeChanged();
+}
+
 bool MediaListModel::filterAcceptsRow(int sourceRow, const QModelIndex &sourceParent) const
 {
     if (!m_filesOnly || m_dirRole < 0)
@@ -46,7 +56,10 @@ bool MediaListModel::filterAcceptsRow(int sourceRow, const QModelIndex &sourcePa
 QVariant MediaListModel::data(const QModelIndex &index, int role) const
 {
     switch (role) {
-    case SourceRole: return sharedPipeline()->thumbUrl(QSortFilterProxyModel::data(index, m_pathRole).toString());
+    case SourceRole:
+        if (!m_active)
+            return QString();
+        return sharedPipeline()->thumbUrl(QSortFilterProxyModel::data(index, m_pathRole).toString());
     case TitleRole: return QSortFilterProxyModel::data(index, m_nameRole);
     case BadgeRole: {
         if (QSortFilterProxyModel::data(index, m_dirRole).toBool())
