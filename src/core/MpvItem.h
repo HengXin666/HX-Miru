@@ -31,6 +31,12 @@ class MpvItem : public QQuickFramebufferObject
     // 画质增强 preset: "off" | "anime" | "live"; enhanceInfo says what it does for this video on this screen
     Q_PROPERTY(QString enhance READ enhance WRITE setEnhance NOTIFY enhanceChanged)
     Q_PROPERTY(QString enhanceInfo READ enhanceInfo NOTIFY enhanceChanged)
+    // "standard" | "high" (Anime4K VL; only the anime preset has a second level)
+    Q_PROPERTY(QString enhanceLevel READ enhanceLevel WRITE setEnhanceLevel NOTIFY enhanceChanged)
+    // 补帧: "off" | "x2" | "display"; false in builds whose libmpv has no VapourSynth
+    Q_PROPERTY(QString interpolation READ interpolation WRITE setInterpolation NOTIFY enhanceChanged)
+    Q_PROPERTY(bool interpolationAvailable READ interpolationAvailable CONSTANT)
+    Q_PROPERTY(QString interpolationInfo READ interpolationInfo NOTIFY enhanceChanged)
 
 public:
     explicit MpvItem(QQuickItem *parent = nullptr);
@@ -70,6 +76,12 @@ public:
     QString enhance() const { return enhance::name(m_core->enhance()); }
     void setEnhance(const QString &preset);
     QString enhanceInfo() const { return m_core->enhanceInfo(); }
+    QString enhanceLevel() const { return enhance::name(m_core->enhanceLevel()); }
+    void setEnhanceLevel(const QString &level);
+    QString interpolation() const { return interp::name(m_core->interpolation()); }
+    void setInterpolation(const QString &mode);
+    bool interpolationAvailable() const { return m_core->interpolationAvailable(); }
+    QString interpolationInfo() const { return m_core->interpolationInfo(); }
 
     Q_INVOKABLE void play() { m_core->setPaused(false); }
     Q_INVOKABLE void pause() { m_core->setPaused(true); }
@@ -106,6 +118,7 @@ signals:
     void bufferedRangesChanged();
     void videoSizeChanged();
     void enhanceChanged();
+    void interpolationFellBack(const QString &message);
     void fileLoaded();
     void endFile(const QString &reason);
     void errorOccurred(const QString &message);

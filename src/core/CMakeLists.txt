@@ -9,6 +9,7 @@ add_library(mirucore STATIC
     ImageDecoder.cpp ImageDecoder.h
     ImageMeta.cpp ImageMeta.h
     ImagePipeline.cpp ImagePipeline.h
+    Interpolation.cpp Interpolation.h
     MediaTypes.cpp MediaTypes.h
     MiruImageProvider.cpp MiruImageProvider.h
     MiruTypes.cpp MiruTypes.h
@@ -31,7 +32,7 @@ target_include_directories(mirucore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_definitions(mirucore PRIVATE MIRU_SOURCE_SHADER_DIR="${PROJECT_SOURCE_DIR}/third_party/shaders")
 target_link_libraries(mirucore
     PUBLIC Qt6::Core Qt6::Gui Qt6::Concurrent Qt6::Qml Qt6::Quick Qt6::OpenGL
-    PRIVATE PkgConfig::MPV PkgConfig::VIPS)
+    PRIVATE PkgConfig::MPV PkgConfig::VIPS ${CMAKE_DL_LIBS})
 set_target_properties(mirucore PROPERTIES AUTOMOC ON POSITION_INDEPENDENT_CODE ON)
 target_compile_options(mirucore PRIVATE
     $<$<CXX_COMPILER_ID:GNU,Clang>:-Wall -Wextra -Wpedantic>)

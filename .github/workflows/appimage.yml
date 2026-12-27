@@ -1,12 +1,14 @@
 # x86_64 AppImage for ~/Apps (packaging/build-appimage.sh), modelled on HX-Hako's gui.yml and HX-Island's
-# appimage.yml: Qt from install-qt-action (6.8, as ci.yml), libmpv and libvips from Ubuntu, linuxdeploy +
+# appimage.yml: Qt from install-qt-action (6.8, as ci.yml), libvips from Ubuntu, libmpv with VapourSynth and the RIFE
+# plugin built from pinned sources by packaging/build-deps.sh (cached by that script's hash), linuxdeploy +
 # plugin-qt, appimagetool. ci.yml keeps building and testing the native way; this job packages and smoke-tests the
 # AppImage. A v<version> tag (version = project(VERSION) in CMakeLists.txt) also publishes a Release.
 name: appimage
 
 on:
   pull_request:
-    paths: ["src/**", "qml/**", "cmake/**", "packaging/**", "CMakeLists.txt", ".github/workflows/appimage.yml"]
+    paths: ["src/**", "qml/**", "cmake/**", "packaging/**", "vs/**", "third_party/**", "CMakeLists.txt",
+            ".github/workflows/appimage.yml"]
   push:
     branches: [main]
     tags: ["v*"]
@@ -38,12 +40,17 @@ jobs:
           fi
           echo "VERSION=${VERSION}" >> "${GITHUB_ENV}"
 
-      # libheif's decoder plugins are only Recommends of libheif1; the x265 encoder and heif-enc make the HEIC fixture
-      - name: System packages (build tools, libmpv, libvips, HEIF plugins, xcb/wayland runtime libs)
+      # libheif's decoder plugins are only Recommends of libheif1; the x265 encoder and heif-enc make the HEIC fixture.
+      # mpv's own build dependencies come from Ubuntu's source package; VapourSynth wants autotools, Cython, zimg and
+      # the Python headers, the RIFE plugin meson and the Vulkan headers; lavapipe runs RIFE in the smoke test
+      - name: System packages (build tools, mpv / VapourSynth / RIFE build deps, libvips, HEIF plugins, xcb/wayland runtime libs)
         run: |
+          sudo sed -i 's/^Types: deb$/Types: deb deb-src/' /etc/apt/sources.list.d/ubuntu.sources
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends ninja-build pkg-config file patchelf librsvg2-bin \
-            desktop-file-utils ffmpeg libmpv-dev libvips-dev libheif-dev libheif-plugin-libde265 \
+          sudo apt-get build-dep -y mpv
+          sudo apt-get install -y --no-install-recommends ninja-build meson pkg-config file patchelf librsvg2-bin \
+            autoconf automake libtool cython3 python3-dev libzimg-dev libvulkan-dev mesa-vulkan-drivers \
+            desktop-file-utils ffmpeg libvips-dev libheif-dev libheif-plugin-libde265 \
             libheif-plugin-dav1d libheif-plugin-x265 libheif-examples \
             libgl-dev libegl-dev libxkbcommon-dev libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-image0 \
             libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 libxcb-xkb1 \
@@ -57,13 +64,28 @@ jobs:
           arch: linux_gcc_64
           cache: true
 
+      - name: Cache the 补帧 stack (libmpv with VapourSynth, VapourSynth, RIFE)
+        id: deps
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/miru-deps
+          key: miru-deps-ubuntu24.04-${{ hashFiles('packaging/build-deps.sh') }}
+
+      - name: Build the 补帧 stack from pinned sources
+        if: steps.deps.outputs.cache-hit != 'true'
+        env:
+          MIRU_DEPS_PREFIX: ${{ runner.temp }}/miru-deps
+          MIRU_DEPS_SRC: ${{ runner.temp }}/miru-deps-src
+        run: packaging/build-deps.sh
+
       - name: Build AppImage
         env:
+          MIRU_DEPS_PREFIX: ${{ runner.temp }}/miru-deps
           MIRU_EXPECT_VERSION: ${{ env.VERSION }}
           MIRU_APPIMAGE_TOOLS: ${{ runner.temp }}/appimage-tools
         run: packaging/build-appimage.sh
 
-      - name: Smoke test (version, desktop entry, QML, libvips with its HEIF module, headless mpv)
+      - name: Smoke test (version, desktop entry, QML, libvips with its HEIF module, headless mpv, RIFE on lavapipe)
         run: |
           app="dist/HX-Miru-${VERSION}-x86_64.AppImage"
           # install-qt-action exports QT_PLUGIN_PATH / QML2_IMPORT_PATH (and maybe LD_LIBRARY_PATH) for its Qt: drop
@@ -83,6 +105,8 @@ jobs:
           "${app}" --self-test fixtures/photo.jpg fixtures/fractal.png fixtures/photo.heic fixtures/episode.mkv \
             | tee self-test.log
           grep -q 'loaders: .*heifload' self-test.log || { echo "::error::the bundled vips-heif module did not load"; exit 1; }
+          grep -q '^\[self-test\] ok   interpolation episode.mkv: .* fps out' self-test.log \
+            || { echo "::error::补帧 did not run at 2x through the bundled VapourSynth and RIFE"; exit 1; }
 
       - uses: actions/upload-artifact@v4
         with:

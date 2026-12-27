@@ -1,12 +1,15 @@
 // libmpv handle with the player's defaults, observed properties as Qt signals; GUI thread only
 #pragma once
 
+#include "Interpolation.h"
 #include "VideoEnhance.h"
 
 #include <QHash>
 #include <QImage>
 #include <QObject>
 #include <QSize>
+#include <QElapsedTimer>
+#include <QTimer>
 #include <QList>
 #include <QVariantList>
 
@@ -96,8 +99,19 @@ public:
     // Picture enhancement: the preset is re-applied when the video size or the screen changes
     enhance::Preset enhance() const { return m_enhance; }
     void setEnhance(enhance::Preset preset);
-    void setEnhanceScreen(QSize screen);
+    enhance::Level enhanceLevel() const { return m_level; }
+    void setEnhanceLevel(enhance::Level level);
+    // screen in device pixels, refreshRate in Hz (0 when unknown)
+    void setEnhanceScreen(QSize screen, double refreshRate = 0);
     QString enhanceInfo() const { return m_enhanceInfo; }
+
+    // 补帧: the requested mode; while it runs, dropped frames step it down a rung at a time, then off, until the
+    // mode is picked again or the video size changes
+    interp::Mode interpolation() const { return m_interp; }
+    void setInterpolation(interp::Mode mode);
+    bool interpolationAvailable() const { return m_interpBundle.has_value(); }
+    int interpolationMultiplier() const; // what runs now, 0 when off
+    QString interpolationInfo() const { return m_interpInfo; } // what runs, or why it does not
 
 signals:
     void pathChanged();
@@ -116,6 +130,8 @@ signals:
     void bufferedRangesChanged();
     void videoSizeChanged();
     void enhanceChanged();
+    // the governor stepped 补帧 down (or turned it off) by itself; message is for the OSD
+    void interpolationFellBack(const QString &message);
     void fileLoaded();
     void endFile(const QString &reason);
     void errorOccurred(const QString &message);
@@ -129,6 +145,9 @@ private:
     void setTracks(const QVariantList &list);
     static void onWakeup(void *ctx);
     bool applyEnhance(); // true when enhanceInfo changed
+    void resetInterpolation();
+    void sampleInterpolation();
+    void stepDownInterpolation(const QString &reason);
 
     std::shared_ptr<mpv_handle> m_handle;
     std::atomic_bool m_wakeupQueued{false};
@@ -156,6 +175,16 @@ private:
     QHash<QByteArray, QByteArray> m_enhanceBase;    // managed options as they were before the first preset
     QHash<QByteArray, QByteArray> m_enhanceApplied; // what was last set, so a resize does not recompile shaders
     QString m_enhanceInfo = QStringLiteral("原画");
+    enhance::Level m_level = enhance::Level::Standard;
+    interp::Mode m_interp = interp::Mode::Off;
+    std::optional<interp::Bundle> m_interpBundle = interp::bundled();
+    QList<int> m_interpLadder;
+    int m_interpRung = 0; // index into m_interpLadder; past its end the governor (or a failure) turned it off
+    QString m_interpNote; // why it is off or lower than asked
+    QString m_interpInfo;
+    interp::Governor m_governor;
+    QTimer m_interpTimer;
+    QElapsedTimer m_clock;
 };
 
 } // namespace miru
