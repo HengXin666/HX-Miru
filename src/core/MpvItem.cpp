@@ -44,6 +44,8 @@ public:
         m_updateQueued = false;
         if (!m_ctx)
             return;
+        // consume the update mpv signalled (and run work its VO queued for this thread) before drawing
+        mpv_render_context_update(m_ctx);
         QOpenGLFramebufferObject *fbo = framebufferObject();
         mpv_opengl_fbo target{static_cast<int>(fbo->handle()), fbo->width(), fbo->height(), 0};
         int flipY = 0; // an FBO wants GL orientation: the item shows it upright as is
@@ -183,6 +185,7 @@ void MpvItem::forwardSignals()
     connect(m_core, &MpvCore::tracksChanged, this, &MpvItem::tracksChanged);
     connect(m_core, &MpvCore::chaptersChanged, this, &MpvItem::chaptersChanged);
     connect(m_core, &MpvCore::bufferedRangesChanged, this, &MpvItem::bufferedRangesChanged);
+    connect(m_core, &MpvCore::videoSizeChanged, this, &MpvItem::videoSizeChanged);
     connect(m_core, &MpvCore::fileLoaded, this, &MpvItem::fileLoaded);
     connect(m_core, &MpvCore::endFile, this, &MpvItem::endFile);
     connect(m_core, &MpvCore::errorOccurred, this, &MpvItem::errorOccurred);

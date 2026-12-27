@@ -82,6 +82,8 @@ public:
     Q_INVOKABLE QString fitUrl(const QString &path) const;
     Q_INVOKABLE QString tileUrl(const QString &path, int level, int tx, int ty) const;
     Q_INVOKABLE QString thumbUrl(const QString &path) const;
+    // Seek-bar hover preview of a video: the keyframe at or before seconds, width px wide (served by SeekPreview)
+    Q_INVOKABLE QString frameUrl(const QString &path, double seconds, int width = 160) const;
     // image://miru/exif/<id>: the embedded EXIF thumbnail, an error when the file has none
     Q_INVOKABLE QString exifUrl(const QString &path) const;
     // JPEG with an embedded EXIF thumbnail (header read, remembered per path)

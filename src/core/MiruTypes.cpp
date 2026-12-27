@@ -6,6 +6,7 @@
 #include "ImagePipeline.h"
 #include "MiruImageProvider.h"
 #include "MpvItem.h"
+#include "SeekPreview.h"
 #include "Thumbnailer.h"
 
 #include <QCoreApplication>
@@ -25,6 +26,13 @@ Thumbnailer *sharedThumbnailer()
     return t;
 }
 
+SeekPreview *sharedSeekPreview()
+{
+    // joined at exit; the worker only sleeps on a condition while unused
+    static SeekPreview preview;
+    return &preview;
+}
+
 void registerQmlTypes()
 {
     constexpr const char *uri = "HxMiru.Core";
@@ -38,7 +46,7 @@ void registerQmlTypes()
 
 void installImageProvider(QQmlEngine *engine)
 {
-    engine->addImageProvider(QStringLiteral("miru"), new MiruImageProvider(sharedPipeline(), sharedThumbnailer()));
+    engine->addImageProvider(QStringLiteral("miru"), new MiruImageProvider(sharedPipeline(), sharedThumbnailer(), sharedSeekPreview()));
 }
 
 } // namespace miru

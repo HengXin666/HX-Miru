@@ -18,6 +18,7 @@ add_library(mirucore STATIC
     MpvNode.cpp MpvNode.h
     NaturalSort.cpp NaturalSort.h
     ProgressStore.cpp ProgressStore.h
+    SeekPreview.cpp SeekPreview.h
     Thumbnailer.cpp Thumbnailer.h
     ThumbnailPaths.cpp ThumbnailPaths.h
     VipsInclude.h

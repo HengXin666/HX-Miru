@@ -215,6 +215,12 @@ private slots:
         req = miru::parseProviderId(p.exifUrl(path).mid(13));
         QCOMPARE(req.kind, miru::ProviderRequest::Exif);
         QCOMPARE(req.path, path);
+        req = miru::parseProviderId(p.frameUrl(path, 12.3456, 176).mid(13));
+        QCOMPARE(req.kind, miru::ProviderRequest::Frame);
+        QCOMPARE(req.path, path);
+        QCOMPARE(req.width, 176);
+        QCOMPARE(req.seconds, 12.346);
+        QCOMPARE(miru::parseProviderId("frame/-5/176/" + miru::encodePathId(path)).kind, miru::ProviderRequest::Invalid);
     }
 
     void exifThumbnailAndMetadata()

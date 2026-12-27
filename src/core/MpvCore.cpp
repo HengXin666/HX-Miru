@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <clocale>
+#include <cmath>
 
 namespace miru {
 namespace {
@@ -28,7 +29,9 @@ enum Prop : quint64 {
     PEof,
     PTrackList,
     PChapterList,
-    PCacheState
+    PCacheState,
+    PDWidth,
+    PDHeight
 };
 
 struct Observed
@@ -53,6 +56,8 @@ constexpr Observed kObserved[] = {
     {PTrackList, "track-list", MPV_FORMAT_NODE},
     {PChapterList, "chapter-list", MPV_FORMAT_NODE},
     {PCacheState, "demuxer-cache-state", MPV_FORMAT_NODE},
+    {PDWidth, "dwidth", MPV_FORMAT_INT64},
+    {PDHeight, "dheight", MPV_FORMAT_INT64},
 };
 
 void setOpt(mpv_handle *h, const char *name, const QString &value)
@@ -150,6 +155,16 @@ void MpvCore::initHandle(const MpvOptions &o)
          {std::pair{"vo", o.headless ? "null" : "libmpv"}, std::pair{"sub-ass-override", "no"},
           std::pair{"input-default-bindings", "no"}, std::pair{"input-vo-keyboard", "no"}, std::pair{"osc", "no"}})
         mpv_set_property_string(raw, name, value);
+    // Lifting subtitles above the player bar: sub-ass-override=scale lets libass take sub-pos (its line position,
+    // which only moves bottom-aligned events up; signs, \pos and styling stay as authored) and sub-scale, so it
+    // is used only while sub-scale is 1. At sub-pos=100 it renders the same pixels as "no".
+    double subScale = 1.0;
+    mpv_get_property(raw, "sub-scale", MPV_FORMAT_DOUBLE, &subScale);
+    if (!o.headless && std::abs(subScale - 1.0) < 1e-6) {
+        mpv_set_property_string(raw, "sub-ass-override", "scale");
+        mpv_set_property_string(raw, "sub-pos", "100");
+        m_subLift = true;
+    }
     mpv_request_log_messages(raw, "warn");
     m_handle = std::move(h);
     observeAll();
@@ -264,6 +279,20 @@ void MpvCore::handleProperty(quint64 id, const void *data)
         m_chapters = node().toList();
         emit chaptersChanged();
         break;
+    case PDWidth:
+    case PDHeight: {
+        const qint64 v = data ? *static_cast<const qint64 *>(data) : 0;
+        QSize s = m_videoSize;
+        if (Prop(id) == PDWidth)
+            s.setWidth(int(v));
+        else
+            s.setHeight(int(v));
+        if (s != m_videoSize) {
+            m_videoSize = s;
+            emit videoSizeChanged();
+        }
+        break;
+    }
     case PCacheState:
         m_buffered = node().toMap().value(QStringLiteral("seekable-ranges")).toList();
         emit bufferedRangesChanged();
@@ -323,6 +352,18 @@ void MpvCore::stop()
     if (!m_path.isEmpty())
         command({QStringLiteral("write-watch-later-config")});
     command({QStringLiteral("stop")});
+}
+
+void MpvCore::setSubtitleLift(double fraction)
+{
+    if (!m_subLift)
+        return;
+    // libass line position in percent of the video height, 100 = as authored
+    const int pos = int(std::lround(100.0 - std::clamp(fraction, 0.0, 0.5) * 100.0));
+    if (pos == m_subPos)
+        return;
+    m_subPos = pos;
+    setPropertyString(QStringLiteral("sub-pos"), QString::number(pos));
 }
 
 void MpvCore::setPaused(bool on)

@@ -26,6 +26,8 @@ class MpvItem : public QQuickFramebufferObject
     Q_PROPERTY(QVariantList videoTracks READ videoTracks NOTIFY tracksChanged)
     Q_PROPERTY(QVariantList chapters READ chapters NOTIFY chaptersChanged)
     Q_PROPERTY(QVariantList bufferedRanges READ bufferedRanges NOTIFY bufferedRangesChanged)
+    Q_PROPERTY(QSize videoSize READ videoSize NOTIFY videoSizeChanged)
+    Q_PROPERTY(bool subtitleLiftSupported READ subtitleLiftSupported CONSTANT)
 
 public:
     explicit MpvItem(QQuickItem *parent = nullptr);
@@ -60,6 +62,8 @@ public:
     QVariantList videoTracks() const { return m_core->videoTracks(); }
     QVariantList chapters() const { return m_core->chapters(); }
     QVariantList bufferedRanges() const { return m_core->bufferedRanges(); }
+    QSize videoSize() const { return m_core->videoSize(); }
+    bool subtitleLiftSupported() const { return m_core->subtitleLiftSupported(); }
 
     Q_INVOKABLE void play() { m_core->setPaused(false); }
     Q_INVOKABLE void pause() { m_core->setPaused(true); }
@@ -71,6 +75,8 @@ public:
     Q_INVOKABLE void setOption(const QString &name, const QString &value) { m_core->setPropertyString(name, value); }
     Q_INVOKABLE void command(const QStringList &args) { m_core->command(args); }
     Q_INVOKABLE void stop();
+    // Raise bottom-aligned subtitles by fraction of the video height; ASS styling and signs stay as authored
+    Q_INVOKABLE void setSubtitleLift(double fraction) { m_core->setSubtitleLift(fraction); }
     // Current frame without subtitles
     Q_INVOKABLE QImage screenshot() { return m_core->screenshot(false); }
 
@@ -92,6 +98,7 @@ signals:
     void tracksChanged();
     void chaptersChanged();
     void bufferedRangesChanged();
+    void videoSizeChanged();
     void fileLoaded();
     void endFile(const QString &reason);
     void errorOccurred(const QString &message);

@@ -401,6 +401,12 @@ QString ImagePipeline::thumbUrl(const QString &path) const
     return QStringLiteral("image://miru/thumb/") + encodePathId(path);
 }
 
+QString ImagePipeline::frameUrl(const QString &path, double seconds, int width) const
+{
+    return QStringLiteral("image://miru/frame/") + QString::number(qRound64(std::max(0.0, seconds) * 1000)) + u'/' +
+           QString::number(width) + u'/' + encodePathId(path);
+}
+
 QString ImagePipeline::exifUrl(const QString &path) const
 {
     return QStringLiteral("image://miru/exif/") + encodePathId(path);

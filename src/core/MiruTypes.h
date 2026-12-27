@@ -18,5 +18,7 @@ void installImageProvider(QQmlEngine *engine);
 // Process-wide instances, parented to the application object
 ImagePipeline *sharedPipeline();
 Thumbnailer *sharedThumbnailer();
+class SeekPreview;
+SeekPreview *sharedSeekPreview();
 
 } // namespace miru

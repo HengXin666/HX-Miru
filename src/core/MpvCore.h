@@ -3,6 +3,7 @@
 
 #include <QImage>
 #include <QObject>
+#include <QSize>
 #include <QVariantList>
 
 #include <atomic>
@@ -53,6 +54,10 @@ public:
     QVariantList videoTracks() const { return m_videoTracks; }
     QVariantList chapters() const { return m_chapters; }
     QVariantList bufferedRanges() const { return m_buffered; }
+    // Display size of the video (dwidth x dheight), empty before a video track is decoded
+    QSize videoSize() const { return m_videoSize; }
+    // Subtitles can be raised without restyling ASS (see initHandle); false when the user set sub-scale
+    bool subtitleLiftSupported() const { return m_subLift; }
 
     // Saves the current file's position (watch_later) before switching
     void load(const QString &path);
@@ -69,6 +74,8 @@ public:
     void addSubtitle(const QString &file, bool select = true);
     void setPropertyString(const QString &name, const QString &value);
     void command(const QStringList &args);
+    // Raise bottom-aligned subtitles by fraction of the video height (0 = as authored), e.g. above a player bar
+    void setSubtitleLift(double fraction);
     // Current frame, synchronously; subtitles burnt in when asked
     QImage screenshot(bool withSubtitles = false);
 
@@ -87,6 +94,7 @@ signals:
     void tracksChanged();
     void chaptersChanged();
     void bufferedRangesChanged();
+    void videoSizeChanged();
     void fileLoaded();
     void endFile(const QString &reason);
     void errorOccurred(const QString &message);
@@ -118,6 +126,9 @@ private:
     QVariantList m_videoTracks;
     QVariantList m_chapters;
     QVariantList m_buffered;
+    QSize m_videoSize;
+    bool m_subLift = false;
+    int m_subPos = 100;
 };
 
 } // namespace miru

@@ -73,7 +73,7 @@ ff -f lavfi -i "testsrc2=size=1280x720:rate=24:duration=30" -f lavfi -i "sine=fr
    -map 0:v -map 1:a -map 2:a -map 3:s -map_metadata 4 -map_chapters 4 \
    -c:v libx264 -preset veryfast -pix_fmt yuv420p -c:a aac -c:s ass \
    -metadata:s:a:0 language=jpn -metadata:s:a:0 title=日语 -metadata:s:a:1 language=jpn -metadata:s:a:1 title=评论音轨 \
-   -metadata:s:s:0 language=chi -metadata:s:s:0 title=简日双语 \
+   -metadata:s:s:0 language=chi -metadata:s:s:0 title=简日双语 -metadata title=はじまりの朝 \
    "$show/[Miru] 魔法少女テスト - 01 [1080p].mkv"
 for ep in 02 03 SP; do
     ff -f lavfi -i "testsrc=size=640x360:rate=24:duration=4" -c:v libx264 -pix_fmt yuv420p "$show/[Miru] 魔法少女テスト - $ep [1080p].mkv"

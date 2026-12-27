@@ -16,6 +16,7 @@ AppWindow {
     property alias anime: anime
     property alias classify: classify
     readonly property var player: playerLoader.item
+    property point shotHover: Qt.point(-1, -1) // the shooter moves the pointer here (hover shots)
     signal imageShown(string path, string layer)
 
     function open(path) {
@@ -99,6 +100,7 @@ AppWindow {
     function shotList() { return shots.list(); }
     function prepareShot(s) { shots.prepare(s); }
     function finishShot(s) { shots.finish(s); }
+    function refreshShot() { if (player && mode === "player") player.mpv.update(); }
 
     width: App.shooting ? 1280 : 1320
     height: App.shooting ? 800 : 860

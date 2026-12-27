@@ -2,6 +2,7 @@
 
 #include "ImageMeta.h"
 #include "ImagePipeline.h"
+#include "SeekPreview.h"
 #include "Thumbnailer.h"
 
 #include <QMutex>
@@ -40,6 +41,14 @@ ProviderRequest parseProviderId(const QString &raw)
         r.path = decodePathId(parts[4]);
         if (ok[0] && ok[1] && ok[2] && r.level >= 0 && r.level <= 8 && r.tx >= 0 && r.ty >= 0)
             r.kind = ProviderRequest::Tile;
+    } else if (parts.size() == 4 && parts[0] == u"frame") {
+        bool ok[2] = {};
+        const qint64 ms = parts[1].toLongLong(&ok[0]);
+        r.width = parts[2].toInt(&ok[1]);
+        r.seconds = double(ms) / 1000.0;
+        r.path = decodePathId(parts[3]);
+        if (ok[0] && ok[1] && ms >= 0 && r.width > 0)
+            r.kind = ProviderRequest::Frame;
     }
     if (r.path.isEmpty())
         r.kind = ProviderRequest::Invalid;
@@ -97,8 +106,8 @@ private:
 
 } // namespace
 
-MiruImageProvider::MiruImageProvider(ImagePipeline *pipeline, Thumbnailer *thumbnailer)
-    : m_pipeline(pipeline), m_thumbnailer(thumbnailer)
+MiruImageProvider::MiruImageProvider(ImagePipeline *pipeline, Thumbnailer *thumbnailer, SeekPreview *preview)
+    : m_pipeline(pipeline), m_thumbnailer(thumbnailer), m_preview(preview)
 {
 }
 
@@ -119,6 +128,13 @@ QQuickImageResponse *MiruImageProvider::requestImageResponse(const QString &id, 
         response->complete(thumb, thumb.isNull() ? QStringLiteral("no EXIF thumbnail") : QString());
         break;
     }
+    case ProviderRequest::Frame:
+        if (m_preview) {
+            response->setTicket(m_preview->request(req.path, req.seconds, req.width, done));
+            break;
+        }
+        response->complete({}, QStringLiteral("no seek preview"));
+        break;
     case ProviderRequest::Thumb:
         if (m_thumbnailer) {
             response->setTicket(m_thumbnailer->request(req.path, requestedSize, done));
