@@ -86,8 +86,7 @@ stage_loader_modules() {
     if [[ -d "${vips_src}" ]]; then
         mkdir -p "${vips_dest}"
         for f in "${vips_src}"/*.so; do
-            [[ "$(basename "${f}")" =~ ${SKIP_VIPS_MODULES} ]] && continue
-            cp -L "${f}" "${vips_dest}/"
+            if [[ ! "$(basename "${f}")" =~ ${SKIP_VIPS_MODULES} ]]; then cp -L "${f}" "${vips_dest}/"; fi
         done
     else
         echo "note: no ${vips_src}; libvips has its loaders built in" >&2
@@ -97,7 +96,7 @@ stage_loader_modules() {
     if [[ -d "${heif_src}" ]]; then
         mkdir -p "${APPDIR}/usr/lib/libheif/plugins"
         for f in "${heif_src}"/*.so; do
-            [[ "$(basename "${f}")" =~ ${HEIF_DECODER_PLUGINS} ]] && cp -L "${f}" "${APPDIR}/usr/lib/libheif/plugins/"
+            if [[ "$(basename "${f}")" =~ ${HEIF_DECODER_PLUGINS} ]]; then cp -L "${f}" "${APPDIR}/usr/lib/libheif/plugins/"; fi
         done
     fi
 }
@@ -186,11 +185,11 @@ main() {
     local platforms="" hxui_qml args=() d lib
     # Qt 6.10 merged wayland-egl and wayland-generic into libqwayland.so
     for p in libqwayland.so libqwayland-egl.so libqwayland-generic.so libqxcb.so libqoffscreen.so; do
-        [[ -f "${plugdir}/platforms/${p}" ]] && platforms="${platforms:+${platforms};}${p}"
+        if [[ -f "${plugdir}/platforms/${p}" ]]; then platforms="${platforms:+${platforms};}${p}"; fi
     done
     for lib in "${EXCLUDE_LIBS[@]}"; do args+=(--exclude-library "${lib}"); done
     for d in "${APPDIR}"/usr/*/vips-modules-* "${APPDIR}/usr/lib/libheif/plugins"; do
-        [[ -d "${d}" ]] && args+=(--deploy-deps-only "${d}")
+        if [[ -d "${d}" ]]; then args+=(--deploy-deps-only "${d}"); fi
     done
     hxui_qml="${FETCHCONTENT_SOURCE_DIR_HXUIQT:-${BUILD_DIR}/qt/_deps/hxuiqt-src}/src/qml"
     (
