@@ -12,10 +12,13 @@
 #include <QStandardPaths>
 #include <QTemporaryDir>
 
+#include <limits>
+
 namespace miru {
 namespace {
 
 constexpr int kProcessTimeoutMs = 20000;
+constexpr int kBurstGapMs = 100; // requests closer than this are one panel filling in
 
 bool runTool(const QString &program, const QStringList &args, QByteArray *out, QString *error)
 {
@@ -195,44 +198,58 @@ QImage Thumbnailer::loadOrCreate(const QString &path, thumbs::Flavor flavor, Vid
     return img;
 }
 
-TicketPtr Thumbnailer::request(const QString &path, QSize requested, ImageTicket::Callback cb)
+TicketPtr Thumbnailer::request(const QString &path, QSize requested, ImageTicket::Callback cb, bool urgent)
 {
     auto ticket = std::make_shared<ImageTicket>(std::move(cb));
     const int edge = requested.isValid() ? std::max(requested.width(), requested.height()) : 256;
     const thumbs::Flavor flavor = thumbs::flavorFor(edge);
     const QString key = QString::number(int(flavor)) + u'|' + path;
+    int priority = 0;
     {
         std::lock_guard lock(m_mutex);
+        // Newest burst first: the panel just shown asks after one that was left; the viewer's own preview first
+        if (!m_burstClock.isValid() || m_burstClock.elapsed() > kBurstGapMs)
+            ++m_burst;
+        m_burstClock.restart();
+        priority = urgent ? std::numeric_limits<int>::max() : m_burst;
         auto it = m_inflight.find(key);
         if (it != m_inflight.end()) {
-            it->push_back(ticket);
-            return ticket;
+            it->waiters.push_back(ticket);
+            if (it->running || priority <= it->priority)
+                return ticket;
+            it->priority = priority; // queued behind older bursts: queue again at the new priority
+        } else {
+            m_inflight.insert(key, {{ticket}, priority, false});
         }
-        m_inflight.insert(key, {ticket});
     }
     const VideoTool tool = m_videoTool;
-    m_pool.start([this, key, path, flavor, tool] {
-        {
-            // Scrolled out of view before a worker got to it
-            std::lock_guard lock(m_mutex);
-            const auto &w = m_inflight[key];
-            if (std::none_of(w.begin(), w.end(), [](const TicketPtr &t) { return !t->cancelled(); })) {
-                m_inflight.remove(key);
-                return;
+    m_pool.start(
+        [this, key, path, flavor, tool] {
+            {
+                std::lock_guard lock(m_mutex);
+                auto it = m_inflight.find(key);
+                if (it == m_inflight.end() || it->running)
+                    return; // done or being done by the same request queued again at a higher priority
+                // Scrolled out of view before a worker got to it
+                if (std::none_of(it->waiters.begin(), it->waiters.end(), [](const TicketPtr &t) { return !t->cancelled(); })) {
+                    m_inflight.erase(it);
+                    return;
+                }
+                it->running = true;
             }
-        }
-        QString error;
-        const QImage img = loadOrCreate(path, flavor, tool, &error);
-        std::vector<TicketPtr> waiters;
-        {
-            std::lock_guard lock(m_mutex);
-            waiters = m_inflight.take(key);
-        }
-        for (const TicketPtr &t : waiters)
-            t->deliver(img, error);
-        if (!img.isNull() && !QFileInfo(path).isDir())
-            emit thumbnailReady(path, thumbs::thumbnailPath(path, flavor));
-    });
+            QString error;
+            const QImage img = loadOrCreate(path, flavor, tool, &error);
+            std::vector<TicketPtr> waiters;
+            {
+                std::lock_guard lock(m_mutex);
+                waiters = m_inflight.take(key).waiters;
+            }
+            for (const TicketPtr &t : waiters)
+                t->deliver(img, error);
+            if (!img.isNull() && !QFileInfo(path).isDir())
+                emit thumbnailReady(path, thumbs::thumbnailPath(path, flavor));
+        },
+        priority);
     return ticket;
 }
 

@@ -4,6 +4,7 @@
 #include "ImagePipeline.h"
 #include "ThumbnailPaths.h"
 
+#include <QElapsedTimer>
 #include <QHash>
 #include <QObject>
 #include <QThreadPool>
@@ -27,8 +28,9 @@ public:
     void setMaxConcurrency(int n);
     void setVideoTool(VideoTool tool) { m_videoTool = tool; }
 
-    // Cached or generated thumbnail at least requested's longer edge (256 when invalid); callback on a worker
-    TicketPtr request(const QString &path, QSize requested, ImageTicket::Callback cb);
+    // Cached or generated thumbnail at least requested's longer edge (256 when invalid); callback on a worker.
+    // The newest burst of requests runs first; urgent ones (the viewer's own preview) before all of them
+    TicketPtr request(const QString &path, QSize requested, ImageTicket::Callback cb, bool urgent = false);
 
     // Blocking variants, used by the workers and by tests
     static QImage loadOrCreate(const QString &path, thumbs::Flavor flavor, VideoTool tool, QString *error);
@@ -43,7 +45,15 @@ signals:
 private:
     QThreadPool m_pool;
     std::mutex m_mutex;
-    QHash<QString, std::vector<TicketPtr>> m_inflight;
+    struct Pending
+    {
+        std::vector<TicketPtr> waiters;
+        int priority = 0;
+        bool running = false;
+    };
+    QHash<QString, Pending> m_inflight;
+    QElapsedTimer m_burstClock;
+    int m_burst = 0;
     VideoTool m_videoTool = VideoTool::Auto;
 };
 

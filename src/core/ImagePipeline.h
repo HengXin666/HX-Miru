@@ -82,6 +82,8 @@ public:
     Q_INVOKABLE QString fitUrl(const QString &path) const;
     Q_INVOKABLE QString tileUrl(const QString &path, int level, int tx, int ty) const;
     Q_INVOKABLE QString thumbUrl(const QString &path) const;
+    // The same thumbnail for the image being viewed: generated ahead of every grid's queue
+    Q_INVOKABLE QString previewUrl(const QString &path) const;
     // Seek-bar hover preview of a video: the keyframe at or before seconds, width px wide (served by SeekPreview)
     Q_INVOKABLE QString frameUrl(const QString &path, double seconds, int width = 160) const;
     // image://miru/exif/<id>: the embedded EXIF thumbnail, an error when the file has none
