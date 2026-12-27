@@ -2,7 +2,8 @@
 // title row fade in together over soft gradients on mouse move or a key, and out after 2 s idle with the cursor.
 // While they show, bottom subtitles are lifted above the bar (libass line position, ASS styling untouched).
 // Ctrl+wheel zooms the picture at the cursor (mpv video-zoom / video-pan), a drag pans it while zoomed, and a
-// double click or Ctrl+0 puts it back, as in PotPlayer and mpv.net.
+// double click or Ctrl+0 puts it back, as in PotPlayer and mpv.net. 画质 picks a picture enhancement preset
+// (番剧 / 真人 / 原画), remembered per kind of video (anime folders vs everything else).
 import QtQuick
 import QtQuick.Dialogs
 import HxUi
@@ -20,6 +21,7 @@ FocusScope {
     property alias osd: osd
     property alias upNext: upNext
     property alias episodePopup: episodePopup
+    property alias enhancePopup: enhancePopup
     property alias library: library
     property bool holdWhilePaused: true // controls stay while paused; the clean-picture shot turns it off
     property bool shotHold: App.shooting
@@ -131,6 +133,16 @@ FocusScope {
     }
     function clock(s) { return bar.clock(s, mpv.duration); }
 
+    // ---- 画质增强 ----
+    readonly property string videoKind: path ? App.videoKind(path) : ""
+    readonly property var enhanceNames: ({ anime: "番剧增强", live: "真人增强", off: "原画" })
+    onVideoKindChanged: if (videoKind) mpv.enhance = App.enhanceFor(videoKind)
+    function setEnhance(preset) {
+        App.setEnhanceFor(videoKind, preset);
+        mpv.enhance = preset;
+        osd.show("画质  " + enhanceNames[preset], "sparkles");
+    }
+
     onPathChanged: {
         upNextDismissed = false;
         if (zoomed)
@@ -233,7 +245,7 @@ FocusScope {
     AutoHideOverlay {
         id: overlay
         timeout: 2000
-        hold: bar.popupOpen || episodePopup.opened || (mpv.paused && pane.holdWhilePaused) || pane.shotHold
+        hold: bar.popupOpen || episodePopup.opened || enhancePopup.opened || (mpv.paused && pane.holdWhilePaused) || pane.shotHold
 
         MediaScrim {
             edge: Qt.TopEdge
@@ -293,6 +305,12 @@ FocusScope {
             onSubtitleLoadRequested: subDialog.open()
 
             MediaTextButton {
+                id: enhanceButton
+                text: mpv.enhance === "off" ? "画质" : pane.enhanceNames[mpv.enhance]
+                active: enhancePopup.opened
+                onClicked: enhancePopup.toggle()
+            }
+            MediaTextButton {
                 id: episodeButton
                 visible: pane.episodes.length > 1 && pane.episodeIndex >= 0
                 text: "选集"
@@ -306,6 +324,19 @@ FocusScope {
                 model: [{ text: "自动播放下一集", value: true }, { text: "暂停在结尾", value: false }]
                 current: pane.autoNext
                 onPicked: v => pane.autoNext = v
+            }
+        }
+        MediaPopup {
+            id: enhancePopup
+            trigger: enhanceButton
+            bounds: bar
+            MediaOptionList {
+                title: mpv.enhanceInfo || "画质增强"
+                align: Text.AlignLeft
+                minWidth: 160
+                model: ["anime", "live", "off"].map(p => ({ text: pane.enhanceNames[p], value: p }))
+                current: mpv.enhance
+                onPicked: v => { pane.setEnhance(v); enhancePopup.close(); }
             }
         }
         MediaPopup {
@@ -362,7 +393,7 @@ FocusScope {
         readonly property real lead: Math.min(20, Math.max(5, mpv.duration * 0.1))
         shown: pane.autoNext && !pane.upNextDismissed && pane.nextEpisode !== null && mpv.duration > 0
                && (mpv.eofReached || mpv.duration - mpv.position <= lead)
-               && !bar.popupOpen && !episodePopup.opened // never over an open popup
+               && !bar.popupOpen && !episodePopup.opened && !enhancePopup.opened // never over an open popup
         title: pane.nextEpisode ? pane.episodeLabel(pane.nextEpisode) : ""
         counting: mpv.eofReached
         onClicked: pane.openEpisode(1)
@@ -409,7 +440,7 @@ FocusScope {
     Key {
         sequence: "Esc"
         onActivated: {
-            if (bar.popupOpen || episodePopup.opened) { bar.closePopups(); episodePopup.close(); }
+            if (bar.popupOpen || episodePopup.opened || enhancePopup.opened) { bar.closePopups(); episodePopup.close(); enhancePopup.close(); }
             else if (pane.host.fullscreen) pane.fullscreenRequested();
             else pane.leave();
         }

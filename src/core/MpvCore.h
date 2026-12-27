@@ -1,6 +1,9 @@
 // libmpv handle with the player's defaults, observed properties as Qt signals; GUI thread only
 #pragma once
 
+#include "VideoEnhance.h"
+
+#include <QHash>
 #include <QImage>
 #include <QObject>
 #include <QSize>
@@ -90,6 +93,12 @@ public:
     // Current frame, synchronously; subtitles burnt in when asked
     QImage screenshot(bool withSubtitles = false);
 
+    // Picture enhancement: the preset is re-applied when the video size or the screen changes
+    enhance::Preset enhance() const { return m_enhance; }
+    void setEnhance(enhance::Preset preset);
+    void setEnhanceScreen(QSize screen);
+    QString enhanceInfo() const { return m_enhanceInfo; }
+
 signals:
     void pathChanged();
     void pausedChanged();
@@ -106,6 +115,7 @@ signals:
     void chaptersChanged();
     void bufferedRangesChanged();
     void videoSizeChanged();
+    void enhanceChanged();
     void fileLoaded();
     void endFile(const QString &reason);
     void errorOccurred(const QString &message);
@@ -118,6 +128,7 @@ private:
     void handleProperty(quint64 id, const void *data);
     void setTracks(const QVariantList &list);
     static void onWakeup(void *ctx);
+    bool applyEnhance(); // true when enhanceInfo changed
 
     std::shared_ptr<mpv_handle> m_handle;
     std::atomic_bool m_wakeupQueued{false};
@@ -140,6 +151,11 @@ private:
     QSize m_videoSize;
     bool m_subLift = false;
     int m_subPos = 100;
+    enhance::Preset m_enhance = enhance::Preset::Off;
+    enhance::Target m_enhanceTarget{{}, {}, enhance::bundledShaderDir()};
+    QHash<QByteArray, QByteArray> m_enhanceBase;    // managed options as they were before the first preset
+    QHash<QByteArray, QByteArray> m_enhanceApplied; // what was last set, so a resize does not recompile shaders
+    QString m_enhanceInfo = QStringLiteral("原画");
 };
 
 } // namespace miru

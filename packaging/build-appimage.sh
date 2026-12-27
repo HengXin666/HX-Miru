@@ -128,7 +128,8 @@ verify_appdir() {
         usr/lib/libQt6WaylandClient.so.6 usr/plugins/platforms/libqoffscreen.so usr/plugins/platforms/libqxcb.so \
         usr/plugins/wayland-shell-integration/libxdg-shell.so usr/plugins/wayland-graphics-integration-client \
         usr/qml/QtQuick/Dialogs usr/qml/QtQuick/Layouts usr/share/applications/hx-miru.desktop \
-        usr/share/icons/hicolor/scalable/apps/hx-miru.svg; do
+        usr/share/icons/hicolor/scalable/apps/hx-miru.svg usr/share/hx-miru/shaders/Anime4K_Upscale_CNN_x2_M.glsl \
+        usr/share/hx-miru/shaders/FSRCNNX_x2_8-0-4-1.glsl; do
         if [[ ! -e "${APPDIR}/${f}" ]]; then echo "missing: ${f}" >&2; missing=1; fi
     done
     compgen -G "${APPDIR}/usr/plugins/platforms/libqwayland*.so" >/dev/null \

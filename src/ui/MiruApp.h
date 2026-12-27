@@ -86,6 +86,11 @@ public:
     // {x, y, width, height, maximized} or empty
     Q_INVOKABLE QVariantMap windowGeometry(const QString &screenKey) const;
     Q_INVOKABLE QString formatSize(qint64 bytes) const;
+    // "anime" under the anime root or a folder named like one (番剧, 001-番, アニメ, anime ...), else "video"
+    Q_INVOKABLE QString videoKind(const QString &path) const;
+    // The 画质增强 preset last picked for a kind; anime starts on "anime", other videos on "live"
+    Q_INVOKABLE QString enhanceFor(const QString &kind) const;
+    Q_INVOKABLE void setEnhanceFor(const QString &kind, const QString &preset);
 
     // Another launch handed this one a file (single instance); token: its XDG activation token, if any
     void handOff(const QString &path, const QString &activationToken);

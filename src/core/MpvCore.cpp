@@ -327,6 +327,10 @@ void MpvCore::handleProperty(quint64 id, const void *data)
         if (s != m_videoSize) {
             m_videoSize = s;
             emit videoSizeChanged();
+            if (!s.isEmpty())
+                m_enhanceTarget.source = s; // between files the shaders stay, no recompile for a same-size next file
+            if (!s.isEmpty() && applyEnhance())
+                emit enhanceChanged();
         }
         break;
     }
@@ -451,6 +455,53 @@ void MpvCore::selectTrack(const QString &type, int id)
 void MpvCore::addSubtitle(const QString &file, bool select)
 {
     command({QStringLiteral("sub-add"), file, select ? QStringLiteral("select") : QStringLiteral("auto")});
+}
+
+void MpvCore::setEnhance(enhance::Preset preset)
+{
+    if (preset == m_enhance)
+        return;
+    m_enhance = preset;
+    applyEnhance();
+    emit enhanceChanged();
+}
+
+void MpvCore::setEnhanceScreen(QSize screen)
+{
+    if (screen == m_enhanceTarget.screen)
+        return;
+    m_enhanceTarget.screen = screen;
+    if (applyEnhance())
+        emit enhanceChanged();
+}
+
+bool MpvCore::applyEnhance()
+{
+    if (!m_handle)
+        return false;
+    mpv_handle *h = m_handle.get();
+    if (m_enhanceBase.isEmpty()) {
+        for (const char *key : enhance::kManaged) {
+            char *v = mpv_get_property_string(h, key);
+            m_enhanceBase.insert(key, v ? QByteArray(v) : QByteArray());
+            mpv_free(v);
+        }
+        m_enhanceApplied = m_enhanceBase;
+    }
+    QHash<QByteArray, QByteArray> want = m_enhanceBase;
+    for (const auto &[key, value] : enhance::options(m_enhance, m_enhanceTarget))
+        want.insert(key, value);
+    for (auto it = want.cbegin(); it != want.cend(); ++it) {
+        if (m_enhanceApplied.value(it.key()) == it.value())
+            continue;
+        if (mpv_set_property_string(h, it.key().constData(), it.value().constData()) < 0)
+            qWarning("mpv: cannot set %s=%s", it.key().constData(), it.value().constData());
+        m_enhanceApplied.insert(it.key(), it.value());
+    }
+    const QString info = enhance::describe(m_enhance, m_enhanceTarget);
+    const bool changed = info != m_enhanceInfo;
+    m_enhanceInfo = info;
+    return changed;
 }
 
 QImage MpvCore::screenshot(bool withSubtitles)

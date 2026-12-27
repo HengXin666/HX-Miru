@@ -21,6 +21,7 @@ QtObject {
             { name: "player-osd", wait: 7000 },
             { name: "player-episodes", wait: 7000 },
             { name: "player-speed", wait: 7000 },
+            { name: "player-enhance", wait: 7000 },
             { name: "player-upnext", wait: 8000 },
             { name: "anime", wait: 2200 }
         ];
@@ -64,6 +65,7 @@ QtObject {
         case "player-osd":
         case "player-episodes":
         case "player-speed":
+        case "player-enhance":
         case "player-upnext":
             preparePlayer(s.view);
             break;
@@ -115,6 +117,8 @@ QtObject {
             p.episodePopup.open();
         } else if (view === "player-speed") {
             p.bar.openPopup("speed");
+        } else if (view === "player-enhance") {
+            p.enhancePopup.open();
         }
     }
     function finish(s) {
@@ -123,6 +127,7 @@ QtObject {
         if (s.view.startsWith("player")) {
             win.player.bar.closePopups();
             win.player.episodePopup.close();
+            win.player.enhancePopup.close();
             win.player.osd.hide();
             win.player.saveProgress();
             win.back();

@@ -6,6 +6,7 @@
 #include <QPointer>
 #include <QQuickOpenGLUtils>
 #include <QQuickWindow>
+#include <QScreen>
 
 #include <mpv/render_gl.h>
 
@@ -163,6 +164,34 @@ void MpvItem::stop()
     m_core->stop();
 }
 
+void MpvItem::setEnhance(const QString &preset)
+{
+    if (const auto p = enhance::parse(preset))
+        m_core->setEnhance(*p);
+}
+
+void MpvItem::itemChange(ItemChange change, const ItemChangeData &value)
+{
+    QQuickFramebufferObject::itemChange(change, value);
+    if (change != ItemSceneChange)
+        return;
+    disconnect(m_screenConnection);
+    if (value.window) {
+        m_screenConnection = connect(value.window, &QWindow::screenChanged, this, &MpvItem::trackScreen);
+        trackScreen();
+    }
+}
+
+// The preset picks its shaders for the picture at fullscreen on this screen
+void MpvItem::trackScreen()
+{
+    const QScreen *s = window() ? window()->screen() : nullptr;
+    if (!s)
+        return;
+    const QSize px = (QSizeF(s->size()) * s->devicePixelRatio()).toSize();
+    m_core->setEnhanceScreen(px);
+}
+
 void MpvItem::forwardSignals()
 {
     connect(m_core, &MpvCore::pathChanged, this, [this] {
@@ -186,6 +215,7 @@ void MpvItem::forwardSignals()
     connect(m_core, &MpvCore::chaptersChanged, this, &MpvItem::chaptersChanged);
     connect(m_core, &MpvCore::bufferedRangesChanged, this, &MpvItem::bufferedRangesChanged);
     connect(m_core, &MpvCore::videoSizeChanged, this, &MpvItem::videoSizeChanged);
+    connect(m_core, &MpvCore::enhanceChanged, this, &MpvItem::enhanceChanged);
     connect(m_core, &MpvCore::fileLoaded, this, &MpvItem::fileLoaded);
     connect(m_core, &MpvCore::endFile, this, &MpvItem::endFile);
     connect(m_core, &MpvCore::errorOccurred, this, &MpvItem::errorOccurred);

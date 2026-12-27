@@ -33,6 +33,7 @@ hxui_link(hx-miru)
 
 include(GNUInstallDirs)
 install(TARGETS hx-miru RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+install(DIRECTORY ${PROJECT_SOURCE_DIR}/third_party/shaders/ DESTINATION ${CMAKE_INSTALL_DATADIR}/hx-miru/shaders)
 install(FILES ${PROJECT_SOURCE_DIR}/packaging/hx-miru.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
 install(FILES ${PROJECT_SOURCE_DIR}/packaging/hx-miru.svg
         DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps)

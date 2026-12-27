@@ -21,12 +21,14 @@ add_library(mirucore STATIC
     SeekPreview.cpp SeekPreview.h
     Thumbnailer.cpp Thumbnailer.h
     ThumbnailPaths.cpp ThumbnailPaths.h
+    VideoEnhance.cpp VideoEnhance.h
     VideoGeometry.cpp VideoGeometry.h
     VipsInclude.h
 )
 add_library(Miru::Core ALIAS mirucore)
 
 target_include_directories(mirucore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_compile_definitions(mirucore PRIVATE MIRU_SOURCE_SHADER_DIR="${PROJECT_SOURCE_DIR}/third_party/shaders")
 target_link_libraries(mirucore
     PUBLIC Qt6::Core Qt6::Gui Qt6::Concurrent Qt6::Qml Qt6::Quick Qt6::OpenGL
     PRIVATE PkgConfig::MPV PkgConfig::VIPS)
