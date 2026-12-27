@@ -133,6 +133,8 @@ void MpvCore::initHandle(const MpvOptions &o)
         setOpt(raw, "config-dir", o.configDir);
     setOpt(raw, "hwdec", o.hwdec);
     setOpt(raw, "sub-auto", QStringLiteral("fuzzy"));
+    // without a default-flagged track or an slang match mpv would leave the only subtitle track off
+    setOpt(raw, "subs-fallback", QStringLiteral("yes"));
     setOpt(raw, "keep-open", QStringLiteral("yes"));
     setOpt(raw, "idle", QStringLiteral("yes"));
     setOpt(raw, "save-position-on-quit", o.headless ? QStringLiteral("no") : QStringLiteral("yes"));

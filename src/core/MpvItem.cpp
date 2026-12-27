@@ -46,7 +46,7 @@ public:
             return;
         QOpenGLFramebufferObject *fbo = framebufferObject();
         mpv_opengl_fbo target{static_cast<int>(fbo->handle()), fbo->width(), fbo->height(), 0};
-        int flipY = 0; // the item mirrors vertically instead
+        int flipY = 0; // an FBO wants GL orientation: the item shows it upright as is
         mpv_render_param params[] = {{MPV_RENDER_PARAM_OPENGL_FBO, &target},
                                      {MPV_RENDER_PARAM_FLIP_Y, &flipY},
                                      {MPV_RENDER_PARAM_INVALID, nullptr}};
@@ -112,7 +112,6 @@ private:
 
 MpvItem::MpvItem(QQuickItem *parent) : QQuickFramebufferObject(parent), m_core(new MpvCore({}, this))
 {
-    setMirrorVertically(true);
     forwardSignals();
 }
 
