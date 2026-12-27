@@ -4,9 +4,11 @@
 //   --screenshot-all          in dark and light to DIR/<theme>-<NN>-<name>.png, then quit
 //   --shot-data DIR           fixtures for the shots (scripts/shot-data.sh makes them)
 //   --bench-switch DIR        hold → through the images of DIR and print time to first pixels and to sharp
+//   --self-test [file...]     check QML, libvips and libmpv on the given images and videos without a window, then quit
 #include "MiruTypes.h"
 #include "MpvItem.h"
 #include "ui/MiruApp.h"
+#include "ui/SelfTest.h"
 #include "ui/Shooter.h"
 #include "ui/SwitchBench.h"
 
@@ -30,6 +32,8 @@ struct Cli
     QString benchDir;
     int benchSteps = 20;
     int benchIntervalMs = 150;
+    bool selfTest = false;
+    QStringList files;
 };
 
 Cli parseCli(const QGuiApplication &app)
@@ -50,7 +54,9 @@ Cli parseCli(const QGuiApplication &app)
                                    QStringLiteral("20"));
     const QCommandLineOption interval(QStringLiteral("bench-interval"), QStringLiteral("ms per step"),
                                       QStringLiteral("ms"), QStringLiteral("150"));
-    p.addOptions({theme, shotDir, shotAll, shotData, bench, steps, interval});
+    const QCommandLineOption selfTest(QStringLiteral("self-test"),
+                                      QStringLiteral("check QML, libvips and libmpv on the files and quit"));
+    p.addOptions({theme, shotDir, shotAll, shotData, bench, steps, interval, selfTest});
     p.addPositionalArgument(QStringLiteral("path"), QStringLiteral("image, video or directory to open"));
     p.process(app);
 
@@ -64,6 +70,8 @@ Cli parseCli(const QGuiApplication &app)
     c.benchDir = p.value(bench);
     c.benchSteps = p.value(steps).toInt();
     c.benchIntervalMs = p.value(interval).toInt();
+    c.selfTest = p.isSet(selfTest);
+    c.files = p.positionalArguments();
     if (!c.benchDir.isEmpty())
         c.start.path = QDir(c.benchDir).absolutePath();
     return c;
@@ -96,11 +104,15 @@ int main(int argc, char *argv[])
         qputenv("HXUI_REDUCED_MOTION", "1"); // each shot is the end state
     } else if (!cli.benchDir.isEmpty()) {
         isolateState(QStringLiteral("bench"));
+    } else if (cli.selfTest) {
+        isolateState(QStringLiteral("self-test"));
     }
 
     miru::MpvItem::requireOpenGL(); // before the first QQuickWindow
     hxui::init(app);
     miru::registerQmlTypes();
+    if (cli.selfTest)
+        return miru::runSelfTest(cli.files);
     miru::MiruApp state(cli.start);
     miru::MiruApp::setInstance(&state);
 

@@ -1,0 +1,105 @@
+# x86_64 AppImage for ~/Apps (packaging/build-appimage.sh), modelled on HX-Hako's gui.yml and HX-Island's
+# appimage.yml: Qt from install-qt-action (6.8, as ci.yml), libmpv and libvips from Ubuntu, linuxdeploy +
+# plugin-qt, appimagetool. ci.yml keeps building and testing the native way; this job packages and smoke-tests the
+# AppImage. A v<version> tag (version = project(VERSION) in CMakeLists.txt) also publishes a Release.
+name: appimage
+
+on:
+  pull_request:
+    paths: ["src/**", "qml/**", "cmake/**", "packaging/**", "CMakeLists.txt", ".github/workflows/appimage.yml"]
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: appimage-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  appimage:
+    runs-on: ubuntu-24.04
+    env:
+      # HX-UI-Qt sits under the same owner as this repo (cmake/HxUiQt.cmake pins its tag)
+      HXUI_GIT: https://github.com/${{ github.repository_owner }}/HX-UI-Qt.git
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Version
+        run: |
+          VERSION="$(sed -nE 's/^project\(hx-miru VERSION ([0-9]+\.[0-9]+\.[0-9]+).*/\1/p' CMakeLists.txt)"
+          if [ "${GITHUB_REF_TYPE}" = "tag" ] && [ "${GITHUB_REF_NAME#v}" != "${VERSION}" ]; then
+            echo "::error::tag ${GITHUB_REF_NAME} does not match CMakeLists.txt ${VERSION}"; exit 1
+          fi
+          echo "VERSION=${VERSION}" >> "${GITHUB_ENV}"
+
+      # libheif's decoder plugins are only Recommends of libheif1; the x265 encoder and heif-enc make the HEIC fixture
+      - name: System packages (build tools, libmpv, libvips, HEIF plugins, xcb/wayland runtime libs)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ninja-build pkg-config file patchelf librsvg2-bin \
+            desktop-file-utils ffmpeg libmpv-dev libvips-dev libheif-dev libheif-plugin-libde265 \
+            libheif-plugin-dav1d libheif-plugin-x265 libheif-examples \
+            libgl-dev libegl-dev libxkbcommon-dev libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-image0 \
+            libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 libxcb-xkb1 \
+            libwayland-client0 libwayland-cursor0 libwayland-egl1
+
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: "6.8.*"
+          host: linux
+          target: desktop
+          arch: linux_gcc_64
+          cache: true
+
+      - name: Build AppImage
+        env:
+          MIRU_EXPECT_VERSION: ${{ env.VERSION }}
+          MIRU_APPIMAGE_TOOLS: ${{ runner.temp }}/appimage-tools
+        run: packaging/build-appimage.sh
+
+      - name: Smoke test (version, desktop entry, QML, libvips with its HEIF module, headless mpv)
+        run: |
+          app="dist/HX-Miru-${VERSION}-x86_64.AppImage"
+          # install-qt-action exports QT_PLUGIN_PATH / QML2_IMPORT_PATH (and maybe LD_LIBRARY_PATH) for its Qt: drop
+          # them so only what the AppImage bundles is used
+          unset QT_PLUGIN_PATH QML2_IMPORT_PATH QML_IMPORT_PATH LD_LIBRARY_PATH
+          export APPIMAGE_EXTRACT_AND_RUN=1 QT_QPA_PLATFORM=offscreen
+          out="$("${app}" --version)"
+          echo "${out}"
+          case "${out}" in *"${VERSION}"*) ;; *) echo "::error::--version did not print ${VERSION}"; exit 1 ;; esac
+          desktop-file-validate packaging/hx-miru.desktop
+          mkdir -p fixtures
+          ffmpeg -v error -f lavfi -i testsrc2=size=1280x720 -frames:v 1 fixtures/photo.jpg
+          ffmpeg -v error -f lavfi -i mandelbrot=size=640x400 -frames:v 1 fixtures/fractal.png
+          heif-enc -q 60 -o fixtures/photo.heic fixtures/photo.jpg
+          ffmpeg -v error -f lavfi -i testsrc2=size=640x360:rate=24:duration=3 -f lavfi -i sine=duration=3 \
+            -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest fixtures/episode.mkv
+          "${app}" --self-test fixtures/photo.jpg fixtures/fractal.png fixtures/photo.heic fixtures/episode.mkv \
+            | tee self-test.log
+          grep -q 'loaders: .*heifload' self-test.log || { echo "::error::the bundled vips-heif module did not load"; exit 1; }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HX-Miru-${{ env.VERSION }}-x86_64.AppImage
+          path: |
+            dist/HX-Miru-*.AppImage
+            dist/SHA256SUMS
+
+      - name: Publish release v${{ env.VERSION }}
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ env.VERSION }}
+          target_commitish: ${{ github.sha }}
+          name: HX-Miru ${{ env.VERSION }}
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          files: |
+            dist/HX-Miru-${{ env.VERSION }}-x86_64.AppImage
+            dist/SHA256SUMS

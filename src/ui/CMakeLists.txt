@@ -1,6 +1,7 @@
 # hx-miru: the app. QML module HxMiru.App (qml/), C++ glue in src/ui, core types from mirucore (HxMiru.Core)
 qt_add_executable(hx-miru
     ${PROJECT_SOURCE_DIR}/src/main.cpp
+    SelfTest.cpp SelfTest.h
     Shooter.cpp Shooter.h
     SwitchBench.cpp SwitchBench.h
 )

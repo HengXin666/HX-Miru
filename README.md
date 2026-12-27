@@ -4,6 +4,14 @@
 
 ## 安装
 
+AppImage (CI 的 appimage 产物, 或 `packaging/build-appimage.sh` 打出的 `dist/HX-Miru-*.AppImage`):
+
+```sh
+packaging/install-appimage.sh HX-Miru-0.1.0-x86_64.AppImage  # 放到 ~/Apps/HX-Miru.AppImage, 加开始菜单项和图标
+```
+
+从源码构建:
+
 ```sh
 packaging/install.sh            # 构建并装到 ~/.local
 packaging/install.sh --default  # 同时设为图片和视频的默认打开方式
