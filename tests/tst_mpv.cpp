@@ -8,6 +8,9 @@
 #include <QtTest>
 
 #include <mpv/client.h>
+#include <mpv/render.h>
+
+#include <memory>
 
 class TstMpv : public QObject
 {
@@ -99,14 +102,24 @@ private slots:
 
     void itemWaitsForRenderContext()
     {
+        if (m_video.isEmpty())
+            QSKIP("ffmpeg not available to make a test video");
         // without a render context mpv would open the file with no video, so the load waits for one
         miru::MpvItem item;
         QSignalSpy loaded(&item, &miru::MpvItem::fileLoaded);
         item.setPath(m_video);
         QVERIFY(!loaded.wait(800));
+        // the software render API stands in for the GL context the render thread makes on screen
+        mpv_render_param params[] = {{MPV_RENDER_PARAM_API_TYPE, const_cast<char *>(MPV_RENDER_API_TYPE_SW)},
+                                     {MPV_RENDER_PARAM_INVALID, nullptr}};
+        mpv_render_context *raw = nullptr;
+        QCOMPARE(mpv_render_context_create(&raw, item.core()->handle().get(), params), 0);
+        // freed before the item, as mpv needs the render context gone before the handle
+        std::unique_ptr<mpv_render_context, decltype(&mpv_render_context_free)> ctx(raw, &mpv_render_context_free);
         item.onRendererReady();
         QVERIFY(loaded.wait(5000));
         QCOMPARE(item.path(), m_video);
+        QTRY_COMPARE_WITH_TIMEOUT(item.videoTracks().size(), 1, 5000);
     }
 };
 
