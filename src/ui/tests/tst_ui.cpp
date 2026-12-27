@@ -72,6 +72,11 @@ private slots:
         app.setEnhanceFor(QStringLiteral("video"), QStringLiteral("off"));
         QCOMPARE(app.enhanceFor(QStringLiteral("video")), QStringLiteral("off"));
         QCOMPARE(app.enhanceFor(QStringLiteral("anime")), QStringLiteral("anime"));
+        app.setAudioFxFor(QStringLiteral("anime"), QStringLiteral("surround"));
+        app.setAudioFxFor(QStringLiteral("video"), QStringLiteral("off"));
+        QCOMPARE(app.audioFxFor(QStringLiteral("anime")), QStringLiteral("surround"));
+        QCOMPARE(app.audioFxFor(QStringLiteral("video")), QStringLiteral("off"));
+        app.setAudioFxFor(QStringLiteral("anime"), QStringLiteral("off"));
     }
 
     void trashAndRestore()
