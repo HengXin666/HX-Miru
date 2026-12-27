@@ -34,7 +34,8 @@ struct VipsRef
             g_object_unref(p);
     }
     // Replaces p with the result of an operation that wrote into out; false on failure
-    bool step(int rc, VipsImage *out)
+    // out is a reference so it is read after the operation, whatever order the compiler evaluates arguments in
+    bool step(int rc, VipsImage *const &out)
     {
         if (rc != 0)
             return false;
