@@ -49,8 +49,9 @@ current_default() {
         in_defaults && $1 == key { print substr($0, length(key) + 2); exit }' "${MIMEAPPS}"
 }
 
-# KDE reads mimeapps.list; xdg-mime picks its backend from XDG_CURRENT_DESKTOP, which a non-desktop shell lacks
-set_default() { XDG_CURRENT_DESKTOP=KDE KDE_SESSION_VERSION="${KDE_SESSION_VERSION:-6}" xdg-mime default "$1" "$2"; }
+# KDE reads ~/.config/mimeapps.list, which xdg-mime's generic writer updates; without KDE_SESSION_VERSION its KDE
+# writer finds no KDE tools and stays quiet (on Plasma 6 it calls qtpaths, which Arch's Qt 6 keeps off PATH)
+set_default() { env -u KDE_SESSION_VERSION XDG_CURRENT_DESKTOP=KDE xdg-mime default "$1" "$2"; }
 
 # drop <type>= from [Default Applications] when it still names hx-miru.desktop
 drop_default() {
