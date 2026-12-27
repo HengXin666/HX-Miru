@@ -32,6 +32,7 @@ enum Prop : quint64 {
     PCacheState,
     PDWidth,
     PDHeight,
+    PAudioChannels,
     PContainerFps
 };
 
@@ -59,6 +60,7 @@ constexpr Observed kObserved[] = {
     {PCacheState, "demuxer-cache-state", MPV_FORMAT_NODE},
     {PDWidth, "dwidth", MPV_FORMAT_INT64},
     {PDHeight, "dheight", MPV_FORMAT_INT64},
+    {PAudioChannels, "audio-params/channel-count", MPV_FORMAT_INT64},
     {PContainerFps, "container-fps", MPV_FORMAT_DOUBLE},
 };
 
@@ -327,6 +329,15 @@ void MpvCore::handleProperty(quint64 id, const void *data)
         m_chapters = node().toList();
         emit chaptersChanged();
         break;
+    case PAudioChannels: {
+        const int n = data ? int(*static_cast<const qint64 *>(data)) : 0;
+        if (n > 0 && n != m_audioChannels) { // between files it goes to 0: keep the last count, no flicker
+            m_audioChannels = n;
+            if (updateAudioFxInfo())
+                emit audioFxChanged();
+        }
+        break;
+    }
     case PDWidth:
     case PDHeight: {
         const qint64 v = data ? *static_cast<const qint64 *>(data) : 0;
@@ -626,6 +637,48 @@ bool MpvCore::applyEnhance()
     m_enhanceInfo = info;
     m_interpInfo = motion;
     return changed;
+}
+
+void MpvCore::setAudioFx(audiofx::Preset preset)
+{
+    if (preset == m_audioFx)
+        return;
+    m_audioFx = preset;
+    applyAudioFx();
+    updateAudioFxInfo();
+    emit audioFxChanged();
+}
+
+// Setting `af` while playing rebuilds only the audio filter chain: playback goes on with a gap of a few ms
+void MpvCore::applyAudioFx()
+{
+    if (!m_handle)
+        return;
+    mpv_handle *h = m_handle.get();
+    if (!m_afBase) {
+        char *v = mpv_get_property_string(h, "af");
+        m_afBase = v ? QByteArray(v) : QByteArray();
+        mpv_free(v);
+        m_afApplied = *m_afBase;
+    }
+    const QByteArray want = audiofx::afValue(*m_afBase, m_audioFx, m_sofa);
+    if (want == m_afApplied)
+        return;
+    // mpv keeps the old chain when the new one does not build: then the next switch tries again
+    if (mpv_set_property_string(h, "af", want.constData()) < 0) {
+        qWarning("mpv: cannot set af=%s", want.constData());
+        return;
+    }
+    m_afApplied = want;
+}
+
+bool MpvCore::updateAudioFxInfo()
+{
+    const QString info = audiofx::describe(m_audioFx, m_audioChannels);
+    if (info == m_audioFxInfo)
+        return false;
+    m_audioFxInfo = info;
+    return true;
 }
 
 QImage MpvCore::screenshot(bool withSubtitles)

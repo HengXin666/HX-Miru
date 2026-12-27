@@ -1,5 +1,6 @@
 # mirucore: models, image pipeline, thumbnails, libmpv item, classifier and anime progress
 add_library(mirucore STATIC
+    AudioEffect.cpp AudioEffect.h
     AnimeLibrary.cpp AnimeLibrary.h
     ByteLruCache.h
     Classifier.cpp Classifier.h
@@ -29,7 +30,8 @@ add_library(mirucore STATIC
 add_library(Miru::Core ALIAS mirucore)
 
 target_include_directories(mirucore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-target_compile_definitions(mirucore PRIVATE MIRU_SOURCE_SHADER_DIR="${PROJECT_SOURCE_DIR}/third_party/shaders")
+target_compile_definitions(mirucore PRIVATE MIRU_SOURCE_SHADER_DIR="${PROJECT_SOURCE_DIR}/third_party/shaders"
+    MIRU_SOURCE_SOFA_DIR="${PROJECT_SOURCE_DIR}/third_party/sofa")
 target_link_libraries(mirucore
     PUBLIC Qt6::Core Qt6::Gui Qt6::Concurrent Qt6::Qml Qt6::Quick Qt6::OpenGL
     PRIVATE PkgConfig::MPV PkgConfig::VIPS ${CMAKE_DL_LIBS})

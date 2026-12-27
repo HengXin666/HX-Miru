@@ -9,6 +9,7 @@ set(MIRU_TESTS
     tst_mpv
     tst_videogeometry
     tst_enhance
+    tst_audiofx
 )
 foreach(name IN LISTS MIRU_TESTS)
     add_executable(${name} ${name}.cpp testutil.h)

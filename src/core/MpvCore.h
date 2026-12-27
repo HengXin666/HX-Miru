@@ -1,6 +1,7 @@
 // libmpv handle with the player's defaults, observed properties as Qt signals; GUI thread only
 #pragma once
 
+#include "AudioEffect.h"
 #include "Interpolation.h"
 #include "VideoEnhance.h"
 
@@ -15,6 +16,7 @@
 
 #include <atomic>
 #include <memory>
+#include <optional>
 
 struct mpv_handle;
 struct mpv_event;
@@ -105,6 +107,10 @@ public:
     void setEnhanceScreen(QSize screen, double refreshRate = 0);
     QString enhanceInfo() const { return m_enhanceInfo; }
 
+    // Audio preset (音效): an `af` chain after the user's own, applied live
+    audiofx::Preset audioFx() const { return m_audioFx; }
+    void setAudioFx(audiofx::Preset preset);
+    QString audioFxInfo() const { return m_audioFxInfo; }
     // 补帧: the requested mode; while it runs, dropped frames step it down a rung at a time, then off, until the
     // mode is picked again or the video size changes
     interp::Mode interpolation() const { return m_interp; }
@@ -130,6 +136,7 @@ signals:
     void bufferedRangesChanged();
     void videoSizeChanged();
     void enhanceChanged();
+    void audioFxChanged();
     // the governor stepped 补帧 down (or turned it off) by itself; message is for the OSD
     void interpolationFellBack(const QString &message);
     void fileLoaded();
@@ -145,6 +152,8 @@ private:
     void setTracks(const QVariantList &list);
     static void onWakeup(void *ctx);
     bool applyEnhance(); // true when enhanceInfo changed
+    void applyAudioFx();
+    bool updateAudioFxInfo(); // true when audioFxInfo changed
     void resetInterpolation();
     void sampleInterpolation();
     void stepDownInterpolation(const QString &reason);
@@ -175,6 +184,12 @@ private:
     QHash<QByteArray, QByteArray> m_enhanceBase;    // managed options as they were before the first preset
     QHash<QByteArray, QByteArray> m_enhanceApplied; // what was last set, so a resize does not recompile shaders
     QString m_enhanceInfo = QStringLiteral("原画");
+    audiofx::Preset m_audioFx = audiofx::Preset::Off;
+    QString m_sofa = audiofx::bundledSofa();
+    std::optional<QByteArray> m_afBase; // `af` as it was before the first preset (mpv.conf included)
+    QByteArray m_afApplied;
+    int m_audioChannels = 0;
+    QString m_audioFxInfo = QStringLiteral("原声");
     enhance::Level m_level = enhance::Level::Standard;
     interp::Mode m_interp = interp::Mode::Off;
     std::optional<interp::Bundle> m_interpBundle = interp::bundled();

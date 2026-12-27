@@ -170,6 +170,12 @@ void MpvItem::setEnhance(const QString &preset)
         m_core->setEnhance(*p);
 }
 
+void MpvItem::setAudioFx(const QString &preset)
+{
+    if (const auto p = audiofx::parse(preset))
+        m_core->setAudioFx(*p);
+}
+
 void MpvItem::setEnhanceLevel(const QString &level)
 {
     if (const auto l = enhance::parseLevel(level))
@@ -228,6 +234,7 @@ void MpvItem::forwardSignals()
     connect(m_core, &MpvCore::bufferedRangesChanged, this, &MpvItem::bufferedRangesChanged);
     connect(m_core, &MpvCore::videoSizeChanged, this, &MpvItem::videoSizeChanged);
     connect(m_core, &MpvCore::enhanceChanged, this, &MpvItem::enhanceChanged);
+    connect(m_core, &MpvCore::audioFxChanged, this, &MpvItem::audioFxChanged);
     connect(m_core, &MpvCore::interpolationFellBack, this, &MpvItem::interpolationFellBack);
     connect(m_core, &MpvCore::fileLoaded, this, &MpvItem::fileLoaded);
     connect(m_core, &MpvCore::endFile, this, &MpvItem::endFile);

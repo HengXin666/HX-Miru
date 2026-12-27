@@ -34,6 +34,7 @@ hxui_link(hx-miru)
 include(GNUInstallDirs)
 install(TARGETS hx-miru RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 install(DIRECTORY ${PROJECT_SOURCE_DIR}/third_party/shaders/ DESTINATION ${CMAKE_INSTALL_DATADIR}/hx-miru/shaders)
+install(DIRECTORY ${PROJECT_SOURCE_DIR}/third_party/sofa/ DESTINATION ${CMAKE_INSTALL_DATADIR}/hx-miru/sofa)
 install(FILES ${PROJECT_SOURCE_DIR}/vs/interpolate.vpy DESTINATION ${CMAKE_INSTALL_DATADIR}/hx-miru/vs)
 install(FILES ${PROJECT_SOURCE_DIR}/packaging/hx-miru.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
 install(FILES ${PROJECT_SOURCE_DIR}/packaging/hx-miru.svg

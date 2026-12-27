@@ -3,7 +3,8 @@
 // While they show, bottom subtitles are lifted above the bar (libass line position, ASS styling untouched).
 // Ctrl+wheel zooms the picture at the cursor (mpv video-zoom / video-pan), a drag pans it while zoomed, and a
 // double click or Ctrl+0 puts it back, as in PotPlayer and mpv.net. 画质 picks a picture enhancement preset
-// (番剧 / 真人 / 原画), remembered per kind of video (anime folders vs everything else).
+// (番剧 / 真人 / 原画) and 音效 an audio preset (番剧 / 真人 / 环绕 / 原声), each remembered per kind of
+// video (anime folders vs everything else).
 import QtQuick
 import QtQuick.Dialogs
 import HxUi
@@ -22,6 +23,7 @@ FocusScope {
     property alias upNext: upNext
     property alias episodePopup: episodePopup
     property alias enhancePopup: enhancePopup
+    property alias audioFxPopup: audioFxPopup
     property alias library: library
     property bool holdWhilePaused: true // controls stay while paused; the clean-picture shot turns it off
     property bool shotHold: App.shooting
@@ -142,6 +144,7 @@ FocusScope {
         mpv.enhance = App.enhanceFor(videoKind);
         mpv.enhanceLevel = App.pictureFor(videoKind, "level");
         mpv.interpolation = App.pictureFor(videoKind, "interpolation");
+        mpv.audioFx = App.audioFxFor(videoKind);
     }
     function setEnhance(preset) {
         App.setEnhanceFor(videoKind, preset);
@@ -162,6 +165,9 @@ FocusScope {
         target: mpv
         function onInterpolationFellBack(message) { osd.show(message, "sparkles"); }
     }
+
+    readonly property bool popupOpen: bar.popupOpen || episodePopup.opened || enhancePopup.opened || audioFxPopup.opened
+    function closePopups() { bar.closePopups(); episodePopup.close(); enhancePopup.close(); audioFxPopup.close(); }
 
     onPathChanged: {
         upNextDismissed = false;
@@ -265,7 +271,7 @@ FocusScope {
     AutoHideOverlay {
         id: overlay
         timeout: 2000
-        hold: bar.popupOpen || episodePopup.opened || enhancePopup.opened || (mpv.paused && pane.holdWhilePaused) || pane.shotHold
+        hold: pane.popupOpen || (mpv.paused && pane.holdWhilePaused) || pane.shotHold
 
         MediaScrim {
             edge: Qt.TopEdge
@@ -330,6 +336,7 @@ FocusScope {
                 active: enhancePopup.opened
                 onClicked: enhancePopup.toggle()
             }
+            MediaTextButton { id: audioFxButton; text: audioFxPopup.label; active: audioFxPopup.opened; onClicked: audioFxPopup.toggle() }
             MediaTextButton {
                 id: episodeButton
                 visible: pane.episodes.length > 1 && pane.episodeIndex >= 0
@@ -381,6 +388,7 @@ FocusScope {
                 }
             }
         }
+        AudioFxPopup { id: audioFxPopup; trigger: audioFxButton; bounds: bar; mpv: pane.mpv; kind: pane.videoKind; osd: pane.osd }
         MediaPopup {
             id: episodePopup
             trigger: episodeButton
@@ -435,7 +443,7 @@ FocusScope {
         readonly property real lead: Math.min(20, Math.max(5, mpv.duration * 0.1))
         shown: pane.autoNext && !pane.upNextDismissed && pane.nextEpisode !== null && mpv.duration > 0
                && (mpv.eofReached || mpv.duration - mpv.position <= lead)
-               && !bar.popupOpen && !episodePopup.opened && !enhancePopup.opened // never over an open popup
+               && !pane.popupOpen // never over an open popup
         title: pane.nextEpisode ? pane.episodeLabel(pane.nextEpisode) : ""
         counting: mpv.eofReached
         onClicked: pane.openEpisode(1)
@@ -482,7 +490,7 @@ FocusScope {
     Key {
         sequence: "Esc"
         onActivated: {
-            if (bar.popupOpen || episodePopup.opened || enhancePopup.opened) { bar.closePopups(); episodePopup.close(); enhancePopup.close(); }
+            if (pane.popupOpen) pane.closePopups();
             else if (pane.host.fullscreen) pane.fullscreenRequested();
             else pane.leave();
         }

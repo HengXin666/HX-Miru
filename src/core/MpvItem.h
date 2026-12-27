@@ -31,6 +31,9 @@ class MpvItem : public QQuickFramebufferObject
     // 画质增强 preset: "off" | "anime" | "live"; enhanceInfo says what it does for this video on this screen
     Q_PROPERTY(QString enhance READ enhance WRITE setEnhance NOTIFY enhanceChanged)
     Q_PROPERTY(QString enhanceInfo READ enhanceInfo NOTIFY enhanceChanged)
+    // 音效 preset: "off" | "anime" | "live" | "surround"; audioFxInfo says what it does to this track
+    Q_PROPERTY(QString audioFx READ audioFx WRITE setAudioFx NOTIFY audioFxChanged)
+    Q_PROPERTY(QString audioFxInfo READ audioFxInfo NOTIFY audioFxChanged)
     // "standard" | "high" (Anime4K VL; only the anime preset has a second level)
     Q_PROPERTY(QString enhanceLevel READ enhanceLevel WRITE setEnhanceLevel NOTIFY enhanceChanged)
     // 补帧: "off" | "x2" | "display"; false in builds whose libmpv has no VapourSynth
@@ -76,6 +79,9 @@ public:
     QString enhance() const { return enhance::name(m_core->enhance()); }
     void setEnhance(const QString &preset);
     QString enhanceInfo() const { return m_core->enhanceInfo(); }
+    QString audioFx() const { return audiofx::name(m_core->audioFx()); }
+    void setAudioFx(const QString &preset);
+    QString audioFxInfo() const { return m_core->audioFxInfo(); }
     QString enhanceLevel() const { return enhance::name(m_core->enhanceLevel()); }
     void setEnhanceLevel(const QString &level);
     QString interpolation() const { return interp::name(m_core->interpolation()); }
@@ -118,6 +124,7 @@ signals:
     void bufferedRangesChanged();
     void videoSizeChanged();
     void enhanceChanged();
+    void audioFxChanged();
     void interpolationFellBack(const QString &message);
     void fileLoaded();
     void endFile(const QString &reason);

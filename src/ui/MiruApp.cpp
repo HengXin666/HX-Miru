@@ -150,6 +150,16 @@ void MiruApp::setEnhanceFor(const QString &kind, const QString &preset)
     m_settings.setValue(QStringLiteral("enhance/") + kind, preset);
 }
 
+QString MiruApp::audioFxFor(const QString &kind) const
+{
+    return m_settings.value(QStringLiteral("audioFx/") + kind, QStringLiteral("off")).toString();
+}
+
+void MiruApp::setAudioFxFor(const QString &kind, const QString &preset)
+{
+    m_settings.setValue(QStringLiteral("audioFx/") + kind, preset);
+}
+
 QString MiruApp::pictureFor(const QString &kind, const QString &setting) const
 {
     const QString fallback = setting == u"level" ? QStringLiteral("standard") : QStringLiteral("off");
