@@ -7,6 +7,7 @@ set(MIRU_TESTS
     tst_thumbnails
     tst_pipeline
     tst_mpv
+    tst_videogeometry
 )
 foreach(name IN LISTS MIRU_TESTS)
     add_executable(${name} ${name}.cpp testutil.h)

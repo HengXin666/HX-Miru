@@ -7,6 +7,7 @@
 #include <QRect>
 #include <QSettings>
 #include <QVariantMap>
+#include <QWindow>
 
 namespace miru {
 
@@ -32,6 +33,7 @@ class MiruApp : public QObject
     Q_PROPERTY(QString animeRoot READ animeRoot WRITE setAnimeRoot NOTIFY settingsChanged)
     Q_PROPERTY(bool wheelNavigates READ wheelNavigates WRITE setWheelNavigates NOTIFY settingsChanged)
     Q_PROPERTY(bool wrapAround READ wrapAround WRITE setWrapAround NOTIFY settingsChanged)
+    Q_PROPERTY(bool fitWindowToVideo READ fitWindowToVideo WRITE setFitWindowToVideo NOTIFY settingsChanged)
 
 public:
     explicit MiruApp(const StartOptions &options, QObject *parent = nullptr);
@@ -55,10 +57,22 @@ public:
     void setWheelNavigates(bool on);
     bool wrapAround() const;
     void setWrapAround(bool on);
+    // resize the window to each video as it opens, as mpv and IINA do
+    bool fitWindowToVideo() const;
+    void setFitWindowToVideo(bool on);
 
     // {name, dir, size, sizeText, modified, exists, isDir, isVideo, isImage}
     Q_INVOKABLE QVariantMap fileInfo(const QString &path) const;
     Q_INVOKABLE QString dirOf(const QString &path) const;
+    // The folder above dir; empty at the root
+    Q_INVOKABLE QString parentDir(const QString &dir) const;
+    // Window geometry for a video of display size `video`: content fit to 90% of the window's screen (see
+    // video::fitWindow) plus frameMargin on each side, centred in the screen's available area
+    Q_INVOKABLE QRect videoWindowRect(QSize video, QWindow *window, int frameMargin) const;
+    // video::zoomAt / panBy over {zoom, panX, panY} maps, for the player's Ctrl+wheel and drag
+    Q_INVOKABLE QVariantMap videoZoomAt(const QVariantMap &state, double deltaZoom, QPointF cursor, QSizeF video,
+                                        QSizeF view) const;
+    Q_INVOKABLE QVariantMap videoPanBy(const QVariantMap &state, QPointF delta, QSizeF video, QSizeF view) const;
     Q_INVOKABLE QString toLocalPath(const QUrl &url) const;
     Q_INVOKABLE QUrl toUrl(const QString &path) const;
     // Moves path to the trash; {ok, token, error}; restore(token) puts it back
@@ -73,8 +87,13 @@ public:
     Q_INVOKABLE QVariantMap windowGeometry(const QString &screenKey) const;
     Q_INVOKABLE QString formatSize(qint64 bytes) const;
 
+    // Another launch handed this one a file (single instance); token: its XDG activation token, if any
+    void handOff(const QString &path, const QString &activationToken);
+
 signals:
     void settingsChanged();
+    // path: what to open, empty to only raise the window
+    void openRequested(const QString &path);
 
 private:
     struct Trashed

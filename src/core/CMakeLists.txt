@@ -21,6 +21,7 @@ add_library(mirucore STATIC
     SeekPreview.cpp SeekPreview.h
     Thumbnailer.cpp Thumbnailer.h
     ThumbnailPaths.cpp ThumbnailPaths.h
+    VideoGeometry.cpp VideoGeometry.h
     VipsInclude.h
 )
 add_library(Miru::Core ALIAS mirucore)

@@ -7,7 +7,7 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Concurrent Qml Quick OpenGL)
+find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Concurrent Network Qml Quick OpenGL)
 qt_standard_project_setup(REQUIRES 6.8)
 
 find_package(PkgConfig REQUIRED)

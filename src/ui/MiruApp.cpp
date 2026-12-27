@@ -1,6 +1,7 @@
 #include "MiruApp.h"
 
 #include "MediaTypes.h"
+#include "VideoGeometry.h"
 
 #include <QClipboard>
 #include <QDateTime>
@@ -11,6 +12,7 @@
 #include <QImageReader>
 #include <QLocale>
 #include <QMimeData>
+#include <QScreen>
 #include <QStandardPaths>
 #include <QUrl>
 
@@ -121,6 +123,17 @@ void MiruApp::setWrapAround(bool on)
     emit settingsChanged();
 }
 
+bool MiruApp::fitWindowToVideo() const
+{
+    return m_settings.value(QStringLiteral("fitWindowToVideo"), true).toBool();
+}
+
+void MiruApp::setFitWindowToVideo(bool on)
+{
+    m_settings.setValue(QStringLiteral("fitWindowToVideo"), on);
+    emit settingsChanged();
+}
+
 QVariantMap MiruApp::fileInfo(const QString &path) const
 {
     const QFileInfo fi(path);
@@ -140,6 +153,62 @@ QString MiruApp::dirOf(const QString &path) const
 {
     const QFileInfo fi(path);
     return fi.isDir() ? fi.absoluteFilePath() : fi.absolutePath();
+}
+
+QString MiruApp::parentDir(const QString &dir) const
+{
+    QDir d(dir);
+    if (dir.isEmpty() || d.isRoot() || !d.cdUp())
+        return {};
+    return d.absolutePath();
+}
+
+QRect MiruApp::videoWindowRect(QSize video, QWindow *window, int frameMargin) const
+{
+    QScreen *screen = window ? window->screen() : QGuiApplication::primaryScreen();
+    if (!screen)
+        return {};
+    const QRect avail = screen->availableGeometry();
+    const QSize content = video::fitWindow(video, avail.size() - QSize(2 * frameMargin, 2 * frameMargin));
+    if (!content.isValid())
+        return {};
+    const QSize size = content + QSize(2 * frameMargin, 2 * frameMargin);
+    return QRect(avail.x() + (avail.width() - size.width()) / 2, avail.y() + (avail.height() - size.height()) / 2,
+                 size.width(), size.height());
+}
+
+namespace {
+
+video::ZoomPan toZoomPan(const QVariantMap &m)
+{
+    return {m.value(QStringLiteral("zoom")).toDouble(), m.value(QStringLiteral("panX")).toDouble(),
+            m.value(QStringLiteral("panY")).toDouble()};
+}
+
+QVariantMap fromZoomPan(const video::ZoomPan &z)
+{
+    return {{QStringLiteral("zoom"), z.zoom}, {QStringLiteral("panX"), z.panX}, {QStringLiteral("panY"), z.panY}};
+}
+
+} // namespace
+
+QVariantMap MiruApp::videoZoomAt(const QVariantMap &state, double deltaZoom, QPointF cursor, QSizeF video,
+                                 QSizeF view) const
+{
+    return fromZoomPan(video::zoomAt(toZoomPan(state), deltaZoom, cursor, video, view));
+}
+
+QVariantMap MiruApp::videoPanBy(const QVariantMap &state, QPointF delta, QSizeF video, QSizeF view) const
+{
+    return fromZoomPan(video::panBy(toZoomPan(state), delta, video, view));
+}
+
+void MiruApp::handOff(const QString &path, const QString &activationToken)
+{
+    // Qt's Wayland window hands this token to the compositor on requestActivate, so the raise is allowed
+    if (!activationToken.isEmpty())
+        qputenv("XDG_ACTIVATION_TOKEN", activationToken.toUtf8());
+    emit openRequested(path);
 }
 
 QString MiruApp::toLocalPath(const QUrl &url) const

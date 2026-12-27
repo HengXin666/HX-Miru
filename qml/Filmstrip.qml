@@ -1,13 +1,15 @@
-// One row of thumbnails along the viewer's bottom edge; follows the image once stepping settles
+// One row of thumbnails along the viewer's bottom edge (files only, no folders); follows the image once
+// stepping settles. Rows are the model's, so it speaks in paths
 import QtQuick
 import HxUi
 
 Rectangle {
     id: strip
     property alias model: grid.model
-    signal picked(int row)
+    signal picked(string path)
 
-    function follow(row) {
+    function follow(path) {
+        const row = grid.model ? grid.model.rowOfPath(path) : -1;
         priv.following = true;
         grid.currentIndex = row;
         if (row >= 0)
@@ -34,7 +36,7 @@ Rectangle {
         multiSelect: false
         activeFocusOnTab: false
         boundsBehavior: Flickable.StopAtBounds
-        onCurrentIndexChanged: if (!priv.following && currentIndex >= 0) strip.picked(currentIndex)
-        onActivated: i => strip.picked(i)
+        onCurrentIndexChanged: if (!priv.following && currentIndex >= 0) strip.picked(model.pathAt(currentIndex))
+        onActivated: i => strip.picked(model.pathAt(i))
     }
 }

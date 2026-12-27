@@ -23,7 +23,8 @@ AppWindow {
         const f = App.fileInfo(path);
         if (!f.exists) {
             toast("找不到 " + path, "error");
-            showAnime();
+            if (!dir.folder)
+                showAnime();
         } else if (f.isDir) {
             openFolder(path);
         } else if (f.isVideo) {
@@ -40,20 +41,26 @@ AppWindow {
         mode = "viewer";
         viewer.forceActiveFocus();
     }
-    function openFolder(d) {
+    // focusPath: the cell to land on, e.g. the folder just left by going up
+    function openFolder(d, focusPath) {
         stopPlayer();
         ensureFolder(d);
         mode = "grid";
-        grid.grid.forceActiveFocus();
+        grid.focusPath(focusPath || "");
     }
+    // back to the folder of what was open, on its cell
     function showGrid() {
         if (!dir.folder)
             return;
-        if (mode === "viewer")
-            grid.focusPath(viewer.path);
+        const from = mode === "viewer" ? viewer.path : mode === "player" && player ? player.path : "";
         stopPlayer();
         mode = "grid";
-        grid.grid.forceActiveFocus();
+        grid.focusPath(from);
+    }
+    function goUp() {
+        const parent = App.parentDir(dir.folder);
+        if (parent)
+            openFolder(parent, dir.folder);
     }
     function showAnime() {
         stopPlayer();
@@ -61,9 +68,14 @@ AppWindow {
         mode = "anime";
         anime.forceActiveFocus();
     }
-    function playVideo(p) {
-        if (mode !== "player")
-            backMode = mode === "anime" || !dir.folder ? "anime" : "grid";
+    // fromShelf: started from 番剧, so back returns there; anything else returns to the video's folder
+    function playVideo(p, fromShelf) {
+        if (mode !== "player") {
+            backMode = fromShelf ? "anime" : "grid";
+            playerReturn = fullscreen || win.visibility === Window.Maximized ? Qt.rect(0, 0, 0, 0) : Qt.rect(x, y, width, height);
+        }
+        if (!fromShelf)
+            ensureFolder(App.dirOf(p));
         playerLoader.active = true;
         player.path = p;
         mode = "player";
@@ -73,10 +85,33 @@ AppWindow {
         if (player && mode === "player") {
             player.saveProgress();
             player.path = "";
+            restoreAfterPlayer();
         }
     }
     function back() {
-        if (backMode === "grid") showGrid(); else showAnime();
+        if (backMode === "grid" && dir.folder) showGrid(); else showAnime();
+    }
+    // ---- window fit to the video, as mpv and IINA open each video at its size (within 90% of the screen) ----
+    property rect playerReturn: Qt.rect(0, 0, 0, 0) // window before the player resized it; empty: leave as is
+    property bool playerResized: false
+    function fitToVideo(size) {
+        if (!App.fitWindowToVideo || App.shooting || fullscreen || win.visibility === Window.Maximized || size.width <= 0)
+            return;
+        const r = App.videoWindowRect(size, win, win.frameMargin);
+        if (r.width <= 0)
+            return;
+        width = r.width;
+        height = r.height;
+        if (Qt.platform.pluginName === "xcb") { x = r.x; y = r.y; } // Wayland places windows itself
+        playerResized = true;
+    }
+    function restoreAfterPlayer() {
+        if (!playerResized || fullscreen || win.visibility === Window.Maximized || playerReturn.width <= 0)
+            return;
+        width = playerReturn.width;
+        height = playerReturn.height;
+        if (Qt.platform.pluginName === "xcb") { x = playerReturn.x; y = playerReturn.y; }
+        playerResized = false;
     }
     function toggleFullscreen() {
         if (fullscreen) showNormal(); else showFullScreen();
@@ -110,6 +145,10 @@ AppWindow {
              : mode === "grid" ? dir.folder : mode === "anime" ? "番剧" : ""
     showTitleBar: !fullscreen && mode !== "player"
     toastPosition: mode === "player" ? "top" : "bottom"
+    titleLeading: [
+        IconButton { iconName: "arrow-left"; visible: win.mode === "viewer"; tip: "返回文件夹 (Esc)"; onClicked: win.showGrid() },
+        IconButton { iconName: "arrow-up"; visible: win.mode === "grid" && App.parentDir(dir.folder) !== ""; tip: "上一级 (Backspace)"; onClicked: win.goUp() }
+    ]
     titleActions: [
         IconButton { iconName: "info"; visible: win.mode === "viewer"; active: viewer.infoShown; tip: "信息 (I)"; onClicked: viewer.infoShown = !viewer.infoShown },
         IconButton { iconName: "layout-dashboard"; visible: dir.folder !== ""; active: win.mode === "grid"; tip: "网格 (Enter)"; onClicked: win.mode === "grid" && viewer.path ? win.showImage(viewer.path) : win.showGrid() },
@@ -125,7 +164,19 @@ AppWindow {
         updateTarget();
         if (App.startMode === "anime") showAnime(); else open(App.startPath);
     }
-    Connections { target: App; function onSettingsChanged() { Theme.mode = App.theme; } }
+    Connections {
+        target: App
+        function onSettingsChanged() { Theme.mode = App.theme; }
+        // a second launch handed its file over (single instance)
+        function onOpenRequested(path) {
+            if (path)
+                win.open(path);
+            if (win.visibility === Window.Minimized)
+                win.showNormal();
+            win.raise();
+            win.requestActivate();
+        }
+    }
     Connections {
         target: win
         function onClosing() {
@@ -138,8 +189,9 @@ AppWindow {
     onHeightChanged: targetTimer.restart()
     Timer { id: targetTimer; interval: 250; onTriggered: win.updateTarget() } // not every frame of a resize
 
-    DirModel { id: dir }
+    DirModel { id: dir; showDirs: true }
     MediaListModel { id: media; dirModel: dir }
+    MediaListModel { id: files; dirModel: dir; filesOnly: true } // the filmstrip: no folders
 
     ViewerPane {
         id: viewer
@@ -148,7 +200,7 @@ AppWindow {
         active: visible && !classify.opened
         host: win
         dirModel: dir
-        mediaModel: media
+        mediaModel: files
         onShown: (p, layer) => win.imageShown(p, layer)
         onGridRequested: win.showGrid()
         onVideoRequested: p => win.playVideo(p)
@@ -163,6 +215,7 @@ AppWindow {
         dirModel: dir
         mediaModel: media
         onOpenRequested: p => win.open(p)
+        onUpRequested: win.goUp()
         onClassifyRequested: classify.show(dir.folder)
     }
     AnimePane {
@@ -170,7 +223,7 @@ AppWindow {
         anchors.fill: parent
         visible: win.mode === "anime"
         host: win
-        onPlayRequested: p => win.playVideo(p)
+        onPlayRequested: p => win.playVideo(p, true)
         onFolderRequested: p => win.openFolder(p)
     }
     Loader {
@@ -183,6 +236,7 @@ AppWindow {
             active: visible
             onBackRequested: win.back()
             onFullscreenRequested: win.toggleFullscreen()
+            onVideoSizeKnown: size => win.fitToVideo(size)
         }
     }
     ClassifyDialog { id: classify; host: win }
@@ -192,6 +246,7 @@ AppWindow {
         id: settingsMenu
         MenuItem { text: "滚轮翻页 (Ctrl+滚轮缩放)"; checkable: true; checked: App.wheelNavigates; onTriggered: App.wheelNavigates = checked }
         MenuItem { text: "到头后循环"; checkable: true; checked: App.wrapAround; onTriggered: App.wrapAround = checked }
+        MenuItem { text: "窗口贴合视频尺寸"; checkable: true; checked: App.fitWindowToVideo; onTriggered: App.fitWindowToVideo = checked }
     }
 
     Shortcut { sequences: ["F", "F11"]; enabled: !classify.opened && win.mode !== "anime"; onActivated: win.toggleFullscreen() }
