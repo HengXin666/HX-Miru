@@ -129,7 +129,7 @@ verify_appdir() {
         usr/plugins/wayland-shell-integration/libxdg-shell.so usr/plugins/wayland-graphics-integration-client \
         usr/qml/QtQuick/Dialogs usr/qml/QtQuick/Layouts usr/share/applications/hx-miru.desktop \
         usr/share/icons/hicolor/scalable/apps/hx-miru.svg usr/share/hx-miru/shaders/Anime4K_Upscale_CNN_x2_M.glsl \
-        usr/share/hx-miru/shaders/FSRCNNX_x2_8-0-4-1.glsl; do
+        usr/share/hx-miru/shaders/FSRCNNX_x2_8-0-4-1.glsl usr/share/hx-miru/sofa/sadie2-d1-horizontal.sofa; do
         if [[ ! -e "${APPDIR}/${f}" ]]; then echo "missing: ${f}" >&2; missing=1; fi
     done
     compgen -G "${APPDIR}/usr/plugins/platforms/libqwayland*.so" >/dev/null \
@@ -145,7 +145,7 @@ verify_appdir() {
         if grep -q 'not found' <<<"${out}"; then
             echo "unresolved in ${f#"${APPDIR}"/}:" >&2; grep 'not found' <<<"${out}" >&2; missing=1
         fi
-        bad="$(grep -E 'lib(Qt6|icu|mpv|vips|av[a-z]+|sw[a-z]+|heif|ass|placebo)[^ ]* => ' <<<"${out}" | grep -v -F "${APPDIR}/" || true)"
+        bad="$(grep -E 'lib(Qt6|icu|mpv|vips|av[a-z]+|sw[a-z]+|heif|ass|placebo|mysofa)[^ ]* => ' <<<"${out}" | grep -v -F "${APPDIR}/" || true)"
         if [[ -n "${bad}" ]]; then echo "resolves outside the AppDir in ${f#"${APPDIR}"/}:" >&2; echo "${bad}" >&2; missing=1; fi
     done < <(find "${APPDIR}/usr" -type f \( -name '*.so*' -o -path '*/usr/bin/*' \) -print0)
     [[ "${missing}" -eq 0 ]] || die "AppDir check failed"

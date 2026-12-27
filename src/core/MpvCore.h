@@ -1,6 +1,7 @@
 // libmpv handle with the player's defaults, observed properties as Qt signals; GUI thread only
 #pragma once
 
+#include "AudioEffect.h"
 #include "VideoEnhance.h"
 
 #include <QHash>
@@ -12,6 +13,7 @@
 
 #include <atomic>
 #include <memory>
+#include <optional>
 
 struct mpv_handle;
 struct mpv_event;
@@ -99,6 +101,11 @@ public:
     void setEnhanceScreen(QSize screen);
     QString enhanceInfo() const { return m_enhanceInfo; }
 
+    // Audio preset (音效): an `af` chain after the user's own, applied live
+    audiofx::Preset audioFx() const { return m_audioFx; }
+    void setAudioFx(audiofx::Preset preset);
+    QString audioFxInfo() const { return m_audioFxInfo; }
+
 signals:
     void pathChanged();
     void pausedChanged();
@@ -116,6 +123,7 @@ signals:
     void bufferedRangesChanged();
     void videoSizeChanged();
     void enhanceChanged();
+    void audioFxChanged();
     void fileLoaded();
     void endFile(const QString &reason);
     void errorOccurred(const QString &message);
@@ -129,6 +137,8 @@ private:
     void setTracks(const QVariantList &list);
     static void onWakeup(void *ctx);
     bool applyEnhance(); // true when enhanceInfo changed
+    void applyAudioFx();
+    bool updateAudioFxInfo(); // true when audioFxInfo changed
 
     std::shared_ptr<mpv_handle> m_handle;
     std::atomic_bool m_wakeupQueued{false};
@@ -156,6 +166,12 @@ private:
     QHash<QByteArray, QByteArray> m_enhanceBase;    // managed options as they were before the first preset
     QHash<QByteArray, QByteArray> m_enhanceApplied; // what was last set, so a resize does not recompile shaders
     QString m_enhanceInfo = QStringLiteral("原画");
+    audiofx::Preset m_audioFx = audiofx::Preset::Off;
+    QString m_sofa = audiofx::bundledSofa();
+    std::optional<QByteArray> m_afBase; // `af` as it was before the first preset (mpv.conf included)
+    QByteArray m_afApplied;
+    int m_audioChannels = 0;
+    QString m_audioFxInfo = QStringLiteral("原声");
 };
 
 } // namespace miru

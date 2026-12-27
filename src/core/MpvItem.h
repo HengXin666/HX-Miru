@@ -31,6 +31,9 @@ class MpvItem : public QQuickFramebufferObject
     // 画质增强 preset: "off" | "anime" | "live"; enhanceInfo says what it does for this video on this screen
     Q_PROPERTY(QString enhance READ enhance WRITE setEnhance NOTIFY enhanceChanged)
     Q_PROPERTY(QString enhanceInfo READ enhanceInfo NOTIFY enhanceChanged)
+    // 音效 preset: "off" | "anime" | "live" | "surround"; audioFxInfo says what it does to this track
+    Q_PROPERTY(QString audioFx READ audioFx WRITE setAudioFx NOTIFY audioFxChanged)
+    Q_PROPERTY(QString audioFxInfo READ audioFxInfo NOTIFY audioFxChanged)
 
 public:
     explicit MpvItem(QQuickItem *parent = nullptr);
@@ -70,6 +73,9 @@ public:
     QString enhance() const { return enhance::name(m_core->enhance()); }
     void setEnhance(const QString &preset);
     QString enhanceInfo() const { return m_core->enhanceInfo(); }
+    QString audioFx() const { return audiofx::name(m_core->audioFx()); }
+    void setAudioFx(const QString &preset);
+    QString audioFxInfo() const { return m_core->audioFxInfo(); }
 
     Q_INVOKABLE void play() { m_core->setPaused(false); }
     Q_INVOKABLE void pause() { m_core->setPaused(true); }
@@ -106,6 +112,7 @@ signals:
     void bufferedRangesChanged();
     void videoSizeChanged();
     void enhanceChanged();
+    void audioFxChanged();
     void fileLoaded();
     void endFile(const QString &reason);
     void errorOccurred(const QString &message);
