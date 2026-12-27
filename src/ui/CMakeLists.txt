@@ -4,6 +4,8 @@ qt_add_executable(hx-miru
     SelfTest.cpp SelfTest.h
     Shooter.cpp Shooter.h
     SwitchBench.cpp SwitchBench.h
+    LoadBench.cpp LoadBench.h
+    SingleInstance.cpp SingleInstance.h
 )
 
 file(GLOB MIRU_QML CONFIGURE_DEPENDS ${PROJECT_SOURCE_DIR}/qml/*.qml ${PROJECT_SOURCE_DIR}/qml/*.js)
@@ -26,7 +28,7 @@ qt_add_qml_module(hx-miru
 target_include_directories(hx-miru PRIVATE ${PROJECT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_definitions(hx-miru PRIVATE MIRU_VERSION="${PROJECT_VERSION}")
 target_compile_options(hx-miru PRIVATE $<$<CXX_COMPILER_ID:GNU,Clang>:-Wall -Wextra>)
-target_link_libraries(hx-miru PRIVATE Miru::Core Qt6::Quick Qt6::QuickControls2)
+target_link_libraries(hx-miru PRIVATE Miru::Core Qt6::Network Qt6::Quick Qt6::QuickControls2)
 hxui_link(hx-miru)
 
 include(GNUInstallDirs)
@@ -38,9 +40,9 @@ install(FILES ${PROJECT_SOURCE_DIR}/packaging/hx-miru.svg
 if(MIRU_BUILD_TESTS)
     # the app glue without its QML: sources compiled straight into the test
     add_executable(tst_ui tests/tst_ui.cpp MiruApp.cpp MiruApp.h MediaListModel.cpp MediaListModel.h
-        AnimeShelf.cpp AnimeShelf.h)
+        AnimeShelf.cpp AnimeShelf.h SingleInstance.cpp SingleInstance.h)
     target_include_directories(tst_ui PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-    target_link_libraries(tst_ui PRIVATE Miru::Core Qt6::Quick Qt6::Test)
+    target_link_libraries(tst_ui PRIVATE Miru::Core Qt6::Network Qt6::Quick Qt6::Test)
     set_target_properties(tst_ui PROPERTIES AUTOMOC ON)
     add_test(NAME tst_ui COMMAND tst_ui)
     set_tests_properties(tst_ui PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 120)

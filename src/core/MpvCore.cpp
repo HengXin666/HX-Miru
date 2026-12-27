@@ -108,6 +108,34 @@ QString miruStateDir()
     return base + QStringLiteral("/hx-miru");
 }
 
+QString miruConfigDir()
+{
+    QString base = qEnvironmentVariable("XDG_CONFIG_HOME");
+    if (base.isEmpty() || !QDir::isAbsolutePath(base))
+        base = QDir::homePath() + QStringLiteral("/.config");
+    return base + QStringLiteral("/hx-miru");
+}
+
+QList<std::pair<QByteArray, QByteArray>> parseMpvConf(const QString &text)
+{
+    QList<std::pair<QByteArray, QByteArray>> out;
+    for (QString line : text.split(u'\n')) {
+        line = line.trimmed();
+        if (line.isEmpty() || line.startsWith(u'#'))
+            continue;
+        const qsizetype eq = line.indexOf(u'=');
+        QString key = (eq < 0 ? line : line.left(eq)).trimmed();
+        QString value = eq < 0 ? QStringLiteral("yes") : line.mid(eq + 1).trimmed();
+        if (key.startsWith(QLatin1String("--")))
+            key = key.mid(2);
+        if (value.size() >= 2 && (value.front() == u'"' || value.front() == u'\'') && value.back() == value.front())
+            value = value.mid(1, value.size() - 2);
+        if (!key.isEmpty())
+            out.append({key.toUtf8(), value.toUtf8()});
+    }
+    return out;
+}
+
 MpvCore::MpvCore(const MpvOptions &options, QObject *parent) : QObject(parent)
 {
     // libmpv refuses to start under a locale whose decimal point is not '.'
@@ -150,9 +178,18 @@ void MpvCore::initHandle(const MpvOptions &o)
         qWarning("mpv: mpv_initialize failed");
         return;
     }
-    // Enforced after the config file: rendering goes through us, ASS keeps its own styling, no mpv UI or keys
+    if (!o.headless) {
+        QFile extra(o.extraConfig.isEmpty() ? miruConfigDir() + QStringLiteral("/mpv.conf") : o.extraConfig);
+        if (extra.open(QIODevice::ReadOnly | QIODevice::Text)) {
+            for (const auto &[name, value] : parseMpvConf(QString::fromUtf8(extra.readAll())))
+                if (mpv_set_property_string(raw, name.constData(), value.constData()) < 0)
+                    qWarning("mpv: %s: cannot set %s=%s", qPrintable(extra.fileName()), name.constData(), value.constData());
+        }
+    }
+    // Enforced after the config files: rendering goes through us, the picture keeps its aspect (letterboxed in
+    // any window shape), ASS keeps its own styling, no mpv UI or keys
     for (const auto &[name, value] :
-         {std::pair{"vo", o.headless ? "null" : "libmpv"}, std::pair{"sub-ass-override", "no"},
+         {std::pair{"vo", o.headless ? "null" : "libmpv"}, std::pair{"keepaspect", "yes"}, std::pair{"sub-ass-override", "no"},
           std::pair{"input-default-bindings", "no"}, std::pair{"input-vo-keyboard", "no"}, std::pair{"osc", "no"}})
         mpv_set_property_string(raw, name, value);
     // Lifting subtitles above the player bar: sub-ass-override=scale lets libass take sub-pos (its line position,

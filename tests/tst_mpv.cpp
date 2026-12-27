@@ -56,6 +56,40 @@ private slots:
         QVERIFY(QFileInfo(m_tmp.filePath("state/watch_later")).isDir());
     }
 
+    void parsesMpvConf()
+    {
+        const auto opts = miru::parseMpvConf(QStringLiteral(
+            "# enhancement\n\n  vf = \"lavfi=[hqdn3d]\"\n--glsl-shaders=~~/a.glsl\ninterpolation\n  # done\n"));
+        QCOMPARE(opts.size(), 3);
+        QCOMPARE(opts[0].first, QByteArray("vf"));
+        QCOMPARE(opts[0].second, QByteArray("lavfi=[hqdn3d]"));
+        QCOMPARE(opts[1].first, QByteArray("glsl-shaders"));
+        QCOMPARE(opts[1].second, QByteArray("~~/a.glsl"));
+        QCOMPARE(opts[2], std::pair(QByteArray("interpolation"), QByteArray("yes")));
+    }
+
+    void extraConfigAppliesBelowEnforced()
+    {
+        const QString conf = m_tmp.filePath("extra.conf");
+        QFile f(conf);
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        f.write("contrast=10\nkeepaspect=no\n");
+        f.close();
+        miru::MpvOptions o;
+        o.loadUserConfig = false;
+        o.stateDir = m_tmp.filePath("state");
+        o.extraConfig = conf;
+        miru::MpvCore core(o);
+        QVERIFY(core.isValid());
+        QCOMPARE(prop(core, "contrast").toDouble(), 10.0); // mpv prints 10 or 10.000000 by version
+        QCOMPARE(prop(core, "keepaspect"), QStringLiteral("yes")); // enforced wins
+        // headless players (thumbnails, previews) ignore it
+        miru::MpvOptions h = headless();
+        h.extraConfig = conf;
+        miru::MpvCore quiet(h);
+        QCOMPARE(prop(quiet, "contrast").toDouble(), 0.0);
+    }
+
     void loadsAndReportsDuration()
     {
         if (m_video.isEmpty())

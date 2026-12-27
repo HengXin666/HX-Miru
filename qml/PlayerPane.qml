@@ -1,6 +1,8 @@
 // Video player, Bilibili-style: the picture fills the window edge to edge; a bottom PlayerBar and a small top
 // title row fade in together over soft gradients on mouse move or a key, and out after 2 s idle with the cursor.
 // While they show, bottom subtitles are lifted above the bar (libass line position, ASS styling untouched).
+// Ctrl+wheel zooms the picture at the cursor (mpv video-zoom / video-pan), a drag pans it while zoomed, and a
+// double click or Ctrl+0 puts it back, as in PotPlayer and mpv.net.
 import QtQuick
 import QtQuick.Dialogs
 import HxUi
@@ -42,8 +44,32 @@ FocusScope {
     }
     signal backRequested()
     signal fullscreenRequested()
+    // the first decoded size of each file, for the window to fit it
+    signal videoSizeKnown(size dims)
 
-    function episodeLabel(e) { return e.special ? "SP" : "第 " + e.episode + " 話"; }
+    // ---- zoom and pan of the picture ----
+    property var view: ({ zoom: 0, panX: 0, panY: 0 })
+    readonly property bool zoomed: view.zoom > 0
+    property string sizedPath
+    function applyView(v) {
+        view = v;
+        mpv.setOption("video-zoom", String(v.zoom));
+        mpv.setOption("video-pan-x", String(v.panX));
+        mpv.setOption("video-pan-y", String(v.panY));
+    }
+    function zoomBy(delta, px, py) {
+        const v = App.videoZoomAt(view, delta, Qt.point(px, py), mpv.videoSize, Qt.size(width, height));
+        applyView(v);
+        osd.show("缩放 " + Math.round(Math.pow(2, v.zoom) * 100) + "%", v.zoom > 0 ? "zoom-in" : "zoom-out");
+    }
+    function resetView() {
+        if (!zoomed)
+            return;
+        applyView({ zoom: 0, panX: 0, panY: 0 });
+        osd.show("缩放 100%", "maximize");
+    }
+
+    function episodeLabel(e) { return e.special ? "SP" : e.episode >= 0 ? "第 " + e.episode + " 話" : e.name; }
     function saveProgress() {
         if (path && mpv.duration > 0)
             library.saveProgress(path, mpv.position, mpv.duration);
@@ -105,7 +131,12 @@ FocusScope {
     }
     function clock(s) { return bar.clock(s, mpv.duration); }
 
-    onPathChanged: { upNextDismissed = false; if (!path) mpv.stop(); }
+    onPathChanged: {
+        upNextDismissed = false;
+        if (zoomed)
+            applyView({ zoom: 0, panX: 0, panY: 0 });
+        if (!path) mpv.stop();
+    }
 
     Rectangle { anchors.fill: parent; color: "black" } // letterbox; video pixels are never themed
     MpvItem {
@@ -121,6 +152,12 @@ FocusScope {
             play();
         }
         onEndFile: reason => { if (reason === "eof") pane.saveProgress(); }
+        onVideoSizeChanged: {
+            if (videoSize.width > 0 && videoSize.height > 0 && pane.path && pane.sizedPath !== pane.path) {
+                pane.sizedPath = pane.path;
+                pane.videoSizeKnown(videoSize);
+            }
+        }
         onErrorOccurred: msg => {
             if (msg.indexOf("audio") >= 0)
                 pane.host.toast("没有可用的音频输出, 只放画面", "warning");
@@ -153,16 +190,42 @@ FocusScope {
     Timer { id: liftDrop; interval: Theme.durBase; onTriggered: pane.lifted = overlay.shown } // after the fade
 
     MouseArea {
+        id: pointer
+        property point last
+        property bool dragged: false
         anchors.fill: parent
         acceptedButtons: Qt.LeftButton | Qt.BackButton | Qt.ForwardButton
+        cursorShape: pane.zoomed ? (pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor) : Qt.ArrowCursor
+        onPressed: m => { last = Qt.point(m.x, m.y); dragged = false; }
+        onPositionChanged: m => {
+            if (!pressed || !pane.zoomed)
+                return;
+            const dx = m.x - last.x, dy = m.y - last.y;
+            if (!dragged && Math.abs(dx) + Math.abs(dy) < 4)
+                return;
+            dragged = true;
+            last = Qt.point(m.x, m.y);
+            pane.applyView(App.videoPanBy(pane.view, Qt.point(dx, dy), mpv.videoSize, Qt.size(pane.width, pane.height)));
+        }
         onClicked: m => {
             if (m.button === Qt.BackButton) pane.openEpisode(-1);
             else if (m.button === Qt.ForwardButton) pane.openEpisode(1);
-            else pane.togglePlay();
+            else if (!dragged) pane.togglePlay();
         }
-        // the first click already toggled: undo it, then fullscreen
-        onDoubleClicked: m => { if (m.button === Qt.LeftButton) { mpv.togglePause(); pane.fullscreenRequested(); } }
-        onWheel: w => pane.setVolume(mpv.volume + (w.angleDelta.y > 0 ? 5 : -5))
+        // the first click already toggled: undo it, then reset the zoom, or go fullscreen when not zoomed
+        onDoubleClicked: m => {
+            if (m.button !== Qt.LeftButton)
+                return;
+            mpv.togglePause();
+            if (pane.zoomed) pane.resetView(); else pane.fullscreenRequested();
+        }
+        onWheel: w => {
+            const notches = (w.angleDelta.y || w.angleDelta.x) / 120;
+            if (w.modifiers & Qt.ControlModifier)
+                pane.zoomBy(notches * 0.3219, w.x, w.y); // log2(1.25) per notch, as the image viewer
+            else
+                pane.setVolume(mpv.volume + (notches > 0 ? 5 : -5));
+        }
     }
 
     MediaOsd { id: osd; anchors.fill: parent }
@@ -329,6 +392,9 @@ FocusScope {
     Key { sequence: "Up"; onActivated: pane.setVolume(mpv.volume + 5) }
     Key { sequence: "Down"; onActivated: pane.setVolume(mpv.volume - 5) }
     Key { sequence: "M"; onActivated: bar.muteRequested(!mpv.muted) }
+    Key { sequences: ["Ctrl+=", "Ctrl++"]; onActivated: pane.zoomBy(0.3219, pane.width / 2, pane.height / 2) }
+    Key { sequence: "Ctrl+-"; onActivated: pane.zoomBy(-0.3219, pane.width / 2, pane.height / 2) }
+    Key { sequence: "Ctrl+0"; onActivated: pane.resetView() }
     Key { sequence: "["; onActivated: pane.setSpeed(mpv.speed - 0.1) }
     Key { sequence: "]"; onActivated: pane.setSpeed(mpv.speed + 0.1) }
     Key { sequence: "Backspace"; onActivated: pane.setSpeed(1) }

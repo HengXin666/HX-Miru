@@ -4,6 +4,7 @@
 #include <QImage>
 #include <QObject>
 #include <QSize>
+#include <QList>
 #include <QVariantList>
 
 #include <atomic>
@@ -21,7 +22,17 @@ struct MpvOptions
     QString configDir;          // empty keeps mpv's default
     QString stateDir;           // empty: $XDG_STATE_HOME/hx-miru, watch_later lives below it
     QString hwdec = QStringLiteral("auto-safe");
+    // key=value file applied after mpv.conf and before the enforced options: the place for extra filters and
+    // shaders (vf, glsl-shaders, scale, ...). Empty: miruConfigDir()/mpv.conf; headless players skip it
+    QString extraConfig;
 };
+
+// $XDG_CONFIG_HOME/hx-miru, else ~/.config/hx-miru
+QString miruConfigDir();
+
+// mpv.conf lines as option / value pairs: '#' comments and blank lines skipped, a leading "--" dropped, a bare
+// option is "yes", surrounding quotes stripped from the value
+QList<std::pair<QByteArray, QByteArray>> parseMpvConf(const QString &text);
 
 // $XDG_STATE_HOME/hx-miru, else ~/.local/state/hx-miru
 QString miruStateDir();

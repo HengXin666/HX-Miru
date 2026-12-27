@@ -4,11 +4,14 @@
 #include "DirModel.h"
 #include "MediaListModel.h"
 #include "MiruApp.h"
+#include "SingleInstance.h"
 
 #include <QFile>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QtTest>
+
+#include <thread>
 
 namespace {
 
@@ -86,6 +89,58 @@ private slots:
         QVERIFY(media.data(media.index(0, 0), source).toString().startsWith(QStringLiteral("image://miru/thumb/")));
         QCOMPARE(media.data(media.index(2, 0), badge).toString(), QStringLiteral("视频"));
         QVERIFY(roles.values().contains("path")); // DirModel's own roles stay
+    }
+
+    void foldersInTheGrid()
+    {
+        QDir().mkpath(m_tmp.filePath("pics/sub"));
+        miru::DirModel dir;
+        dir.setShowDirs(true);
+        QSignalSpy loaded(&dir, &miru::DirModel::loaded);
+        dir.setFolder(m_tmp.filePath("pics"));
+        QVERIFY(loaded.wait(5000));
+        miru::MediaListModel grid;
+        grid.setDirModel(&dir);
+        const int title = grid.roleNames().key("title"), badge = grid.roleNames().key("badge");
+        QCOMPARE(grid.rowCount(), 4); // the folder first
+        QCOMPARE(grid.data(grid.index(0, 0), title).toString(), QStringLiteral("sub"));
+        QCOMPARE(grid.data(grid.index(0, 0), badge).toString(), QStringLiteral("文件夹"));
+        // the filmstrip leaves folders out and is addressed by path
+        miru::MediaListModel strip;
+        strip.setDirModel(&dir);
+        strip.setFilesOnly(true);
+        QCOMPARE(strip.rowCount(), 3);
+        QCOMPARE(strip.pathAt(0), m_tmp.filePath("pics/a2.png"));
+        QCOMPARE(strip.rowOfPath(m_tmp.filePath("pics/clip.mkv")), 2);
+        QCOMPARE(strip.rowOfPath(m_tmp.filePath("pics/sub")), -1);
+        QDir(m_tmp.filePath("pics/sub")).removeRecursively();
+    }
+
+    void parentDir()
+    {
+        miru::StartOptions o;
+        o.shooting = true;
+        miru::MiruApp app(o);
+        QCOMPARE(app.parentDir(m_tmp.filePath("pics")), QDir(m_tmp.path()).absolutePath());
+        QCOMPARE(app.parentDir(QStringLiteral("/")), QString());
+    }
+
+    void singleInstanceHandsOff()
+    {
+        const QString sock = m_tmp.filePath("miru.sock");
+        miru::SingleInstance first(sock), second(sock);
+        QVERIFY(!second.handOff(QStringLiteral("/x"), {})); // nobody running yet
+        QVERIFY(first.listen());
+        QVERIFY(!second.listen());
+        QSignalSpy got(&first, &miru::SingleInstance::received);
+        bool ok = false;
+        // handOff blocks for the reply, so it runs beside this thread's event loop
+        std::thread t([&] { ok = second.handOff(QStringLiteral("/pics/a\tb.png"), QStringLiteral("tok")); });
+        QVERIFY(got.wait(5000));
+        t.join();
+        QVERIFY(ok);
+        QCOMPARE(got.at(0).at(0).toString(), QStringLiteral("/pics/a\tb.png"));
+        QCOMPARE(got.at(0).at(1).toString(), QStringLiteral("tok"));
     }
 
     void shelfLabels()

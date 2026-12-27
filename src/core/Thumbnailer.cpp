@@ -1,11 +1,13 @@
 #include "Thumbnailer.h"
 
+#include "DirScan.h"
 #include "ImageDecoder.h"
 #include "MediaTypes.h"
 #include "MpvFrameGrab.h"
 
 #include <QFileInfo>
 #include <QMimeDatabase>
+#include <QPainter>
 #include <QProcess>
 #include <QStandardPaths>
 #include <QTemporaryDir>
@@ -130,9 +132,39 @@ QImage Thumbnailer::videoFrame(const QString &path, int edge, VideoTool tool, QS
     }
 }
 
+namespace {
+
+// A folder with no picture to show: a plain folder shape, neutral grey on transparent, so either theme suits it
+QImage folderGlyph(int edge)
+{
+    QImage img(edge, edge * 3 / 4, QImage::Format_ARGB32_Premultiplied);
+    img.fill(Qt::transparent);
+    QPainter p(&img);
+    p.setRenderHint(QPainter::Antialiasing);
+    p.setPen(Qt::NoPen);
+    const qreal w = img.width(), h = img.height(), r = edge / 32.0;
+    const QRectF body(w * 0.28, h * 0.32, w * 0.44, h * 0.42);
+    p.setBrush(QColor(138, 143, 152, 200));
+    p.drawRoundedRect(QRectF(body.left(), body.top() - h * 0.06, body.width() * 0.42, h * 0.12), r, r);
+    p.setBrush(QColor(138, 143, 152, 230));
+    p.drawRoundedRect(body, r, r);
+    return img;
+}
+
+} // namespace
+
 QImage Thumbnailer::loadOrCreate(const QString &path, thumbs::Flavor flavor, VideoTool tool, QString *error)
 {
     const int edge = int(flavor);
+    // a folder shows its first picture or video, as Dolphin's folder previews do
+    if (QFileInfo(path).isDir()) {
+        ScanOptions o;
+        o.sniffContent = false;
+        const QList<DirEntry> entries = scanDirectory(path, o);
+        QString ignored;
+        const QImage cover = entries.isEmpty() ? QImage() : loadOrCreate(entries.first().path, flavor, tool, &ignored);
+        return cover.isNull() ? folderGlyph(edge) : cover;
+    }
     // Any fresh flavor at least this big will do, so Dolphin's thumbnails are reused
     for (thumbs::Flavor f :
          {thumbs::Flavor::Normal, thumbs::Flavor::Large, thumbs::Flavor::XLarge, thumbs::Flavor::XXLarge}) {
@@ -198,7 +230,7 @@ TicketPtr Thumbnailer::request(const QString &path, QSize requested, ImageTicket
         }
         for (const TicketPtr &t : waiters)
             t->deliver(img, error);
-        if (!img.isNull())
+        if (!img.isNull() && !QFileInfo(path).isDir())
             emit thumbnailReady(path, thumbs::thumbnailPath(path, flavor));
     });
     return ticket;

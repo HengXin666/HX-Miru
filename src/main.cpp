@@ -4,10 +4,14 @@
 //   --screenshot-all          in dark and light to DIR/<theme>-<NN>-<name>.png, then quit
 //   --shot-data DIR           fixtures for the shots (scripts/shot-data.sh makes them)
 //   --bench-switch DIR        hold → through the images of DIR and print time to first pixels and to sharp
+//   --bench-open PATH         from a cold thumbnail cache: time to the first image and to every visible thumbnail
+//   --new-window              do not hand the file to a running HX-Miru
 //   --self-test [file...]     check QML, libvips and libmpv on the given images and videos without a window, then quit
 #include "MiruTypes.h"
 #include "MpvItem.h"
+#include "ui/LoadBench.h"
 #include "ui/MiruApp.h"
+#include "ui/SingleInstance.h"
 #include "ui/SelfTest.h"
 #include "ui/Shooter.h"
 #include "ui/SwitchBench.h"
@@ -16,6 +20,7 @@
 
 #include <QCommandLineParser>
 #include <QDir>
+#include <QElapsedTimer>
 #include <QFileInfo>
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
@@ -30,9 +35,11 @@ struct Cli
     miru::StartOptions start;
     QString shotDir;
     QString benchDir;
+    QString loadBench;
     int benchSteps = 20;
     int benchIntervalMs = 150;
     bool selfTest = false;
+    bool newWindow = false;
     QStringList files;
 };
 
@@ -50,13 +57,16 @@ Cli parseCli(const QGuiApplication &app)
                                       QStringLiteral("dir"), QStringLiteral("/tmp/miru-shot"));
     const QCommandLineOption bench(QStringLiteral("bench-switch"), QStringLiteral("key-hold benchmark over dir"),
                                    QStringLiteral("dir"));
+    const QCommandLineOption loadBench(QStringLiteral("bench-open"), QStringLiteral("cold-load benchmark of a file or dir"),
+                                       QStringLiteral("path"));
     const QCommandLineOption steps(QStringLiteral("bench-steps"), QStringLiteral("steps"), QStringLiteral("n"),
                                    QStringLiteral("20"));
     const QCommandLineOption interval(QStringLiteral("bench-interval"), QStringLiteral("ms per step"),
                                       QStringLiteral("ms"), QStringLiteral("150"));
     const QCommandLineOption selfTest(QStringLiteral("self-test"),
                                       QStringLiteral("check QML, libvips and libmpv on the files and quit"));
-    p.addOptions({theme, shotDir, shotAll, shotData, bench, steps, interval, selfTest});
+    const QCommandLineOption newWindow(QStringLiteral("new-window"), QStringLiteral("start a separate instance"));
+    p.addOptions({theme, shotDir, shotAll, shotData, bench, loadBench, steps, interval, selfTest, newWindow});
     p.addPositionalArgument(QStringLiteral("path"), QStringLiteral("image, video or directory to open"));
     p.process(app);
 
@@ -71,9 +81,13 @@ Cli parseCli(const QGuiApplication &app)
     c.benchSteps = p.value(steps).toInt();
     c.benchIntervalMs = p.value(interval).toInt();
     c.selfTest = p.isSet(selfTest);
+    c.newWindow = p.isSet(newWindow);
     c.files = p.positionalArguments();
+    c.loadBench = p.value(loadBench);
     if (!c.benchDir.isEmpty())
         c.start.path = QDir(c.benchDir).absolutePath();
+    if (!c.loadBench.isEmpty())
+        c.start.path = QFileInfo(c.loadBench).absoluteFilePath();
     return c;
 }
 
@@ -91,6 +105,8 @@ void isolateState(const QString &tag)
 
 int main(int argc, char *argv[])
 {
+    QElapsedTimer sinceStart;
+    sinceStart.start();
     QGuiApplication app(argc, argv);
     QGuiApplication::setApplicationName(QStringLiteral("hx-miru"));
     QGuiApplication::setApplicationDisplayName(QStringLiteral("HX-Miru"));
@@ -99,11 +115,20 @@ int main(int argc, char *argv[])
     std::setlocale(LC_NUMERIC, "C"); // libmpv requires it, after QGuiApplication
 
     const Cli cli = parseCli(app);
+    // tools (shots, benches, self-test) run on their own; a normal launch joins the running instance
+    const bool tool = cli.start.shooting || !cli.benchDir.isEmpty() || !cli.loadBench.isEmpty() || cli.selfTest;
+    miru::SingleInstance single(miru::SingleInstance::defaultSocketPath());
+    if (!tool && !cli.newWindow && single.handOff(cli.start.path, qEnvironmentVariable("XDG_ACTIVATION_TOKEN")))
+        return 0;
     if (cli.start.shooting) {
         isolateState(QStringLiteral("shooter"));
         qputenv("HXUI_REDUCED_MOTION", "1"); // each shot is the end state
     } else if (!cli.benchDir.isEmpty()) {
         isolateState(QStringLiteral("bench"));
+    } else if (!cli.loadBench.isEmpty()) {
+        isolateState(QStringLiteral("load-bench")); // a fresh cache each run unless MIRU_KEEP_CACHE
+        if (qEnvironmentVariableIsEmpty("MIRU_KEEP_CACHE"))
+            QDir(qEnvironmentVariable("XDG_CACHE_HOME")).removeRecursively();
     } else if (cli.selfTest) {
         isolateState(QStringLiteral("self-test"));
     }
@@ -115,6 +140,8 @@ int main(int argc, char *argv[])
         return miru::runSelfTest(cli.files);
     miru::MiruApp state(cli.start);
     miru::MiruApp::setInstance(&state);
+    if (!tool && !cli.newWindow && single.listen())
+        QObject::connect(&single, &miru::SingleInstance::received, &state, &miru::MiruApp::handOff);
 
     QQmlApplicationEngine engine;
     miru::installImageProvider(&engine);
@@ -132,6 +159,10 @@ int main(int argc, char *argv[])
     } else if (!cli.benchDir.isEmpty()) {
         auto *bench = new miru::SwitchBench(window, cli.benchSteps, cli.benchIntervalMs, &app);
         QObject::connect(bench, &miru::SwitchBench::finished, &app, [] { QCoreApplication::exit(0); });
+        bench->start();
+    } else if (!cli.loadBench.isEmpty()) {
+        auto *bench = new miru::LoadBench(window, cli.start.path, sinceStart, &app);
+        QObject::connect(bench, &miru::LoadBench::finished, &app, [](int stuck) { QCoreApplication::exit(stuck ? 3 : 0); });
         bench->start();
     }
     return app.exec();

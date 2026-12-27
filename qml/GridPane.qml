@@ -1,4 +1,5 @@
-// The folder as a thumbnail grid: filter chips, multi-select, open, move to trash, 分类
+// The folder as a thumbnail grid: subfolders first, then images and videos; filter chips, multi-select, open,
+// up to the parent (Backspace, Alt+Up, the mouse back button), move to trash, 分类
 import QtQuick
 import QtQuick.Layouts
 import HxUi
@@ -13,15 +14,27 @@ FocusScope {
     property bool active: visible
     property alias grid: grid
     signal openRequested(string path)
+    signal upRequested()
     signal classifyRequested()
 
+    // selects p's cell, now or once the folder's listing is in; empty: the first cell
+    property string pendingFocus
     function focusPath(p) {
-        const r = dirModel.indexOfPath(p);
-        if (r >= 0) {
+        grid.forceActiveFocus();
+        if (dirModel.loading || dirModel.count === 0) {
+            pendingFocus = p || " ";
+            return;
+        }
+        pendingFocus = "";
+        const r = p ? dirModel.indexOfPath(p) : 0;
+        if (r >= 0 && r < dirModel.count) {
             grid.select(r, 0);
             grid.positionViewAtIndex(r, GridView.Contain);
         }
-        grid.forceActiveFocus();
+    }
+    Connections {
+        target: pane.dirModel
+        function onLoaded() { if (pane.pendingFocus) pane.focusPath(pane.pendingFocus.trim()); }
     }
     function trashSelected() {
         const paths = grid.selection.map(r => dirModel.pathAt(r));
@@ -92,12 +105,19 @@ FocusScope {
                 anchors.centerIn: parent
                 visible: grid.count === 0 && !pane.dirModel.loading
                 iconName: "folder-open"
-                title: "这里没有图片或视频"
+                title: "这里没有图片, 视频或文件夹"
                 text: pane.dirModel.folder
             }
         }
     }
 
+    MouseArea {
+        anchors.fill: parent
+        acceptedButtons: Qt.BackButton
+        onClicked: pane.upRequested()
+    }
+
+    Shortcut { enabled: pane.active; sequences: ["Backspace", "Alt+Up"]; onActivated: pane.upRequested() }
     Shortcut { enabled: pane.active; sequences: [StandardKey.Delete]; onActivated: if (grid.selectionCount) pane.trashSelected() }
     Shortcut { enabled: pane.active; sequence: "Ctrl+L"; onActivated: pane.classifyRequested() }
 }

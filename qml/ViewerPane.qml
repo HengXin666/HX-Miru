@@ -48,13 +48,14 @@ FocusScope {
     }
     function first() { const r = dirModel.stepFrom(-1, 1, true); if (r >= 0) path = dirModel.pathAt(r); }
     function last() { const r = dirModel.stepFrom(dirModel.count, -1, true); if (r >= 0) path = dirModel.pathAt(r); }
-    function openRow(r) {
-        if (r < 0 || r >= dirModel.count)
+    function openPath(p) {
+        const r = dirModel.indexOfPath(p);
+        if (r < 0)
             return;
         if (dirModel.isVideoAt(r))
-            videoRequested(dirModel.pathAt(r));
+            videoRequested(p);
         else
-            path = dirModel.pathAt(r);
+            path = p;
     }
     function bounce(dir) {
         if (!Theme.reducedMotion) {
@@ -99,7 +100,7 @@ FocusScope {
         onSettled: p => {
             pane.settledPath = p;
             MiruImages.prefetchAround(pane.dirModel, pane.row);
-            strip.follow(pane.row);
+            strip.follow(p);
         }
     }
     SequentialAnimation {
@@ -143,7 +144,7 @@ FocusScope {
             anchors.rightMargin: Theme.space3 + (info.visible ? info.width : 0)
             anchors.bottom: parent.bottom
             model: pane.mediaModel
-            onPicked: r => pane.openRow(r)
+            onPicked: p => pane.openPath(p)
         }
     }
     InfoPanel {
@@ -164,6 +165,7 @@ FocusScope {
     Key { sequence: "End"; onActivated: pane.last() }
     Key { sequences: [StandardKey.Delete]; onActivated: pane.trashCurrent() }
     Key { sequences: ["Return", "Enter"]; onActivated: pane.gridRequested() }
+    Key { sequence: "Esc"; enabled: pane.active && !pane.host.fullscreen; onActivated: pane.gridRequested() }
     Key { sequences: [StandardKey.Copy]; onActivated: pane.copyCurrent() }
     Key { sequence: "R"; onActivated: stage.turn = (stage.turn + 90) % 360 }
     Key { sequence: "Shift+R"; onActivated: stage.turn = (stage.turn + 270) % 360 }
