@@ -10,6 +10,7 @@
   <img alt="Qt 6.8+" src="https://img.shields.io/badge/Qt-6.8%2B-41CD52?style=flat-square&logo=qt&logoColor=white">
   <img alt="libmpv libvips" src="https://img.shields.io/badge/libmpv-libvips-691F69?style=flat-square&logo=mpv&logoColor=white">
   <img alt="next image 0.01 ms" src="https://img.shields.io/badge/下一张-0.01_ms-fb7299?style=flat-square&labelColor=120a0f">
+  <a href="LICENSE"><img alt="license MIT" src="https://img.shields.io/badge/license-MIT-fb7299?style=flat-square&labelColor=120a0f"></a>
 </p>
 
 <p align="center"><b>图片查看与番剧播放, 给 KDE Plasma (Wayland) 用: 大图秒开, 按住方向键连翻不卡; libmpv 播放, ASS 字幕原样渲染, 番剧记进度</b><br>
@@ -193,7 +194,7 @@ scripts/shot-data.sh && build/src/ui/hx-miru --screenshot-dir /tmp/shots --scree
 
 ## 许可
 
-仓库暂未附带许可证文件 (LICENSE). 随包分发的第三方着色器与 HRIR 的许可证在 `third_party/shaders`, `third_party/sofa`, AppImage 里的依赖许可证在 `share/hx-miru/licenses`.
+[MIT](LICENSE). 随包分发的第三方着色器与 HRIR 的许可证在 `third_party/shaders`, `third_party/sofa`, AppImage 里的依赖许可证在 `share/hx-miru/licenses`.
 
 ---
 
