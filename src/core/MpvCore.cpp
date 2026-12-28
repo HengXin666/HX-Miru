@@ -327,7 +327,8 @@ void MpvCore::handleProperty(quint64 id, const void *data)
     case PContainerFps:
         if (data && dbl() > 0 && std::abs(dbl() - m_enhanceTarget.sourceFps) > 0.01) {
             m_enhanceTarget.sourceFps = dbl();
-            if (m_interp == interp::Mode::Display && applyEnhance())
+            // the ladder depends on the frame rate: Display's top rung, and what the GPU keeps up with
+            if (m_interp != interp::Mode::Off && applyEnhance())
                 emit enhanceChanged();
         }
         break;

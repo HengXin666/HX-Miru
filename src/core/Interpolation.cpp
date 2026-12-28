@@ -36,9 +36,40 @@ QString name(Mode mode)
     return QStringLiteral("off");
 }
 
-QList<int> ladder(Mode mode, double sourceFps, double displayFps)
+QString modelLabel(Model model)
+{
+    return model == Model::Anime ? QStringLiteral("RIFE 4.6") : QStringLiteral("RIFE 4.25 lite");
+}
+
+double pixelRate(Model model)
+{
+    return model == Model::Anime ? 50e6 : 33e6;
+}
+
+namespace {
+
+// pixels a second the source needs at m x, 0 when its size or frame rate is not known yet
+double demand(QSize source, double sourceFps, int multiplier)
+{
+    return source.isEmpty() || sourceFps <= 0 ? 0 : sourceFps * (multiplier - 1) * double(source.width()) * source.height();
+}
+
+} // namespace
+
+Model pick(Model preferred, QSize source, double sourceFps)
+{
+    const double need = demand(source, sourceFps, 2);
+    if (preferred == Model::General && need > pixelRate(Model::General) && need <= pixelRate(Model::Anime))
+        return Model::Anime;
+    return preferred;
+}
+
+QList<int> ladder(Mode mode, double sourceFps, double displayFps, QSize source, Model model)
 {
     if (mode == Mode::Off)
+        return {};
+    const double rate = pixelRate(model);
+    if (demand(source, sourceFps, 2) > kHeadroom * rate)
         return {};
     int top = 2;
     // a 23.976 fps source on a 144 Hz screen is 6x; the small slack lets 59.94 Hz take 2x of 29.97 fps
@@ -46,14 +77,10 @@ QList<int> ladder(Mode mode, double sourceFps, double displayFps)
         top = std::clamp(int(std::floor(displayFps / sourceFps + 0.02)), 2, kMaxMultiplier);
     QList<int> out;
     for (int m = top; m > 2; m /= 2)
-        out << m;
+        if (demand(source, sourceFps, m) <= rate)
+            out << m;
     out << 2;
     return out;
-}
-
-QString modelLabel(Model model)
-{
-    return model == Model::Anime ? QStringLiteral("RIFE 4.6") : QStringLiteral("RIFE 4.25 lite");
 }
 
 namespace {
@@ -94,9 +121,12 @@ QByteArray filter(const Bundle &bundle, Model model, int multiplier, QSize sourc
                              {QStringLiteral("factor"), multiplier},
                              // above 1080p the flow is estimated at half resolution, as RIFE's UHD mode intends
                              {QStringLiteral("uhd"), source.height() > 1080}};
-    // RIFE needs the next source frame for every output frame, so keep a few more decoded frames queued
+    // RIFE needs the next source frame for every output frame, so keep a few more decoded frames queued. 4 frames
+    // in flight, not one per core: on the bench 4.6 at 1080p ran 53 fps with 2-4, 41 with 32, and 4.25 lite ran out
+    // of video memory with 32
     return "@miru-rife:vapoursynth=file=" + quoted(bundle.script.toUtf8()) + ":buffered-frames=" +
-           QByteArray::number(std::max(8, 2 * multiplier)) + ":concurrent-frames=auto:user-data=" +
+           QByteArray::number(std::max(8, 2 * multiplier)) + ":concurrent-frames=" +
+           QByteArray::number(kConcurrentFrames) + ":user-data=" +
            quoted(QJsonDocument(params).toJson(QJsonDocument::Compact));
 }
 

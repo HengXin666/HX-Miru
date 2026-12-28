@@ -112,13 +112,18 @@ bool MpvCore::applyEnhance()
     QHash<QByteArray, QByteArray> want = m_enhanceBase;
     for (const auto &[key, value] : enhance::options(m_enhance, m_level, m_enhanceTarget))
         want.insert(key, value);
-    m_interpLadder = interp::ladder(m_interp, m_enhanceTarget.sourceFps, m_enhanceTarget.displayFps);
+    const interp::Model model = interp::pick(
+        m_enhance == enhance::Preset::Anime ? interp::Model::Anime : interp::Model::General, m_enhanceTarget.source,
+        m_enhanceTarget.sourceFps);
+    m_interpLadder = interp::ladder(m_interp, m_enhanceTarget.sourceFps, m_enhanceTarget.displayFps,
+                                    m_enhanceTarget.source, model);
+    if (m_interp != interp::Mode::Off && m_interpLadder.isEmpty())
+        m_interpNote = QStringLiteral("此分辨率显卡跟不上");
     const int multiplier = interpolationMultiplier();
     if (multiplier > 0 && !interp::prepareRuntime()) {
         m_interpRung = int(m_interpLadder.size());
         m_interpNote = QStringLiteral("补帧启动失败");
     } else if (multiplier > 0) {
-        const auto model = m_enhance == enhance::Preset::Anime ? interp::Model::Anime : interp::Model::General;
         const QByteArray rife = interp::filter(*m_interpBundle, model, multiplier, m_enhanceTarget.source);
         const QByteArray base = m_enhanceBase.value("vf");
         want.insert("vf", base.isEmpty() ? rife : base + ',' + rife); // after the user's own filters
@@ -143,8 +148,7 @@ bool MpvCore::applyEnhance()
     if (!m_interpBundle)
         motion = QStringLiteral("此版本不含补帧");
     else if (const int m = interpolationMultiplier())
-        motion = QStringLiteral("×%1 %2").arg(m).arg(interp::modelLabel(
-            m_enhance == enhance::Preset::Anime ? interp::Model::Anime : interp::Model::General));
+        motion = QStringLiteral("×%1 %2").arg(m).arg(interp::modelLabel(model));
     else if (!m_interpNote.isEmpty())
         motion = m_interpNote + QStringLiteral(", 已关");
     const QString info = enhance::describe(m_enhance, m_level, m_enhanceTarget);

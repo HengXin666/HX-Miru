@@ -20,14 +20,25 @@ QString name(Mode mode);
 // More than this many frames per source frame is not worth the GPU even on a 240 Hz screen
 inline constexpr int kMaxMultiplier = 8;
 
-// The multipliers to try, best first; the governor walks down it and past its end interpolation is off.
-// Display mode with an unknown frame rate or refresh rate starts at 2x
-QList<int> ladder(Mode mode, double sourceFps, double displayFps);
-
 // rife-v4.6 for anime (light, the one real-time anime setups settled on), rife-v4.25-lite otherwise (upstream's
 // current recommendation in its cheaper architecture)
 enum class Model { Anime, General };
 QString modelLabel(Model model);
+
+// Source pixels a second each model turns into in-between frames, from bench/rife_bench.py on an RTX 4080 Laptop
+// (driver 620.85) with a 4K 160 Hz and a 2560x1600 240 Hz screen and the usual apps on the GPU: 4.6 held 52-56
+// MP/s from 720p to 1440p, 4.25 lite 32-40 (docs/rife-bench.md). Real time at m x needs fps * (m - 1) * pixels
+double pixelRate(Model model);
+
+// What the preset asks for, unless 4.25 lite cannot keep up with 2x at this size and 4.6 can: then 4.6
+Model pick(Model preferred, QSize source, double sourceFps);
+
+// The multipliers to try, best first; the governor walks down it and past its end interpolation is off.
+// Display mode with an unknown frame rate or refresh rate starts at 2x. With the source size and frame rate known,
+// rungs above 2x that pixelRate says cannot keep up are left out, and so is 2x itself (an empty ladder) when it
+// needs more than kHeadroom times that rate: on the bench machine 1440p and 4K (9 frames a second at 2x)
+inline constexpr double kHeadroom = 1.5;
+QList<int> ladder(Mode mode, double sourceFps, double displayFps, QSize source = {}, Model model = Model::Anime);
 
 // The bundled filter: the .vpy script, the RIFE plugin and its model directory
 struct Bundle
@@ -40,6 +51,9 @@ struct Bundle
 // share/hx-miru/vs beside the binary when the loaded libmpv was built with VapourSynth; none in builds against a
 // libmpv without it
 std::optional<Bundle> bundled();
+
+// Frames the vapoursynth filter asks RIFE for at once
+inline constexpr int kConcurrentFrames = 4;
 
 // The vf entry for one rung: a labelled vapoursynth filter with its parameters in user-data
 QByteArray filter(const Bundle &bundle, Model model, int multiplier, QSize source);
