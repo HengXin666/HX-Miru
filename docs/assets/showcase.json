@@ -1,0 +1,153 @@
+{
+  "repo": "HengXin666/HX-Miru",
+  "identity": {
+    "verb": "坐在放映厅里一指翻过整排大图, 翻到尽头就是番剧银幕",
+    "pose_key": "flick-photo-strip-into-anime-screen",
+    "motif": "stream",
+    "layout": "art-right",
+    "why": "看图与番剧: 背景是横着流过的胶片, B 站粉做主色, 看板娘把一排照片翻进银幕; 和同为右铺的 HX-Tokei 用不同动效与相差 60 度以上的色相"
+  },
+  "palette": {
+    "bg": "#120a0f",
+    "card": "#1c1219",
+    "line": "#36242f",
+    "fg": "#f8eef3",
+    "mute": "#b5a2ad",
+    "a1": "#fb7299",
+    "a2": "#62d6ff",
+    "a3": "#bc8cff"
+  },
+  "sticker": "docs/assets/art/sticker.png",
+  "hero": {
+    "layout": "art-right",
+    "motif": "stream",
+    "motif_opacity": 0.3,
+    "art": "docs/assets/art/hero-art.jpg",
+    "kicker": "見る · MIRU",
+    "title": "HX-Miru",
+    "tagline": "KDE Plasma 上的看图与番剧播放",
+    "slogan": "大图秒开 · ASS 原样 · 番剧记进度",
+    "chips": [
+      "v0.1.0",
+      "C++20 · Qt 6",
+      "libmpv · libvips"
+    ],
+    "seed": 3
+  },
+  "features": {
+    "label": "HX-Miru 特性",
+    "cols": 2,
+    "items": [
+      {
+        "icon": "eye",
+        "title": "大图秒开, 连翻不卡",
+        "sub": "libvips 缩小解码 · 512 px 分块",
+        "points": [
+          "按焦点预读前后两张, 放大时只解可见分块",
+          "目录顺序同 Dolphin, 第2话排在第10话前"
+        ]
+      },
+      {
+        "icon": "play",
+        "title": "B 站式播放器",
+        "sub": "libmpv · ASS 样式与卡拉 OK 原样",
+        "points": [
+          "控制栏出现时底部字幕自动上移, 样式不变",
+          "进度条悬停出预览帧, 片尾提示即将播放"
+        ]
+      },
+      {
+        "icon": "spark",
+        "title": "画质, 补帧, 音效",
+        "sub": "Anime4K · FSRCNNX · RIFE · HRIR",
+        "points": [
+          "补帧档位按实测筛, 掉帧就自动降一档",
+          "番剧与真人视频分别记住各自的选择"
+        ]
+      },
+      {
+        "icon": "folder",
+        "title": "番剧记进度, 一键整理",
+        "sub": "SxxEyy · 第N话 · SP/OVA",
+        "points": [
+          "播到 92% 或离结尾 2 分钟记为看完",
+          "图片和视频分进子目录, 可撤销, 绝不覆盖"
+        ]
+      }
+    ]
+  },
+  "flow": {
+    "label": "HX-Miru 看图管线: 目录按 Dolphin 顺序排好, 按焦点给预读排优先级, libvips 解到屏幕尺寸, 进字节 LRU, 再交给看图页",
+    "style": "pipeline",
+    "nodes": [
+      {
+        "title": "DirModel",
+        "sub": "自然排序 · 去抖增量"
+      },
+      {
+        "title": "焦点队列",
+        "sub": "当前 > 下一张 > 上一张"
+      },
+      {
+        "title": "libvips 解码",
+        "sub": "DCT 缩放 · EXIF 转正 · sRGB"
+      },
+      {
+        "title": "字节 LRU",
+        "sub": "512 MiB · 适配图 3/4"
+      },
+      {
+        "title": "看图页",
+        "sub": "image://miru/fit"
+      }
+    ]
+  },
+  "metrics_label": "HX-Miru 实测: 解码在容器 aarch64 2 核 (docs/core.md), 补帧在 RTX 4080 Laptop (docs/rife-bench.md), 着色器开销见 README",
+  "metrics": [
+    {
+      "value": "0.01 ms",
+      "label": "下一张, 预读已完成 (中位)"
+    },
+    {
+      "value": "50-56 MP/s",
+      "label": "RIFE 4.6 补帧吞吐, 720p 到 1440p"
+    },
+    {
+      "value": "3.5 ms",
+      "label": "4K 屏 1080p 片源, 画质增强每帧多出的 GPU"
+    },
+    {
+      "value": "-1 dBTP",
+      "label": "每档音效的 true peak 上限"
+    }
+  ],
+  "metrics_sticker": false,
+  "signature": {
+    "file": "rife.svg",
+    "label": "HX-Miru 补帧实测: RTX 4080 Laptop 上 RIFE 2x 跟得上的片源帧率, 以 23.976 fps 番剧为线, 跟不上的分辨率不开补帧 (docs/rife-bench.md)",
+    "kicker": "RIFE 2x · RTX 4080 LAPTOP · bench/rife_bench.py",
+    "title": "补帧 2x 跟得上的片源帧率 (fps), 线以下的分辨率不开",
+    "legend": ["rife-v4.6", "rife-v4.25-lite"],
+    "max": 70,
+    "ticks": [0, 20, 40, 60],
+    "target": {"value": 23.976, "label": "番剧片源 23.976 fps"},
+    "groups": [
+      {"label": "720p", "note": "最多 3x", "bars": [{"value": 61.4}]},
+      {"label": "1080p", "note": "只开 2x, 都用 4.6", "bars": [{"value": 26.8}, {"value": 17.2}]},
+      {"label": "1440p (uhd)", "note": "不开", "bars": [{"value": 14.7}, {"value": 10.7}]},
+      {"label": "4K", "note": "不开", "bars": [{"value": 4.8}, {"value": 4.0}]}
+    ]
+  },
+  "stats": {
+    "exclude": [
+      "docs/assets/*",
+      "third_party/*",
+      "packaging/*.svg"
+    ],
+    "sticker": "docs/assets/art/sticker.png",
+    "labels": {
+      "title": "HX-Miru 进展",
+      "chart": "净代码行 (折线) 与提交 (柱), 时间轴从第一次提交到今天"
+    }
+  }
+}
