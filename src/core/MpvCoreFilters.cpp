@@ -1,0 +1,199 @@
+// MpvCore's filters: picture enhancement (vf / shaders), 补帧 with its governor, and the audio preset (af)
+#include "MpvCore.h"
+
+#include <mpv/client.h>
+
+namespace miru {
+
+void MpvCore::setEnhance(enhance::Preset preset)
+{
+    if (preset == m_enhance)
+        return;
+    m_enhance = preset;
+    applyEnhance();
+    emit enhanceChanged();
+}
+
+void MpvCore::setEnhanceLevel(enhance::Level level)
+{
+    if (level == m_level)
+        return;
+    m_level = level;
+    applyEnhance();
+    emit enhanceChanged();
+}
+
+void MpvCore::setEnhanceScreen(QSize screen, double refreshRate)
+{
+    if (screen == m_enhanceTarget.screen && std::abs(refreshRate - m_enhanceTarget.displayFps) < 0.01)
+        return;
+    m_enhanceTarget.screen = screen;
+    m_enhanceTarget.displayFps = refreshRate;
+    if (applyEnhance())
+        emit enhanceChanged();
+}
+
+void MpvCore::setInterpolation(interp::Mode mode)
+{
+    // picking a mode again is how the user asks for another try after a fallback
+    m_interp = mode;
+    resetInterpolation();
+    applyEnhance();
+    emit enhanceChanged();
+}
+
+int MpvCore::interpolationMultiplier() const
+{
+    if (m_interp == interp::Mode::Off || !m_interpBundle || m_interpRung >= m_interpLadder.size())
+        return 0;
+    return m_interpLadder.at(m_interpRung);
+}
+
+void MpvCore::resetInterpolation()
+{
+    m_interpRung = 0;
+    m_interpNote.clear();
+    m_governor.restart();
+}
+
+// Once a second while 补帧 runs: two bad windows after the warm-up and it goes down a rung
+void MpvCore::sampleInterpolation()
+{
+    const int multiplier = interpolationMultiplier();
+    if (!m_handle || multiplier == 0)
+        return;
+    mpv_handle *h = m_handle.get();
+    const auto i64 = [h](const char *name) {
+        int64_t v = 0;
+        mpv_get_property(h, name, MPV_FORMAT_INT64, &v);
+        return qint64(v);
+    };
+    const auto flag = [h](const char *name) {
+        int v = 0;
+        mpv_get_property(h, name, MPV_FORMAT_FLAG, &v);
+        return v != 0;
+    };
+    double avsync = 0;
+    mpv_get_property(h, "avsync", MPV_FORMAT_DOUBLE, &avsync);
+    interp::Sample s;
+    s.time = m_clock.elapsed() / 1000.0;
+    s.drops = i64("frame-drop-count") + i64("decoder-frame-drop-count");
+    s.avsync = avsync;
+    s.playing = !m_path.isEmpty() && !flag("pause") && !flag("seeking") && !flag("paused-for-cache") && !m_eof;
+    const double fps = (m_enhanceTarget.sourceFps > 0 ? m_enhanceTarget.sourceFps : 24.0) * multiplier;
+    if (m_governor.overloaded(s, fps))
+        stepDownInterpolation(QStringLiteral("显卡跟不上"));
+}
+
+void MpvCore::stepDownInterpolation(const QString &reason)
+{
+    ++m_interpRung;
+    m_interpNote = reason;
+    applyEnhance();
+    emit enhanceChanged();
+    const int next = interpolationMultiplier();
+    emit interpolationFellBack(next ? reason + QStringLiteral(", 补帧降到 ×") + QString::number(next)
+                                    : reason + QStringLiteral(", 已关闭补帧"));
+}
+
+bool MpvCore::applyEnhance()
+{
+    if (!m_handle)
+        return false;
+    mpv_handle *h = m_handle.get();
+    if (m_enhanceBase.isEmpty()) {
+        for (const char *key : enhance::kManaged) {
+            char *v = mpv_get_property_string(h, key);
+            m_enhanceBase.insert(key, v ? QByteArray(v) : QByteArray());
+            mpv_free(v);
+        }
+        m_enhanceApplied = m_enhanceBase;
+    }
+    QHash<QByteArray, QByteArray> want = m_enhanceBase;
+    for (const auto &[key, value] : enhance::options(m_enhance, m_level, m_enhanceTarget))
+        want.insert(key, value);
+    m_interpLadder = interp::ladder(m_interp, m_enhanceTarget.sourceFps, m_enhanceTarget.displayFps);
+    const int multiplier = interpolationMultiplier();
+    if (multiplier > 0 && !interp::prepareRuntime()) {
+        m_interpRung = int(m_interpLadder.size());
+        m_interpNote = QStringLiteral("补帧启动失败");
+    } else if (multiplier > 0) {
+        const auto model = m_enhance == enhance::Preset::Anime ? interp::Model::Anime : interp::Model::General;
+        const QByteArray rife = interp::filter(*m_interpBundle, model, multiplier, m_enhanceTarget.source);
+        const QByteArray base = m_enhanceBase.value("vf");
+        want.insert("vf", base.isEmpty() ? rife : base + ',' + rife); // after the user's own filters
+    }
+    if (interpolationMultiplier() > 0) {
+        if (!m_interpTimer.isActive()) {
+            m_governor.restart();
+            m_clock.start();
+            m_interpTimer.start(1000);
+        }
+    } else {
+        m_interpTimer.stop();
+    }
+    for (auto it = want.cbegin(); it != want.cend(); ++it) {
+        if (m_enhanceApplied.value(it.key()) == it.value())
+            continue;
+        if (mpv_set_property_string(h, it.key().constData(), it.value().constData()) < 0)
+            qWarning("mpv: cannot set %s=%s", it.key().constData(), it.value().constData());
+        m_enhanceApplied.insert(it.key(), it.value());
+    }
+    QString motion;
+    if (!m_interpBundle)
+        motion = QStringLiteral("此版本不含补帧");
+    else if (const int m = interpolationMultiplier())
+        motion = QStringLiteral("×%1 %2").arg(m).arg(interp::modelLabel(
+            m_enhance == enhance::Preset::Anime ? interp::Model::Anime : interp::Model::General));
+    else if (!m_interpNote.isEmpty())
+        motion = m_interpNote + QStringLiteral(", 已关");
+    const QString info = enhance::describe(m_enhance, m_level, m_enhanceTarget);
+    const bool changed = info != m_enhanceInfo || motion != m_interpInfo;
+    m_enhanceInfo = info;
+    m_interpInfo = motion;
+    return changed;
+}
+
+void MpvCore::setAudioFx(audiofx::Preset preset)
+{
+    if (preset == m_audioFx)
+        return;
+    m_audioFx = preset;
+    applyAudioFx();
+    updateAudioFxInfo();
+    emit audioFxChanged();
+}
+
+// Setting `af` while playing rebuilds only the audio filter chain: playback goes on with a gap of a few ms
+void MpvCore::applyAudioFx()
+{
+    if (!m_handle)
+        return;
+    mpv_handle *h = m_handle.get();
+    if (!m_afBase) {
+        char *v = mpv_get_property_string(h, "af");
+        m_afBase = v ? QByteArray(v) : QByteArray();
+        mpv_free(v);
+        m_afApplied = *m_afBase;
+    }
+    const QByteArray want = audiofx::afValue(*m_afBase, m_audioFx, m_sofa);
+    if (want == m_afApplied)
+        return;
+    // mpv keeps the old chain when the new one does not build: then the next switch tries again
+    if (mpv_set_property_string(h, "af", want.constData()) < 0) {
+        qWarning("mpv: cannot set af=%s", want.constData());
+        return;
+    }
+    m_afApplied = want;
+}
+
+bool MpvCore::updateAudioFxInfo()
+{
+    const QString info = audiofx::describe(m_audioFx, m_audioChannels);
+    if (info == m_audioFxInfo)
+        return false;
+    m_audioFxInfo = info;
+    return true;
+}
+
+} // namespace miru
