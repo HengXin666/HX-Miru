@@ -14,7 +14,8 @@ add_library(mirucore STATIC
     MediaTypes.cpp MediaTypes.h
     MiruImageProvider.cpp MiruImageProvider.h
     MiruTypes.cpp MiruTypes.h
-    MpvCore.cpp MpvCore.h
+    MpvConfig.cpp MpvConfig.h
+    MpvCore.cpp MpvCore.h MpvCoreFilters.cpp
     MpvFrameGrab.cpp MpvFrameGrab.h
     MpvItem.cpp MpvItem.h
     MpvNode.cpp MpvNode.h

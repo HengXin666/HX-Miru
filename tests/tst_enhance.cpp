@@ -118,6 +118,27 @@ private slots:
         QCOMPARE(interp::ladder(Mode::Display, 60, 60), QList<int>({2})); // never below 2x once asked for
         QCOMPARE(interp::ladder(Mode::Display, 0, 144), QList<int>({2}));  // frame rate not known yet
     }
+    // The rungs the bench machine kept up with (docs/rife-bench.md): 4.6 runs 2x at 1080p and 3x at 720p, nothing
+    // at 1440p or 4K; 4.25 lite does not keep up with 2x at 1080p, so a live-action 1080p video runs 4.6
+    void interpolationTiersFollowTheBench()
+    {
+        using interp::Mode;
+        using interp::Model;
+        const double fps = 24000.0 / 1001;
+        const QSize hd{1280, 720}, fhd{1920, 1080}, qhd{2560, 1440}, uhd{3840, 2160};
+        QCOMPARE(interp::ladder(Mode::Display, fps, 159.98, fhd, Model::Anime), QList<int>({2}));
+        QCOMPARE(interp::ladder(Mode::Display, fps, 159.98, hd, Model::Anime), QList<int>({3, 2}));
+        QCOMPARE(interp::ladder(Mode::Display, fps, 240, hd, Model::Anime), QList<int>({2}));
+        QCOMPARE(interp::ladder(Mode::Double, fps, 60, fhd, Model::Anime), QList<int>({2}));
+        QVERIFY(interp::ladder(Mode::Double, fps, 60, qhd, Model::Anime).isEmpty());
+        QVERIFY(interp::ladder(Mode::Display, fps, 159.98, uhd, Model::Anime).isEmpty());
+        QVERIFY(interp::ladder(Mode::Double, fps, 60, fhd, Model::General).isEmpty());
+        QCOMPARE(interp::pick(Model::General, fhd, fps), Model::Anime);
+        QCOMPARE(interp::pick(Model::General, hd, fps), Model::General);
+        QCOMPARE(interp::pick(Model::General, uhd, fps), Model::General); // 4.6 does not fit either: no swap
+        QCOMPARE(interp::pick(Model::Anime, uhd, fps), Model::Anime);
+        QCOMPARE(interp::pick(Model::General, {}, 0), Model::General); // size not known yet
+    }
     void interpolationFilterCarriesItsParameters()
     {
         const interp::Bundle b{QStringLiteral("/a b/vs/interpolate.vpy"), QStringLiteral("/a b/lib/librife.so"),
@@ -138,6 +159,7 @@ private slots:
         const QByteArray live = interp::filter(b, interp::Model::General, 2, {1920, 1080});
         QVERIFY(live.contains("rife-v4.25-lite_ensembleFalse"));
         QVERIFY(live.contains("\"uhd\":false"));
+        QVERIFY(vf.contains(":concurrent-frames=4:")); // a few frames in flight, not one per core
     }
     void governorStepsDownOnlyOnSustainedDrops()
     {

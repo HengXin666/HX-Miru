@@ -39,7 +39,7 @@ packaging/install.sh --default  # 同时设为图片和视频的默认打开方�
 
 画质增强 (控制栏「画质」): 番剧增强 (Anime4K, 1080p 及以上片源用模式 A, 更低用模式 B), 真人增强 (FSRCNNX 放大亮度 + 去色带), 原画; 只在画面放大 1.2 倍以上时启用着色器, 4K 屏上 1080p 片源每帧约多 3.5 ms GPU. 番剧目录 (番剧根目录下, 或文件夹名含 番剧 / 001-番 / アニメ / anime 等) 默认番剧增强, 其他视频默认真人增强, 选择按这两类分别记住. 着色器随包装在 `share/hx-miru/shaders` (许可证见 `third_party/shaders`)
 
-强度 (番剧增强时出现): 标准, 高 (Anime4K VL, GPU 约为标准的 3 倍). 补帧 (AppImage 才有): 关, 2x, 满帧 (按屏幕刷新率取最大整数倍, 最多 8 倍); 用 RIFE (番剧 rife-v4.6, 其他 rife-v4.25-lite, ncnn Vulkan) 经 mpv 的 vapoursynth 滤镜实时插帧, 镜头切换处不插. 掉帧超过一成或音画差 0.2 秒以上连续 4 秒, 自动降一档 (满帧 → 减半 → 2x → 关), 重新选择或换分辨率后再试. 这套依赖 (带 VapourSynth 的 libmpv v0.41.0, VapourSynth R73, RIFE 插件与模型, Python 标准库) 由 `packaging/build-deps.sh` 从钉死的提交构建并随 AppImage 打包, 许可证在 `share/hx-miru/licenses`. 强度和补帧同样按番剧 / 其他视频分别记住
+强度 (番剧增强时出现): 标准, 高 (Anime4K VL, GPU 约为标准的 3 倍). 补帧 (AppImage 才有): 关, 2x, 满帧 (按屏幕刷新率取最大整数倍, 最多 8 倍); 用 RIFE (番剧 rife-v4.6, 其他 rife-v4.25-lite, ncnn Vulkan) 经 mpv 的 vapoursynth 滤镜实时插帧, 镜头切换处不插. 档位按 `bench/rife_bench.py` 在 RTX 4080 Laptop 上的实测 (`docs/rife-bench.md`) 先筛掉跟不上的倍数: 23.976 fps 的番剧 1080p 只开 2x, 720p 最多 3x, 1440p 与 4K 不开 (显示「此分辨率显卡跟不上」); 其他视频的 rife-v4.25-lite 在 1080p 跟不上 2x, 改用 rife-v4.6. 掉帧超过一成或音画差 0.2 秒以上连续 4 秒, 自动降一档 (满帧 → 减半 → 2x → 关), 重新选择或换分辨率后再试. 这套依赖 (带 VapourSynth 的 libmpv v0.41.0, VapourSynth R73, RIFE 插件与模型, Python 标准库) 由 `packaging/build-deps.sh` 从钉死的提交构建并随 AppImage 打包, 许可证在 `share/hx-miru/licenses`. 强度和补帧同样按番剧 / 其他视频分别记住
 
 音效 (控制栏「音效」): 番剧音效 (对白提亮, 响度缓慢拉平, 保留音乐动态), 真人音效 (人声增强, 响度拉平), 环绕 (5.1 / 7.1 经随包 HRIR 渲成耳机虚拟环绕), 原声; 切换不重开播放, 每档以限幅收尾 (true peak <= -1 dBTP), 按番剧 / 其他分别记住. 滤镜链与实测见 `docs/audio-presets.md`, HRIR 许可证见 `third_party/sofa`
 

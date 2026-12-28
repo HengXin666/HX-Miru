@@ -3,6 +3,7 @@
 
 #include "AudioEffect.h"
 #include "Interpolation.h"
+#include "MpvConfig.h"
 #include "VideoEnhance.h"
 
 #include <QHash>
@@ -34,16 +35,6 @@ struct MpvOptions
     // shaders (vf, glsl-shaders, scale, ...). Empty: miruConfigDir()/mpv.conf; headless players skip it
     QString extraConfig;
 };
-
-// $XDG_CONFIG_HOME/hx-miru, else ~/.config/hx-miru
-QString miruConfigDir();
-
-// mpv.conf lines as option / value pairs: '#' comments and blank lines skipped, a leading "--" dropped, a bare
-// option is "yes", surrounding quotes stripped from the value
-QList<std::pair<QByteArray, QByteArray>> parseMpvConf(const QString &text);
-
-// $XDG_STATE_HOME/hx-miru, else ~/.local/state/hx-miru
-QString miruStateDir();
 
 class MpvCore : public QObject
 {
