@@ -36,6 +36,7 @@ FocusScope {
         return -1;
     }
     readonly property var episode: episodeIndex >= 0 ? episodes[episodeIndex] : null
+    readonly property var prevEpisode: episodeIndex > 0 ? episodes[episodeIndex - 1] : null
     readonly property var nextEpisode: episodeIndex >= 0 && episodeIndex + 1 < episodes.length ? episodes[episodeIndex + 1] : null
     readonly property string fileName: path.split("/").pop()
     readonly property string titleText: episode ? App.dirOf(path).split("/").pop() + "  ·  " + episodeLabel(episode)
@@ -301,6 +302,9 @@ FocusScope {
             subtitleTracks: mpv.subtitleTracks
             subtitleLoadText: "加载字幕…"
             fullscreen: pane.host.fullscreen
+            showPrevious: true
+            hasPrevious: pane.prevEpisode !== null
+            previousTip: pane.prevEpisode ? "上一集  " + pane.episodeLabel(pane.prevEpisode) + " (P)" : "已经是第一集"
             hasNext: pane.nextEpisode !== null
             nextTip: pane.nextEpisode ? "下一集  " + pane.episodeLabel(pane.nextEpisode) + " (N)" : "下一集"
             previewDelegate: framePreview
@@ -311,6 +315,7 @@ FocusScope {
             onSpeedRequested: s => pane.setSpeed(s)
             onTrackSelected: (kind, id) => mpv.selectTrack(kind === "subtitle" ? "sub" : "audio", id)
             onFullscreenRequested: pane.fullscreenRequested()
+            onPreviousRequested: pane.openEpisode(-1)
             onNextRequested: pane.openEpisode(1)
             onSubtitleLoadRequested: subDialog.open()
 
