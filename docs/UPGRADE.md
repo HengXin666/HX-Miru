@@ -16,6 +16,16 @@
 - 换版记录 `~/Apps/.old/HX-MiteMite.swap.json` (HX-UI-Qt `swap_guard.h` 的格式, `"schema": 1`)
 - 新版先在临时目录校验 SHA256 并跑 `--self-test` (QML, libvips, libmpv), 不过就什么都不改
 
+## 应用内更新
+
+- 设置 → 更新: 当前版本 (`0.1.0-r<N>`, 提交, 构建日期; `cmake/BuildInfo.cmake`, CI 传入), 检查更新, 启动后自动检查 (每次启动 / 每天 / 每周), 自动下载; 偏好在 `~/.config/hx-mitemite/update.ini`
+- 检查读 `releases.atom` (不占 GitHub API 次数), `r9 < r10` 按数字比 (HX-UI-Qt `HxUpdater.revisionTag`), 分支上的 `-r<N>-g<提交>` 预发布不提供
+- 下载 AppImage 与 `SHA256SUMS` 到 `~/Apps` 里的隐藏 `.part`, 校验不符就删掉, 旧文件不动; 校验通过后原子换上, 软链 `HX-MiteMite.AppImage` 指过去, 旧版进 `.old/` (本应用留 3 份), 写换版记录, 和 `update.sh` 同一套确认与自动回滚
+- 新版在窗口顶部提示, 下载完成提示重启; 不强制重启, 关掉提示也只是这一版不再弹
+- 不是安装的 AppImage (源码构建) 只看更新日志, 不替换任何文件; 视频, 进度和设置从不动
+- 更新日志 / 版本对比读 Release 正文 (`/releases`, 每页 100, 最多 3 页), 缓存在 `~/.cache/hx-mitemite/releases-<owner>-<repo>.json`, 离线或被限流时显示缓存
+- Release 正文由 `packaging/release_notes.py` 生成: 上一个 `v*` tag 以来 main 上合入的 PR 标题按 新功能 / 修复 / 性能 / 其他 分组, 每条带 PR 链接, 开头一行是提交与日期
+
 ## 状态与版本
 
 | 文件 | 版本号 | 读不了 | 版本比本程序新 | 快照 |

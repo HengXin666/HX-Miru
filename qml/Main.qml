@@ -20,6 +20,7 @@ AppWindow {
     property alias classify: classify
     readonly property var player: playerLoader.item
     property point shotHover: Qt.point(-1, -1) // the shooter moves the pointer here (hover shots)
+    property var shotUpdater: null // the shooter's stand-in for Updater (a source build has nothing to offer)
     signal imageShown(string path, string layer)
 
     function open(path) {
@@ -120,6 +121,13 @@ AppWindow {
             showGrid();
         else
             goHome();
+    }
+    // 设置 → 更新 on 更新日志 (0) or 版本对比 (1)
+    function showReleaseNotes(tab) {
+        openSettings("更新");
+        const g = settings.groups.find(x => x.title === "更新");
+        if (g)
+            g.tab = tab;
     }
     // from: "anime" or "recent" when started from that shelf, so back returns there; else back to the video's folder
     function playVideo(p, from) {
@@ -233,6 +241,13 @@ AppWindow {
             open(App.startPath);
         else if (!App.shooting) // the shooter shows its own views
             goHome();
+        if (!App.shooting)
+            Updater.checkOnStartup();
+    }
+    // 立即重启: close as the user would (the player saves its progress); main.cpp then starts the new build
+    Connections {
+        target: Updater
+        function onRestartRequested() { win.close(); }
     }
     Connections {
         target: App
@@ -321,6 +336,26 @@ AppWindow {
             onBackRequested: win.back()
             onFullscreenRequested: win.toggleFullscreen()
             onVideoSizeKnown: size => win.fitToVideo(size)
+        }
+    }
+    // 有新版 / 下载中 / 重启生效, floating over the top of the page; never over the player
+    Rectangle {
+        anchors.top: parent.top
+        anchors.topMargin: Theme.space3
+        anchors.horizontalCenter: parent.horizontalCenter
+        width: Math.min(parent.width - 2 * Theme.space4, 760)
+        height: banner.implicitHeight
+        visible: banner.shown && win.mode !== "player" // not banner.visible: that is false while this is hidden
+        radius: Theme.radiusLg
+        color: Theme.card
+        border.color: Theme.border
+        UpdateBanner {
+            id: banner
+            anchors.left: parent.left
+            anchors.right: parent.right
+            radius: Theme.radiusLg
+            updater: win.shotUpdater || Updater
+            onNotesRequested: win.showReleaseNotes(1)
         }
     }
     ClassifyDialog { id: classify; host: win }

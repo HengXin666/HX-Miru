@@ -21,6 +21,8 @@ public:
     bool handOff(const QString &path, const QString &activationToken) const;
     // Becomes the running instance; false when another one holds the socket
     bool listen();
+    // Stops being the running instance (before starting an updated build, which would hand itself back otherwise)
+    void close() { m_server.close(); }
 
 signals:
     void received(const QString &path, const QString &activationToken);

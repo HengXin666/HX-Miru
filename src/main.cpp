@@ -19,6 +19,7 @@
 
 #include <HxUi/HxUi.h>
 #include <update/swap_guard.h>
+#include <update/release_feed.h>
 #include <update/updater.h>
 
 #include <QCommandLineParser>
@@ -27,7 +28,9 @@
 #include <QFileInfo>
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
+#include <QQmlContext>
 #include <QQuickWindow>
+#include <QStandardPaths>
 
 #include <clocale>
 
@@ -104,6 +107,29 @@ void isolateState(const QString &tag)
         qputenv("XDG_CACHE_HOME", QFile::encodeName(base + QStringLiteral("/cache")));
 }
 
+// Releases of this repository: v<release> tags (r<N> rolling builds of main are releases), the AppImage asset of
+// build-appimage.sh, the ~/Apps/HX-MiteMite.AppImage link of update.sh; preferences in ~/.config/hx-mitemite/update.ini
+void configureUpdates(hxui::HxUpdater &updater, hxui::HxReleaseNotes &notes, bool tool)
+{
+    const QString repo = QStringLiteral(MITEMITE_REPO);
+    for (QObject *o : {static_cast<QObject *>(&updater), static_cast<QObject *>(&notes)}) {
+        o->setProperty("owner", repo.section(QLatin1Char('/'), 0, 0));
+        o->setProperty("repo", repo.section(QLatin1Char('/'), 1));
+        o->setProperty("currentVersion", QStringLiteral(MITEMITE_VERSION));
+        o->setProperty("revisionTag", QStringLiteral("r"));
+    }
+    updater.setProperty("assetPattern", QStringLiteral("HX-MiteMite-{version}-{arch}.AppImage"));
+    updater.setProperty("stableLink", QStringLiteral("HX-MiteMite.AppImage"));
+    updater.setProperty("urlEnv", QStringLiteral("HX_MITEMITE_UPDATE_URL"));
+    updater.setProperty("handleRestart", false); // main starts the new build once the window has closed
+    notes.setProperty("urlEnv", QStringLiteral("HX_MITEMITE_RELEASES_URL"));
+    if (!tool) {
+        updater.setSettingsFile(QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation) +
+                                QStringLiteral("/update.ini"));
+        updater.setSettingsGroup(QStringLiteral("update"));
+    }
+}
+
 } // namespace
 
 int main(int argc, char *argv[])
@@ -155,8 +181,18 @@ int main(int argc, char *argv[])
     if (!tool && !cli.newWindow && single.listen())
         QObject::connect(&single, &mitemite::SingleInstance::received, &state, &mitemite::MiteMiteApp::handOff);
 
-    QQmlApplicationEngine engine;
+    // 自动更新与更新日志 (设置 → 更新, the banner on top). Tools never read or write the user's update.ini
+    hxui::HxUpdater updater;
+    hxui::HxReleaseNotes releaseNotes;
+    configureUpdates(updater, releaseNotes, tool);
+    QQmlApplicationEngine engine; // after the objects it shows, so it goes first
     mitemite::installImageProvider(&engine);
+    engine.rootContext()->setContextProperty(QStringLiteral("Updater"), &updater);
+    engine.rootContext()->setContextProperty(QStringLiteral("ReleaseNotes"), &releaseNotes);
+    engine.rootContext()->setContextProperty(QStringLiteral("MiteMiteBuild"),
+        QVariantMap{{QStringLiteral("version"), QStringLiteral(MITEMITE_VERSION)},
+                    {QStringLiteral("commit"), QStringLiteral(MITEMITE_COMMIT)},
+                    {QStringLiteral("date"), QStringLiteral(MITEMITE_BUILD_DATE)}});
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app, [] { QCoreApplication::exit(1); },
                      Qt::QueuedConnection);
     engine.loadFromModule("HxMiteMite.App", "Main");
@@ -178,5 +214,16 @@ int main(int argc, char *argv[])
         QObject::connect(bench, &mitemite::LoadBench::finished, &app, [](int stuck) { QCoreApplication::exit(stuck ? 3 : 0); });
         bench->start();
     }
-    return app.exec();
+    // 立即重启: the window closes (saving the player's progress), then the new build starts without this one's
+    // single-instance socket
+    QString restartWith;
+    QObject::connect(&updater, &hxui::HxUpdater::restartRequested, &app, [&restartWith](const QString &path) {
+        restartWith = path;
+    });
+    const int rc = app.exec();
+    if (!restartWith.isEmpty()) {
+        single.close();
+        hxui::HxUpdater::startDetachedClean(restartWith);
+    }
+    return rc;
 }
