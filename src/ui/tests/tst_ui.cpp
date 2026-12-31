@@ -153,16 +153,45 @@ private slots:
         QCOMPARE(app.videoKind(QStringLiteral("/home/u/新番/x.mkv")), QStringLiteral("anime"));
         QCOMPARE(app.videoKind(QStringLiteral("/home/u/Videos/番茄炒蛋.mp4")), QStringLiteral("video"));
         QCOMPARE(app.videoKind(QStringLiteral("/home/u/Videos/review.mp4")), QStringLiteral("video"));
-        QCOMPARE(app.enhanceFor(QStringLiteral("anime")), QStringLiteral("anime"));
-        QCOMPARE(app.enhanceFor(QStringLiteral("video")), QStringLiteral("live"));
-        app.setEnhanceFor(QStringLiteral("video"), QStringLiteral("off"));
-        QCOMPARE(app.enhanceFor(QStringLiteral("video")), QStringLiteral("off"));
-        QCOMPARE(app.enhanceFor(QStringLiteral("anime")), QStringLiteral("anime"));
-        app.setAudioFxFor(QStringLiteral("anime"), QStringLiteral("surround"));
-        app.setAudioFxFor(QStringLiteral("video"), QStringLiteral("off"));
-        QCOMPARE(app.audioFxFor(QStringLiteral("anime")), QStringLiteral("surround"));
-        QCOMPARE(app.audioFxFor(QStringLiteral("video")), QStringLiteral("off"));
-        app.setAudioFxFor(QStringLiteral("anime"), QStringLiteral("off"));
+        const QString anime = QStringLiteral("anime"), video = QStringLiteral("video");
+        QCOMPARE(app.effectFor(anime, QStringLiteral("enhance")), QStringLiteral("anime"));
+        QCOMPARE(app.effectFor(video, QStringLiteral("enhance")), QStringLiteral("live"));
+        app.setEffectFor(video, QStringLiteral("enhance"), QStringLiteral("off"));
+        QCOMPARE(app.effectFor(video, QStringLiteral("enhance")), QStringLiteral("off"));
+        QCOMPARE(app.effectFor(anime, QStringLiteral("enhance")), QStringLiteral("anime"));
+        app.setEffectFor(anime, QStringLiteral("audioFx"), QStringLiteral("surround"));
+        app.setEffectFor(video, QStringLiteral("audioFx"), QStringLiteral("off"));
+        QCOMPARE(app.effectFor(anime, QStringLiteral("audioFx")), QStringLiteral("surround"));
+        QCOMPARE(app.effectFor(video, QStringLiteral("audioFx")), QStringLiteral("off"));
+    }
+
+    // The settings page and the player bar write the same keys: a switch turns an effect back on to what it was
+    void effectSwitchesRemember()
+    {
+        mitemite::StartOptions o;
+        o.shooting = true;
+        mitemite::MiteMiteApp app(o);
+        const QString kind = QStringLiteral("anime"), interp = QStringLiteral("interpolation");
+        QSignalSpy changed(&app, &mitemite::MiteMiteApp::effectChanged);
+        QCOMPARE(app.effectFor(kind, interp), QStringLiteral("off"));
+        QCOMPARE(app.effectLastOn(kind, interp), QStringLiteral("x2"));
+        app.setEffectFor(kind, interp, QStringLiteral("display"));
+        app.setEffectFor(kind, interp, QStringLiteral("off"));
+        QCOMPARE(app.effectFor(kind, interp), QStringLiteral("off"));
+        QCOMPARE(app.effectLastOn(kind, interp), QStringLiteral("display"));
+        QCOMPARE(changed.count(), 2);
+        QCOMPARE(changed.at(0).at(1).toString(), interp);
+        app.setEffectFor(kind, interp, QStringLiteral("x9")); // not a value: ignored
+        app.setEffectFor(kind, QStringLiteral("nope"), QStringLiteral("off"));
+        QCOMPARE(changed.count(), 2);
+        QCOMPARE(app.effectFor(kind, interp), QStringLiteral("off"));
+        QCOMPARE(app.effectLastOn(QStringLiteral("video"), QStringLiteral("audioFx")), QStringLiteral("live"));
+
+        QCOMPARE(app.hwdec(), QStringLiteral("auto-safe"));
+        app.setHwdec(QStringLiteral("no"));
+        QCOMPARE(app.hwdec(), QStringLiteral("no"));
+        app.setHwdec(QStringLiteral("vdpau-maybe"));
+        QCOMPARE(app.hwdec(), QStringLiteral("no"));
     }
 
     void trashAndRestore()

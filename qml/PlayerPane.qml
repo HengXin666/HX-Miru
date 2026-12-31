@@ -2,9 +2,9 @@
 // title row fade in together over soft gradients on mouse move or a key, and out after 2 s idle with the cursor.
 // While they show, bottom subtitles are lifted above the bar (libass line position, ASS styling untouched).
 // Ctrl+wheel zooms the picture at the cursor (mpv video-zoom / video-pan), a drag pans it while zoomed, and a
-// double click or Ctrl+0 puts it back, as in PotPlayer and mpv.net. 画质 picks a picture enhancement preset
-// (番剧 / 真人 / 原画) and 音效 an audio preset (番剧 / 真人 / 环绕 / 原声), each remembered per kind of
-// video (anime folders vs everything else).
+// double click or Ctrl+0 puts it back, as in PotPlayer and mpv.net. The bar's effect status shows whether 补帧,
+// 画质增强, 硬解 and 音效 really run (mpv read back) and opens their quick switches; the choices are the settings
+// page's, remembered per kind of video (anime folders vs everything else), and follow it live.
 import QtQuick
 import QtQuick.Dialogs
 import HxUi
@@ -22,8 +22,7 @@ FocusScope {
     property alias osd: osd
     property alias upNext: upNext
     property alias episodePopup: episodePopup
-    property alias enhancePopup: enhancePopup
-    property alias audioFxPopup: audioFxPopup
+    property alias effectsPopup: effectsPopup
     property alias library: library
     property bool holdWhilePaused: true // controls stay while paused; the clean-picture shot turns it off
     property bool shotHold: App.shooting
@@ -135,39 +134,23 @@ FocusScope {
     }
     function clock(s) { return bar.clock(s, mpv.duration); }
 
-    // ---- 画质增强 ----
+    // ---- 补帧, 画质增强, 音效: App's per-kind settings, applied when the kind changes or a setting is saved ----
     readonly property string videoKind: path ? App.videoKind(path) : ""
-    readonly property var enhanceNames: ({ anime: "番剧增强", live: "真人增强", off: "原画" })
-    readonly property var levelNames: ({ standard: "标准", high: "高" })
-    readonly property var interpolationNames: ({ off: "关", x2: "2x", display: "满帧" })
-    onVideoKindChanged: if (videoKind) {
-        mpv.enhance = App.enhanceFor(videoKind);
-        mpv.enhanceLevel = App.pictureFor(videoKind, "level");
-        mpv.interpolation = App.pictureFor(videoKind, "interpolation");
-        mpv.audioFx = App.audioFxFor(videoKind);
+    function applyEffect(setting) {
+        mpv[setting === "level" ? "enhanceLevel" : setting] = App.effectFor(videoKind, setting);
     }
-    function setEnhance(preset) {
-        App.setEnhanceFor(videoKind, preset);
-        mpv.enhance = preset;
-        osd.show("画质  " + enhanceNames[preset], "sparkles");
-    }
-    function setEnhanceLevel(level) {
-        App.setPictureFor(videoKind, "level", level);
-        mpv.enhanceLevel = level;
-        osd.show("画质  " + enhanceNames[mpv.enhance] + " · " + levelNames[level], "sparkles");
-    }
-    function setInterpolation(mode) {
-        App.setPictureFor(videoKind, "interpolation", mode);
-        mpv.interpolation = mode;
-        osd.show("补帧  " + interpolationNames[mode], "sparkles");
+    onVideoKindChanged: if (videoKind) ["enhance", "level", "interpolation", "audioFx"].forEach(applyEffect)
+    Connections {
+        target: App
+        function onEffectChanged(kind, setting) { if (kind === pane.videoKind) pane.applyEffect(setting); }
     }
     Connections {
         target: mpv
         function onInterpolationFellBack(message) { osd.show(message, "sparkles"); }
     }
 
-    readonly property bool popupOpen: bar.popupOpen || episodePopup.opened || enhancePopup.opened || audioFxPopup.opened
-    function closePopups() { bar.closePopups(); episodePopup.close(); enhancePopup.close(); audioFxPopup.close(); }
+    readonly property bool popupOpen: bar.popupOpen || episodePopup.opened || effectsPopup.opened
+    function closePopups() { bar.closePopups(); episodePopup.close(); effectsPopup.close(); }
 
     onPathChanged: {
         upNextDismissed = false;
@@ -181,6 +164,7 @@ FocusScope {
         id: mpv
         anchors.fill: parent
         path: pane.path
+        hwdec: App.hwdec
         onFileLoaded: {
             const resume = library.resumePosition(pane.path);
             if (resume > 5 && Math.abs(position - resume) > 2)
@@ -330,13 +314,7 @@ FocusScope {
             onNextRequested: pane.openEpisode(1)
             onSubtitleLoadRequested: subDialog.open()
 
-            MediaTextButton {
-                id: enhanceButton
-                text: mpv.enhance === "off" ? "画质" : pane.enhanceNames[mpv.enhance]
-                active: enhancePopup.opened
-                onClicked: enhancePopup.toggle()
-            }
-            MediaTextButton { id: audioFxButton; text: audioFxPopup.label; active: audioFxPopup.opened; onClicked: audioFxPopup.toggle() }
+            EffectsButton { id: effectsButton; effects: mpv.effects; active: effectsPopup.opened; onClicked: effectsPopup.toggle() }
             MediaTextButton {
                 id: episodeButton
                 visible: pane.episodes.length > 1 && pane.episodeIndex >= 0
@@ -353,42 +331,15 @@ FocusScope {
                 onPicked: v => pane.autoNext = v
             }
         }
-        MediaPopup {
-            id: enhancePopup
-            trigger: enhanceButton
+        EffectsPopup {
+            id: effectsPopup
+            trigger: effectsButton
             bounds: bar
-            // 画质 | 强度 (番剧 only: Anime4K VL) | 补帧 (bundled RIFE only); a pick keeps the popup open, so the
-            // columns can be combined
-            Row {
-                spacing: Theme.space2
-                MediaOptionList {
-                    title: mpv.enhanceInfo || "画质增强"
-                    align: Text.AlignLeft
-                    minWidth: 160
-                    model: ["anime", "live", "off"].map(p => ({ text: pane.enhanceNames[p], value: p }))
-                    current: mpv.enhance
-                    onPicked: v => pane.setEnhance(v)
-                }
-                MediaOptionList {
-                    visible: mpv.enhance === "anime"
-                    title: "强度"
-                    align: Text.AlignLeft
-                    model: ["standard", "high"].map(l => ({ text: pane.levelNames[l], value: l }))
-                    current: mpv.enhanceLevel
-                    onPicked: v => pane.setEnhanceLevel(v)
-                }
-                MediaOptionList {
-                    visible: mpv.interpolationAvailable
-                    title: mpv.interpolationInfo ? "补帧  " + mpv.interpolationInfo : "补帧"
-                    align: Text.AlignLeft
-                    minWidth: 120
-                    model: ["off", "x2", "display"].map(m => ({ text: pane.interpolationNames[m], value: m }))
-                    current: mpv.interpolation
-                    onPicked: v => pane.setInterpolation(v)
-                }
-            }
+            mpv: pane.mpv
+            kind: pane.videoKind
+            osd: pane.osd
+            onSettingsRequested: pane.host.openSettings("画质与补帧")
         }
-        AudioFxPopup { id: audioFxPopup; trigger: audioFxButton; bounds: bar; mpv: pane.mpv; kind: pane.videoKind; osd: pane.osd }
         MediaPopup {
             id: episodePopup
             trigger: episodeButton

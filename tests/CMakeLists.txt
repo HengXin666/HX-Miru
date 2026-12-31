@@ -11,6 +11,7 @@ set(MITEMITE_TESTS
     tst_enhance
     tst_audiofx
     tst_legacydirs
+    tst_effects
 )
 foreach(name IN LISTS MITEMITE_TESTS)
     add_executable(${name} ${name}.cpp testutil.h)

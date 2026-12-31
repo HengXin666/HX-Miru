@@ -21,8 +21,9 @@ QtObject {
             { name: "player-osd", wait: 7000 },
             { name: "player-episodes", wait: 7000 },
             { name: "player-speed", wait: 7000 },
-            { name: "player-enhance", wait: 7000 },
-            { name: "player-audiofx", wait: 7000 },
+            { name: "player-effects", wait: 9000 },
+            { name: "settings-picture", wait: 1500 },
+            { name: "settings-audio", wait: 1500 },
             { name: "player-upnext", wait: 8000 },
             { name: "recent", wait: 2200 },
             { name: "anime", wait: 2200 },
@@ -69,8 +70,7 @@ QtObject {
         case "player-osd":
         case "player-episodes":
         case "player-speed":
-        case "player-enhance":
-        case "player-audiofx":
+        case "player-effects":
         case "player-upnext":
             preparePlayer(s.view);
             break;
@@ -86,6 +86,10 @@ QtObject {
             break;
         case "settings-anime":
             win.openSettings("番剧");
+            break;
+        case "settings-picture":
+        case "settings-audio":
+            win.openSettings(s.view === "settings-audio" ? "音效" : "画质与补帧");
             break;
         }
     }
@@ -131,10 +135,9 @@ QtObject {
             p.episodePopup.open();
         } else if (view === "player-speed") {
             p.bar.openPopup("speed");
-        } else if (view === "player-enhance") {
-            p.enhancePopup.open();
-        } else if (view === "player-audiofx") {
-            p.audioFxPopup.open();
+        } else if (view === "player-effects") {
+            App.setEffectFor(p.videoKind, "audioFx", "anime"); // the shooter's own settings file
+            p.effectsPopup.open();
         }
     }
     function finish(s) {

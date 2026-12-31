@@ -6,6 +6,7 @@ add_library(mitemitecore STATIC
     Classifier.cpp Classifier.h
     DirModel.cpp DirModel.h
     DirScan.cpp DirScan.h
+    EffectStatus.cpp EffectStatus.h
     EpisodeParser.cpp EpisodeParser.h
     ImageDecoder.cpp ImageDecoder.h
     ImageMeta.cpp ImageMeta.h

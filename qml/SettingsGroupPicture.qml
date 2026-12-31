@@ -1,0 +1,84 @@
+// 设置 → 画质与补帧: 补帧 and 画质增强 per kind of video, 硬件解码 for all. Saved through App (XDG config); an
+// open player follows at once
+import QtQuick
+import HxUi
+import HxMiteMite.App
+import "effects.js" as Fx
+
+SettingsSection {
+    id: group
+    title: "画质与补帧"
+    iconName: "sparkles"
+    order: 32
+    property string kind: "anime"
+
+    property int rev: 0
+    Connections { target: App; function onEffectChanged() { ++group.rev; } }
+    function value(setting) { group.rev; return App.effectFor(kind, setting); }
+    // while off, the choice shows the one the switch turns back on
+    function shown(setting) { const v = value(setting); return v === "off" ? App.effectLastOn(kind, setting) : v; }
+    function index(setting, v) { return Math.max(0, Fx.choices[setting].findIndex(c => c.value === v)); }
+    function setSwitch(setting, on) { App.setEffectFor(kind, setting, on ? App.effectLastOn(kind, setting) : "off"); }
+
+    Card {
+        title: "按视频种类"
+        KindPicker { kind: group.kind; onPicked: k => group.kind = k }
+        SettingRow {
+            divider: true
+            title: "补帧"
+            text: App.interpolationBuilt ? "RIFE 实时补帧. 2x 翻倍帧率, 满帧补到屏幕刷新率; 显卡跟不上时自动降档"
+                                         : "此版本不含补帧 (libmpv 没带 VapourSynth)"
+            SegmentedControl {
+                size: "sm"
+                enabled: App.interpolationBuilt && group.value("interpolation") !== "off"
+                model: Fx.choices.interpolation.map(c => c.text)
+                currentIndex: group.index("interpolation", group.shown("interpolation"))
+                onActivated: i => App.setEffectFor(group.kind, "interpolation", Fx.choices.interpolation[i].value)
+            }
+            ToggleSwitch {
+                enabled: App.interpolationBuilt
+                checked: group.value("interpolation") !== "off"
+                onToggled: group.setSwitch("interpolation", checked)
+            }
+        }
+        SettingRow {
+            divider: true
+            title: "画质增强"
+            text: "番剧: Anime4K, 线条锐利; 真人: FSRCNNX 放大. 片源已够清晰时不放大"
+            SegmentedControl {
+                size: "sm"
+                enabled: group.value("enhance") !== "off"
+                model: Fx.choices.enhance.map(c => c.text)
+                currentIndex: group.index("enhance", group.shown("enhance"))
+                onActivated: i => App.setEffectFor(group.kind, "enhance", Fx.choices.enhance[i].value)
+            }
+            ToggleSwitch { checked: group.value("enhance") !== "off"; onToggled: group.setSwitch("enhance", checked) }
+        }
+        SettingRow {
+            visible: group.shown("enhance") === "anime"
+            title: "增强强度"
+            text: "高: Anime4K VL, 显卡开销约为标准的 3 倍"
+            SegmentedControl {
+                size: "sm"
+                enabled: group.value("enhance") === "anime"
+                model: Fx.choices.level.map(c => c.text)
+                currentIndex: group.index("level", group.value("level"))
+                onActivated: i => App.setEffectFor(group.kind, "level", Fx.choices.level[i].value)
+            }
+        }
+    }
+    Card {
+        title: "所有视频"
+        SettingRow {
+            title: "硬件解码"
+            text: "自动: 能硬解就硬解; 兼容: 解码后拷回内存, 驱动出问题时用; 软解: 全用 CPU"
+            SegmentedControl {
+                size: "sm"
+                readonly property var modes: ["auto-safe", "auto-copy-safe", "no"]
+                model: ["自动", "兼容", "软解"]
+                currentIndex: Math.max(0, modes.indexOf(App.hwdec))
+                onActivated: i => App.hwdec = modes[i]
+            }
+        }
+    }
+}

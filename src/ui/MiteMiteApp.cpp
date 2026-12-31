@@ -1,5 +1,6 @@
 #include "MiteMiteApp.h"
 
+#include "Interpolation.h"
 #include "MediaTypes.h"
 #include "VideoGeometry.h"
 
@@ -21,6 +22,36 @@ namespace mitemite {
 namespace {
 
 MiteMiteApp *g_instance = nullptr;
+
+// One row per 画质 / 音效 setting: the values it takes, what each kind starts on, and what a switch turns it on to
+struct EffectSetting
+{
+    QString name;
+    QStringList values;
+    QString anime, video;     // initial value per kind
+    QString animeOn, videoOn; // usual "on" value per kind
+    QString initial(const QString &kind) const { return kind == u"anime" ? anime : video; }
+    QString usualOn(const QString &kind) const { return kind == u"anime" ? animeOn : videoOn; }
+};
+
+const EffectSetting *effectSetting(const QString &name)
+{
+    static const QList<EffectSetting> table{
+        {QStringLiteral("enhance"), {QStringLiteral("off"), QStringLiteral("anime"), QStringLiteral("live")},
+         QStringLiteral("anime"), QStringLiteral("live"), QStringLiteral("anime"), QStringLiteral("live")},
+        {QStringLiteral("level"), {QStringLiteral("standard"), QStringLiteral("high")},
+         QStringLiteral("standard"), QStringLiteral("standard"), QStringLiteral("standard"), QStringLiteral("standard")},
+        {QStringLiteral("interpolation"), {QStringLiteral("off"), QStringLiteral("x2"), QStringLiteral("display")},
+         QStringLiteral("off"), QStringLiteral("off"), QStringLiteral("x2"), QStringLiteral("x2")},
+        {QStringLiteral("audioFx"),
+         {QStringLiteral("off"), QStringLiteral("anime"), QStringLiteral("live"), QStringLiteral("surround")},
+         QStringLiteral("off"), QStringLiteral("off"), QStringLiteral("anime"), QStringLiteral("live")},
+    };
+    for (const EffectSetting &s : table)
+        if (s.name == name)
+            return &s;
+    return nullptr;
+}
 
 QString settingsKey(const QString &screenKey)
 {
@@ -139,36 +170,51 @@ QString MiteMiteApp::videoKind(const QString &path) const
     return QStringLiteral("video");
 }
 
-QString MiteMiteApp::enhanceFor(const QString &kind) const
+QString MiteMiteApp::effectFor(const QString &kind, const QString &setting) const
 {
-    const QString fallback = kind == u"anime" ? QStringLiteral("anime") : QStringLiteral("live");
-    return m_settings.value(QStringLiteral("enhance/") + kind, fallback).toString();
+    const EffectSetting *s = effectSetting(setting);
+    if (!s)
+        return {};
+    return m_settings.value(setting + u'/' + kind, s->initial(kind)).toString();
 }
 
-void MiteMiteApp::setEnhanceFor(const QString &kind, const QString &preset)
+void MiteMiteApp::setEffectFor(const QString &kind, const QString &setting, const QString &value)
 {
-    m_settings.setValue(QStringLiteral("enhance/") + kind, preset);
-}
-
-QString MiteMiteApp::audioFxFor(const QString &kind) const
-{
-    return m_settings.value(QStringLiteral("audioFx/") + kind, QStringLiteral("off")).toString();
-}
-
-void MiteMiteApp::setAudioFxFor(const QString &kind, const QString &preset)
-{
-    m_settings.setValue(QStringLiteral("audioFx/") + kind, preset);
-}
-
-QString MiteMiteApp::pictureFor(const QString &kind, const QString &setting) const
-{
-    const QString fallback = setting == u"level" ? QStringLiteral("standard") : QStringLiteral("off");
-    return m_settings.value(setting + u'/' + kind, fallback).toString();
-}
-
-void MiteMiteApp::setPictureFor(const QString &kind, const QString &setting, const QString &value)
-{
+    const EffectSetting *s = effectSetting(setting);
+    if (!s || !s->values.contains(value) || (kind != u"anime" && kind != u"video"))
+        return;
     m_settings.setValue(setting + u'/' + kind, value);
+    if (value != u"off")
+        m_settings.setValue(setting + QStringLiteral("On/") + kind, value);
+    emit effectChanged(kind, setting);
+}
+
+QString MiteMiteApp::effectLastOn(const QString &kind, const QString &setting) const
+{
+    const EffectSetting *s = effectSetting(setting);
+    if (!s)
+        return {};
+    return m_settings.value(setting + QStringLiteral("On/") + kind, s->usualOn(kind)).toString();
+}
+
+QString MiteMiteApp::hwdec() const
+{
+    return m_settings.value(QStringLiteral("hwdec"), QStringLiteral("auto-safe")).toString();
+}
+
+void MiteMiteApp::setHwdec(const QString &mode)
+{
+    static const QStringList modes{QStringLiteral("auto-safe"), QStringLiteral("auto-copy-safe"), QStringLiteral("no")};
+    if (!modes.contains(mode) || mode == hwdec())
+        return;
+    m_settings.setValue(QStringLiteral("hwdec"), mode);
+    emit settingsChanged();
+}
+
+bool MiteMiteApp::interpolationBuilt() const
+{
+    static const bool built = interp::bundled().has_value();
+    return built;
 }
 
 bool MiteMiteApp::fitWindowToVideo() const
