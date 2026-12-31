@@ -44,6 +44,8 @@ class MiteMiteApp : public QObject
     Q_PROPERTY(bool interpolationBuilt READ interpolationBuilt CONSTANT)
     // 画质横幅 (杜比视界 / HDR / 4K / 高帧率 ...) when a video opens
     Q_PROPERTY(bool qualityBanner READ qualityBanner WRITE setQualityBanner NOTIFY settingsChanged)
+    // 记录播放历史: off keeps resume positions but adds nothing to 最近播放
+    Q_PROPERTY(bool recordHistory READ recordHistory WRITE setRecordHistory NOTIFY settingsChanged)
 
 public:
     explicit MiteMiteApp(const StartOptions &options, QObject *parent = nullptr);
@@ -80,6 +82,11 @@ public:
     bool animeEnabled() const;
     void setAnimeEnabled(bool on);
     bool animeReady() const;
+    bool recordHistory() const;
+    void setRecordHistory(bool on);
+    // 清空播放历史, optionally with the resume positions (progress and watch_later) and the videos' thumbnails.
+    // Returns {history, resume, watchLater, thumbnails} counts and marks ([{path, watched}] for RecentShelf.restore)
+    Q_INVOKABLE QVariantMap clearWatchData(bool resume, bool thumbnails);
     // The pane home opens: grid | recent | anime. 番剧 picked but hidden or without a root falls back to grid
     Q_INVOKABLE QString homeView() const;
     // The folder home opens: homeFolder, else the last folder, else Pictures, else $HOME; always an existing dir

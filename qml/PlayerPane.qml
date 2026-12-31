@@ -76,7 +76,7 @@ FocusScope {
     function episodeLabel(e) { return e.special ? "SP" : e.episode >= 0 ? "第 " + e.episode + " 話" : e.name; }
     function saveProgress() {
         if (path && mpv.duration > 0)
-            library.saveProgress(path, mpv.position, mpv.duration);
+            library.saveProgress(path, mpv.position, mpv.duration, App.recordHistory);
     }
     function openEpisode(delta) {
         const i = episodeIndex + delta;

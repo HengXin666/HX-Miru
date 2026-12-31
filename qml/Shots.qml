@@ -36,13 +36,19 @@ QtObject {
             { name: "settings-audio", wait: 1500 },
             { name: "player-upnext", wait: 8000 },
             { name: "recent", wait: 2200 },
+            { name: "recent-hover", wait: 2400, hoverAt: 1600 },
+            { name: "recent-select", wait: 2200 },
+            { name: "recent-menu", wait: 2200 },
+            { name: "recent-clear", wait: 1600 },
+            { name: "recent-undo", wait: 2000 },
             { name: "anime", wait: 2200 },
             { name: "settings", wait: 1200 },
             { name: "settings-anime", wait: 1200 },
             { name: "update-banner", wait: 1600 },
             { name: "update-ready", wait: 1600 },
             { name: "settings-update", wait: 1500 },
-            { name: "settings-update-compare", wait: 1500 }
+            { name: "settings-update-compare", wait: 1500 },
+            { name: "settings-privacy", wait: 1200 }
         ];
         const out = [];
         ["dark", "light"].forEach((theme, t) => views.forEach((v, i) => {
@@ -89,7 +95,15 @@ QtObject {
             preparePlayer(s.view);
             break;
         case "recent":
+        case "recent-hover":
+        case "recent-select":
+        case "recent-menu":
+        case "recent-clear":
+        case "recent-undo":
+            seedRecent();
+            win.shotHover = Qt.point(-1, -1);
             win.showRecent();
+            after(900, () => actRecent(s.view));
             break;
         case "anime":
             App.animeRoot = data + "/anime";
@@ -114,10 +128,41 @@ QtObject {
             ReleaseNotes.currentVersion = Updater.currentVersion = "0.1.0-r18";
             win.showReleaseNotes(s.view === "settings-update" ? 0 : 1);
             break;
+        case "settings-privacy":
+            seedRecent();
+            win.openSettings("隐私");
+            break;
         case "settings-picture":
         case "settings-audio":
             win.openSettings(s.view === "settings-audio" ? "音效" : "画质与补帧");
             break;
+        }
+    }
+    // a few more videos in 最近播放 (the player shots left one), each at its own place
+    function seedRecent() {
+        if (!win.player)
+            return;
+        const lib = win.player.library;
+        const shows = [[data + "/anime/日常の記録/日常の記録 第3話.mp4", 0.4], [data + "/mixed/猫咪.mp4", 0.95],
+                       [data + "/photos/15-短片.mp4", 0.2], [data + "/anime/日常の記録/日常の記録 第2話.mp4", 0.7]];
+        shows.forEach(v => { if (App.fileInfo(v[0]).exists) lib.saveProgress(v[0], v[1] * 3, 3); });
+    }
+    function actRecent(view) {
+        const g = win.recent.grid;
+        if (view === "recent-hover") {
+            g.positionViewAtBeginning();
+            win.shotHover = g.mapToItem(null, g.leftMargin + g.cellWidth * 1.5, g.topMargin + g.cellHeight * 0.4);
+        } else if (view === "recent-select") {
+            win.recent.selecting = true;
+            g.setSelection([0, 2]);
+        } else if (view === "recent-menu") {
+            g.select(1, 0);
+            g.contextRequested(1, g.leftMargin + g.cellWidth * 1.5, g.topMargin + g.cellHeight * 0.5);
+        } else if (view === "recent-clear") {
+            win.recent.confirmClear.open();
+        } else if (view === "recent-undo") {
+            g.clearSelection();
+            win.recent.removeRows([1]); // the toast with 撤销
         }
     }
     // the 30 s episode paused on a frame with all three ASS styles (6.2 s), or near its end for the up-next chip
@@ -171,6 +216,10 @@ QtObject {
         win.shotUpdater = null;
         if (s.view.startsWith("settings"))
             win.closeSettings();
+        if (s.view.startsWith("recent")) {
+            win.recent.selecting = false;
+            win.recent.closePopups();
+        }
         if (s.view === "classify")
             win.classify.close();
         if (s.view.startsWith("player")) {

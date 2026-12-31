@@ -70,6 +70,55 @@ QHash<int, QByteArray> RecentShelf::roleNames() const
             {BadgeRole, "badge"}, {SubtitleRole, "subtitle"}, {FolderRole, "folder"}};
 }
 
+namespace {
+
+QVariantList toVariant(const QList<HistoryMark> &marks)
+{
+    QVariantList out;
+    for (const HistoryMark &m : marks)
+        out.append(QVariantMap{{QStringLiteral("path"), m.path},
+                               {QStringLiteral("watched"), m.watched.toString(Qt::ISODateWithMs)}});
+    return out;
+}
+
+} // namespace
+
+QVariantList RecentShelf::remove(const QVariantList &rows)
+{
+    QStringList paths;
+    for (const QVariant &r : rows) {
+        const int row = r.toInt();
+        if (row >= 0 && row < m_items.size())
+            paths.append(m_items.at(row).path);
+    }
+    ProgressStore store(m_stateDir);
+    const QVariantList marks = toVariant(store.removeFromHistory(paths));
+    refresh();
+    return marks;
+}
+
+QVariantList RecentShelf::clear()
+{
+    ProgressStore store(m_stateDir);
+    const QVariantList marks = toVariant(store.clearHistory());
+    refresh();
+    return marks;
+}
+
+void RecentShelf::restore(const QVariantList &marks)
+{
+    QList<HistoryMark> list;
+    for (const QVariant &v : marks) {
+        const QVariantMap m = v.toMap();
+        const QDateTime when = QDateTime::fromString(m.value(QStringLiteral("watched")).toString(), Qt::ISODateWithMs);
+        if (when.isValid() && !m.value(QStringLiteral("path")).toString().isEmpty())
+            list.append({m.value(QStringLiteral("path")).toString(), when});
+    }
+    ProgressStore store(m_stateDir);
+    store.restoreHistory(list);
+    refresh();
+}
+
 QVariantMap RecentShelf::get(int row) const
 {
     QVariantMap m;

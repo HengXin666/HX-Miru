@@ -14,6 +14,7 @@ set(MITEMITE_TESTS
     tst_legacydirs
     tst_effects
     tst_badges
+    tst_history
 )
 foreach(name IN LISTS MITEMITE_TESTS)
     add_executable(${name} ${name}.cpp testutil.h)

@@ -64,10 +64,10 @@ QString AnimeLibrary::continuePath() const
     return m_paths.isEmpty() ? QString() : m_paths.first();
 }
 
-void AnimeLibrary::saveProgress(const QString &path, double position, double duration)
+void AnimeLibrary::saveProgress(const QString &path, double position, double duration, bool recordHistory)
 {
     const bool wasFinished = m_store.get(path).finished;
-    m_store.update(path, position, duration);
+    m_store.update(path, position, duration, recordHistory);
     // The list is rebuilt only when what it shows as done changes, not on every periodic save
     if (m_store.get(path).finished != wasFinished && m_paths.contains(QFileInfo(path).absoluteFilePath()))
         rebuildEntries();
