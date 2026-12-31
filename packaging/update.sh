@@ -1,140 +1,83 @@
 #!/usr/bin/env bash
 # Updates HX-MiteMite to the newest GitHub Release, which CI (.github/workflows/appimage.yml) builds on every push to
-# main; nothing is built here.
-#   ~/Apps/HX-MiteMite-<ver>-x86_64.AppImage          the release, checked against its SHA256SUMS
-#   ~/Apps/HX-MiteMite.AppImage                       symlink to it, switched with a single rename
-#   ~/Apps/.old/                                      the versions it replaced, the newest 3 kept
-#   ~/.local/share/applications/<id>.desktop          the release's entry, Exec= the symlink; icons beside it
-# An older install (a plain file at ~/Apps/HX-MiteMite.AppImage or ~/Apps/HX-Miru.AppImage) moves to ~/Apps/.old, and
-# ~/Apps/HX-Miru.AppImage becomes a symlink to the new one, so the old menu entry and default apps keep working.
-# The download goes to a temporary directory under ~/Apps (same file system, so the final move is a rename), removed
-# on exit however the script ends. A running HX-MiteMite keeps its file open and is not disturbed.
+# main; nothing is built here. The install is HX-UI-Qt's packaging/hx-appimage-install.sh, shipped in the same Release
+# and checked against its SHA256SUMS like the AppImage:
+#   ~/Apps/HX-MiteMite-<ver>-x86_64.AppImage     the release, checked against SHA256SUMS, self test passed first
+#   ~/Apps/HX-MiteMite.AppImage                  symlink to it, switched with a single rename
+#   ~/Apps/.old/HX-MiteMite-*.AppImage           the builds it replaced, the newest 3 of this app (no other app's)
+#   ~/Apps/.old/HX-MiteMite.swap.json            the new build confirms itself once its window is up; two starts
+#                                                without that bring the previous build back and reject the version
+#   ~/.local/share/applications/<id>.desktop     the release's entry, Exec= the symlink; icons beside it
+# ~/Apps/HX-Miru.AppImage (the name before HX-MiteMite) becomes a symlink to the new one, so its menu entry and
+# default apps keep working. A running HX-MiteMite keeps its file open and is not disturbed.
 # Usage: update.sh [--check] [--tag v<version>] [--force]
+#        update.sh rollback | status
 #   --check   print the installed and the newest version, change nothing
 #   --tag     install that release (a prerelease too) instead of the latest
-#   --force   download and switch even when that version is already installed
+#   --force   install even when that version is installed or was rolled back before
 #   curl -fsSL https://github.com/HengXin666/HX-MiteMite/releases/latest/download/update.sh | bash
-# Environment: APPS_DIR (default ~/Apps), MITEMITE_REPO (default HengXin666/HX-MiteMite)
+# Environment: APPS_DIR (default ~/Apps), MITEMITE_REPO (default HengXin666/HX-MiteMite),
+#   MITEMITE_RELEASE_BASE (a release download directory, file:// works; replaces the GitHub lookup)
 set -euo pipefail
 
+APP=HX-MiteMite
 REPO="${MITEMITE_REPO:-HengXin666/HX-MiteMite}"
 APPS_DIR="${APPS_DIR:-${HOME}/Apps}"
-LINK="${APPS_DIR}/HX-MiteMite.AppImage"
-LEGACY="${APPS_DIR}/HX-Miru.AppImage"
-OLD="${APPS_DIR}/.old"
-KEEP_OLD=3
-DATA_HOME="${XDG_DATA_HOME:-${HOME}/.local/share}"
+export APPS_DIR
+SCRIPT=hx-appimage-install.sh
 
-log() { printf '\033[1m==> %s\033[0m\n' "$*"; }
 die() { echo "error: $*" >&2; exit 1; }
 
-check=0 force=0 tag=""
+cmd=install tag="" args=()
 while (($#)); do
     case "$1" in
-        --check) check=1 ;;
-        --force) force=1 ;;
+        --check) cmd=check ;;
+        rollback | status) cmd="$1" ;;
+        --force) args+=(--force) ;;
         --tag) tag="${2:?--tag needs a tag}"; shift ;;
         --tag=*) tag="${1#--tag=}" ;;
-        -h|--help) sed -n '2,17p' "${BASH_SOURCE[0]:-$0}" 2>/dev/null | sed 's/^# \{0,1\}//'; exit 0 ;;
+        -h | --help) sed -n '2,22p' "${BASH_SOURCE[0]:-$0}" 2>/dev/null | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) die "unknown argument $1" ;;
     esac
     shift
 done
 for c in curl sha256sum; do command -v "${c}" >/dev/null || die "${c} not found"; done
 
-# no API calls (no rate limit, no token): /releases/latest redirects to /releases/tag/<tag>, and the release's
-# SHA256SUMS names its AppImage
-if [[ -z "${tag}" ]]; then
-    tag="$(curl -fsSL --retry 3 -o /dev/null -w '%{url_effective}' "https://github.com/${REPO}/releases/latest")" \
-        || die "no release in ${REPO}"
-    [[ "${tag}" == */releases/tag/* ]] || die "${REPO} has no latest release"
-    tag="${tag##*/releases/tag/}"
-fi
-base="https://github.com/${REPO}/releases/download/${tag}"
-sums="$(curl -fsSL --retry 3 "${base}/SHA256SUMS")" || die "release ${tag} of ${REPO} has no SHA256SUMS"
-name="$(grep -oE 'HX-MiteMite-[^ /]+-x86_64\.AppImage$' <<<"${sums}" | head -n1 || true)"
-[[ -n "${name}" ]] || die "release ${tag} of ${REPO} has no HX-MiteMite x86_64 AppImage"
-version="${name#HX-MiteMite-}"; version="${version%-x86_64.AppImage}"
-target="${APPS_DIR}/${name}"
-
-installed=""
-if [[ -L "${LINK}" ]]; then
-    installed="$(basename -- "$(readlink -- "${LINK}")")"
-    installed="${installed#HX-MiteMite-}"; installed="${installed%-x86_64.AppImage}"
-elif [[ -e "${LINK}" || -e "${LEGACY}" ]]; then
-    installed="(an earlier install without a version)"
-fi
-echo "installed: ${installed:-none}"
-echo "release:   ${version}  (${REPO} ${tag})"
-((check)) && exit 0
-if [[ "${installed}" == "${version}" && -f "${target}" && ${force} == 0 ]]; then
-    echo "already up to date"
-    exit 0
+# no API calls (no rate limit, no token): /releases/latest redirects to /releases/tag/<tag>
+base="${MITEMITE_RELEASE_BASE:-}"
+if [[ -z "${base}" ]]; then
+    if [[ -z "${tag}" ]]; then
+        tag="$(curl -fsSL --retry 3 -o /dev/null -w '%{url_effective}' "https://github.com/${REPO}/releases/latest")" ||
+            die "no release in ${REPO}"
+        [[ "${tag}" == */releases/tag/* ]] || die "${REPO} has no latest release"
+        tag="${tag##*/releases/tag/}"
+    fi
+    base="https://github.com/${REPO}/releases/download/${tag}"
 fi
 
-mkdir -p "${APPS_DIR}" "${OLD}"
-exec 9>"${OLD}/.update.lock"
-command -v flock >/dev/null && { flock -n 9 || die "another update is running"; }
-tmp="$(mktemp -d "${APPS_DIR}/.HX-MiteMite-update.XXXXXX")"
+tmp="$(mktemp -d)"
 trap 'rm -rf -- "${tmp}"' EXIT
-trap 'exit 130' INT TERM
+curl -fsSL --retry 3 -o "${tmp}/SHA256SUMS" "${base}/SHA256SUMS" || die "no SHA256SUMS at ${base}"
+curl -fsSL --retry 3 -o "${tmp}/${SCRIPT}" "${base}/${SCRIPT}" || die "no ${SCRIPT} at ${base}"
+grep -E " \*?${SCRIPT//./\\.}\$" "${tmp}/SHA256SUMS" > "${tmp}/expected" || die "SHA256SUMS does not list ${SCRIPT}"
+(cd "${tmp}" && sha256sum -c --quiet expected) || die "${SCRIPT} does not match SHA256SUMS; nothing changed"
 
-log "download ${name}"
-curl -fL --retry 3 --progress-bar -o "${tmp}/${name}" "${base}/${name}"
-grep -E " \*?${name//./\\.}\$" <<<"${sums}" > "${tmp}/expected" || die "SHA256SUMS does not list ${name}"
-(cd "${tmp}" && sha256sum -c --quiet expected) || die "${name} does not match SHA256SUMS"
-# type 2 AppImages carry "AI\x02" at offset 8
-[[ "$(od -An -c -j8 -N3 "${tmp}/${name}" | tr -d ' ')" == 'AI002' ]] || die "${name} is not a type 2 AppImage"
-chmod 0755 "${tmp}/${name}"
-log "checksum ok"
+# not exec: the EXIT trap removes tmp
+case "${cmd}" in
+    rollback | status) bash "${tmp}/${SCRIPT}" "${cmd}" --app "${APP}"; exit ;;
+    check) bash "${tmp}/${SCRIPT}" check --app "${APP}" --base "${base}"; exit ;;
+esac
 
-stamp="$(date +%Y%m%d-%H%M%S)"
-# a plain file from install-appimage.sh: keep it in .old (a hard link, so the switch below stays one rename)
-for f in "${LINK}" "${LEGACY}"; do
-    if [[ -f "${f}" && ! -L "${f}" ]]; then
-        ln -f -- "${f}" "${OLD}/$(basename -- "${f}" .AppImage)-${stamp}.AppImage" 2>/dev/null \
-            || cp -p -- "${f}" "${OLD}/$(basename -- "${f}" .AppImage)-${stamp}.AppImage"
+bash "${tmp}/${SCRIPT}" install --app "${APP}" --base "${base}" --self-test --desktop "${args[@]}"
+
+legacy="${APPS_DIR}/HX-Miru.AppImage"
+if [[ -e "${legacy}" || -L "${legacy}" ]]; then
+    if [[ -f "${legacy}" && ! -L "${legacy}" ]]; then
+        ln -f -- "${legacy}" "${APPS_DIR}/.old/HX-Miru-$(date +%Y%m%d-%H%M%S).AppImage"
     fi
-done
-mv -f -- "${tmp}/${name}" "${target}"
-ln -s -- "${name}" "${tmp}/link"
-mv -fT -- "${tmp}/link" "${LINK}"
-if [[ -e "${LEGACY}" || -L "${LEGACY}" ]]; then
-    ln -s -- "$(basename -- "${LINK}")" "${tmp}/legacy"
-    mv -fT -- "${tmp}/legacy" "${LEGACY}"
+    ln -sfn -- "${APP}.AppImage" "${legacy}.new" && mv -fT -- "${legacy}.new" "${legacy}"
 fi
-log "${LINK} -> ${name}"
-
-for f in "${APPS_DIR}"/HX-MiteMite-*-x86_64.AppImage; do
-    [[ -f "${f}" && "${f}" != "${target}" ]] && mv -f -- "${f}" "${OLD}/"
+for k in kbuildsycoca6 kbuildsycoca5; do
+    if command -v "${k}" >/dev/null; then "${k}" >/dev/null 2>&1 || true; break; fi
 done
-mapfile -t olds < <(ls -1t -- "${OLD}"/*.AppImage 2>/dev/null || true)
-for f in "${olds[@]:${KEEP_OLD}}"; do rm -f -- "${f}"; done
-
-# the menu entry and icons from the new AppImage (its runtime extracts without FUSE and without starting the app)
-(cd "${tmp}" && "${target}" --appimage-extract 'usr/share/applications/*' >/dev/null 2>&1 \
-    && "${target}" --appimage-extract 'usr/share/icons/*' >/dev/null 2>&1) || true
-entry="$(ls -1 "${tmp}"/squashfs-root/usr/share/applications/*.desktop 2>/dev/null | head -n1 || true)"
-if [[ -n "${entry}" ]]; then
-    apps="${DATA_HOME}/applications"
-    mkdir -p "${apps}"
-    awk -v dest="${LINK}" '
-        /^Exec=/ { print "Exec=" dest " %f"; next }
-        /^TryExec=/ { print "TryExec=" dest; next }
-        /^X-AppImage-/ { next }
-        { print }' "${entry}" > "${tmp}/entry.desktop"
-    install -m 0644 "${tmp}/entry.desktop" "${apps}/$(basename -- "${entry}").new"
-    mv -f -- "${apps}/$(basename -- "${entry}").new" "${apps}/$(basename -- "${entry}")"
-    if [[ -d "${tmp}/squashfs-root/usr/share/icons" ]]; then
-        mkdir -p "${DATA_HOME}/icons"
-        cp -Rf -- "${tmp}/squashfs-root/usr/share/icons/." "${DATA_HOME}/icons/"
-    fi
-    command -v update-desktop-database >/dev/null && update-desktop-database -q "${apps}" || true
-    for k in kbuildsycoca6 kbuildsycoca5; do
-        command -v "${k}" >/dev/null && { "${k}" >/dev/null 2>&1 || true; break; }
-    done
-    log "menu entry ${apps}/$(basename -- "${entry}") -> Exec=${LINK}"
-else
-    echo "warning: no desktop entry inside ${name}; menu left as it was" >&2
-fi
-echo "updated to HX-MiteMite ${version}${installed:+ (was ${installed})}"
+echo "back to the previous build with: update.sh rollback"

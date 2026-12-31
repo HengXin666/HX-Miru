@@ -3,6 +3,7 @@ set(MITEMITE_TESTS
     tst_naturalsort
     tst_dirmodel
     tst_classifier
+    tst_progress
     tst_episodes
     tst_thumbnails
     tst_pipeline

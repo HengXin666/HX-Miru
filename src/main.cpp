@@ -18,6 +18,8 @@
 #include "ui/SwitchBench.h"
 
 #include <HxUi/HxUi.h>
+#include <update/swap_guard.h>
+#include <update/updater.h>
 
 #include <QCommandLineParser>
 #include <QDir>
@@ -121,6 +123,13 @@ int main(int argc, char *argv[])
     mitemite::SingleInstance single(mitemite::SingleInstance::defaultSocketPath());
     if (!tool && !cli.newWindow && single.handOff(cli.start.path, qEnvironmentVariable("XDG_ACTIVATION_TOKEN")))
         return 0;
+    // a freshly installed build counts its starts until the window is up; past the limit the previous one runs
+    const QString swapRecord = tool ? QString() : hxui::update::swapRecordForAppImage(QStringLiteral("HX-MiteMite"));
+    const auto guard = hxui::update::guardStartup(swapRecord, qEnvironmentVariable("APPIMAGE"));
+    if (guard.verdict == hxui::update::StartupVerdict::RolledBack) {
+        hxui::HxUpdater::startDetachedClean(guard.restartPath, QCoreApplication::arguments().mid(1));
+        return 0;
+    }
     if (cli.start.shooting) {
         isolateState(QStringLiteral("shooter"));
         qputenv("HXUI_REDUCED_MOTION", "1"); // each shot is the end state
@@ -153,6 +162,7 @@ int main(int argc, char *argv[])
     engine.loadFromModule("HxMiteMite.App", "Main");
     if (engine.rootObjects().isEmpty())
         return 1;
+    hxui::update::confirmSwap(swapRecord);
     auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().constFirst());
 
     if (cli.start.shooting) {

@@ -132,6 +132,48 @@ private slots:
         QCOMPARE(c.undo(tmp.path(), &error), 3);
         QVERIFY(!error.isEmpty());
     }
+
+    // A journal that does not parse is kept as .corrupt-<time>, not deleted; nothing moves
+    void corruptJournalKept()
+    {
+        QTemporaryDir tmp;
+        const QDir d(tmp.path());
+        fill(d);
+        Classifier c;
+        QCOMPARE(c.apply(tmp.path(), c.plan(tmp.path())), 4);
+        QVERIFY(testutil::touch(d.filePath(Classifier::kJournalName), "{\"version\": 1, \"moves\": ["));
+        QString error;
+        QCOMPARE(c.undo(tmp.path(), &error), 0);
+        QVERIFY(error.contains(QStringLiteral("unreadable")));
+        const QStringList kept = d.entryList({QString::fromLatin1(Classifier::kJournalName) + ".corrupt-*"},
+                                             QDir::Files | QDir::Hidden);
+        QCOMPARE(kept.size(), 1);
+        QFile f(d.filePath(kept.first()));
+        QVERIFY(f.open(QIODevice::ReadOnly));
+        QCOMPARE(f.readAll(), QByteArray("{\"version\": 1, \"moves\": ["));
+        QVERIFY(QFile::exists(d.filePath(QStringLiteral("图片/a.jpg"))));
+    }
+
+    // A journal of a newer build is neither acted on, deleted nor replaced by the next apply
+    void newerJournalUntouched()
+    {
+        QTemporaryDir tmp;
+        const QDir d(tmp.path());
+        fill(d);
+        const QByteArray newer = R"({"version": 2, "steps": [{"from": "x.jpg", "to": "图片/x.jpg"}]})";
+        QVERIFY(testutil::touch(d.filePath(Classifier::kJournalName), newer));
+        Classifier c;
+        QString error;
+        QCOMPARE(c.undo(tmp.path(), &error), 0);
+        QVERIFY(error.contains(QStringLiteral("newer")));
+        error.clear();
+        QCOMPARE(c.apply(tmp.path(), c.plan(tmp.path()), &error), 0);
+        QVERIFY(error.contains(QStringLiteral("newer")));
+        QVERIFY(QFile::exists(d.filePath("a.jpg")));
+        QFile f(d.filePath(Classifier::kJournalName));
+        QVERIFY(f.open(QIODevice::ReadOnly));
+        QCOMPARE(f.readAll(), newer);
+    }
 };
 
 QTEST_GUILESS_MAIN(TstClassifier)

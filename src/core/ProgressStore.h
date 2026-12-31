@@ -1,8 +1,11 @@
 // Per-file watch progress in <state>/progress.json, keyed by absolute path
 #pragma once
 
+#include "update/state_file.h"
+
 #include <QDateTime>
 #include <QHash>
+#include <QJsonObject>
 #include <QList>
 #include <QString>
 
@@ -26,7 +29,9 @@ public:
     // Empty stateDir: mitemiteStateDir()
     explicit ProgressStore(const QString &stateDir = {});
 
-    QString filePath() const { return m_file; }
+    QString filePath() const { return m_state.path(); }
+    // progress.json was written by a newer HX-MiteMite: its progress is shown, nothing is written
+    bool readOnly() const { return m_readOnly; }
     WatchProgress get(const QString &path) const;
     // Marks finished automatically near the end; saves at once
     void update(const QString &path, double position, double duration);
@@ -42,10 +47,13 @@ public:
     void reload();
 
 private:
-    bool save() const;
+    bool save();
 
-    QString m_file;
+    hxui::update::StateFile m_state;
     QHash<QString, WatchProgress> m_items;
+    // files as last read, so keys of an entry this build does not know are written back
+    QJsonObject m_files;
+    bool m_readOnly = false;
 };
 
 } // namespace mitemite

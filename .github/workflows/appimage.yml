@@ -120,14 +120,35 @@ jobs:
           grep -q '^\[self-test\] ok   interpolation episode.mkv: .* fps out' self-test.log \
             || { echo "::error::补帧 did not run at 2x through the bundled VapourSynth and RIFE"; exit 1; }
 
+      # the owner's path: install-appimage.sh (update.sh, the shared installer and its self test) from a release
+      # directory (dist/), then the installed build started normally confirms the swap once its window is up
+      - name: Install through install-appimage.sh; the installed build confirms its swap
+        run: |
+          unset QT_PLUGIN_PATH QML2_IMPORT_PATH QML_IMPORT_PATH LD_LIBRARY_PATH
+          export APPIMAGE_EXTRACT_AND_RUN=1 QT_QPA_PLATFORM=offscreen
+          h="$(mktemp -d)"
+          export HOME="${h}" XDG_DATA_HOME="${h}/share" XDG_STATE_HOME="${h}/state" XDG_CONFIG_HOME="${h}/config" \
+            XDG_CACHE_HOME="${h}/cache" XDG_RUNTIME_DIR="${h}/run"
+          mkdir -m 0700 "${h}/run"
+          packaging/install-appimage.sh --no-default-apps dist
+          test -f "${h}/share/applications/hx-mitemite.desktop"
+          rec="${h}/Apps/.old/HX-MiteMite.swap.json"
+          grep -q '"state": "pending"' "${rec}"
+          timeout 60 "${h}/Apps/HX-MiteMite.AppImage" --new-window > app.log 2>&1 &
+          for _ in $(seq 60); do sleep 1; grep -q '"state": "confirmed"' "${rec}" && break; done
+          kill %1 2>/dev/null || true
+          grep -q '"state": "confirmed"' "${rec}" || {
+            echo "::error::the installed build did not confirm its swap"; cat "${rec}" app.log; exit 1; }
+
       - uses: actions/upload-artifact@v4
         with:
           name: HX-MiteMite-${{ env.VERSION }}-x86_64.AppImage
           path: |
             dist/HX-MiteMite-*.AppImage
+            dist/hx-appimage-install.sh
             dist/SHA256SUMS
 
-      - name: Release files (HX-MiteMite-<release>-x86_64.AppImage, SHA256SUMS, update.sh)
+      - name: Release files (HX-MiteMite-<release>-x86_64.AppImage, hx-appimage-install.sh, SHA256SUMS, update.sh)
         if: >-
           startsWith(github.ref, 'refs/tags/v') ||
           (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
@@ -135,8 +156,8 @@ jobs:
         run: |
           mkdir release
           cp dist/*-"${VERSION}"-x86_64.AppImage "release/HX-MiteMite-${RELEASE}-x86_64.AppImage"
-          install -m 0755 packaging/update.sh release/update.sh
-          (cd release && sha256sum HX-MiteMite-*.AppImage update.sh > SHA256SUMS && cat SHA256SUMS)
+          install -m 0755 packaging/update.sh dist/hx-appimage-install.sh release/
+          (cd release && sha256sum HX-MiteMite-*.AppImage hx-appimage-install.sh update.sh > SHA256SUMS && cat SHA256SUMS)
           echo "PUBLISH=1" >> "${GITHUB_ENV}"
 
       - name: Publish release v${{ env.RELEASE }}
@@ -153,4 +174,5 @@ jobs:
           files: |
             release/HX-MiteMite-${{ env.RELEASE }}-x86_64.AppImage
             release/SHA256SUMS
+            release/hx-appimage-install.sh
             release/update.sh

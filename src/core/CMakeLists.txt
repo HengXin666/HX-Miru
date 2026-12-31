@@ -37,7 +37,7 @@ target_include_directories(mitemitecore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_definitions(mitemitecore PRIVATE MITEMITE_SOURCE_SHADER_DIR="${PROJECT_SOURCE_DIR}/third_party/shaders"
     MITEMITE_SOURCE_SOFA_DIR="${PROJECT_SOURCE_DIR}/third_party/sofa")
 target_link_libraries(mitemitecore
-    PUBLIC Qt6::Core Qt6::Gui Qt6::Concurrent Qt6::Qml Qt6::Quick Qt6::OpenGL
+    PUBLIC Qt6::Core Qt6::Gui Qt6::Concurrent Qt6::Qml Qt6::Quick Qt6::OpenGL HxUi::UpdateCore
     PRIVATE PkgConfig::MPV PkgConfig::VIPS ${CMAKE_DL_LIBS})
 set_target_properties(mitemitecore PROPERTIES AUTOMOC ON POSITION_INDEPENDENT_CODE ON)
 target_compile_options(mitemitecore PRIVATE
