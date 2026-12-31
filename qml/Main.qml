@@ -1,4 +1,4 @@
-// HX-MiteMite window: viewer, grid, player and anime list in one frameless window; also the shot script hooks
+// HX-MiteMite window: viewer, grid, player, anime list, recent and settings in one frameless window; also the shot hooks
 import QtQuick
 import QtQuick.Window
 import HxUi
@@ -7,13 +7,16 @@ import HxMiteMite.App
 
 AppWindow {
     id: win
-    property string mode: "anime" // viewer | grid | player | anime
-    property string backMode: "grid"
+    property string mode: "grid" // viewer | grid | player | anime | recent | settings
+    property string backMode: "grid" // where the player returns: grid | anime | recent
+    property string settingsReturn: "grid" // the mode the settings page was opened from
     readonly property bool fullscreen: visibility === Window.FullScreen
     readonly property string viewerPath: viewer.path
     property alias viewer: viewer
     property alias grid: grid
     property alias anime: anime
+    property alias recent: recent
+    property alias settings: settings
     property alias classify: classify
     readonly property var player: playerLoader.item
     property point shotHover: Qt.point(-1, -1) // the shooter moves the pointer here (hover shots)
@@ -24,7 +27,7 @@ AppWindow {
         if (!f.exists) {
             toast("找不到 " + path, "error");
             if (!dir.folder)
-                showAnime();
+                goHome();
         } else if (f.isDir) {
             openFolder(path);
         } else if (f.isVideo) {
@@ -33,7 +36,11 @@ AppWindow {
             showImage(path);
         }
     }
-    function ensureFolder(d) { if (dir.folder !== d) dir.folder = d; }
+    function ensureFolder(d) {
+        if (dir.folder !== d)
+            dir.folder = d;
+        App.rememberFolder(d);
+    }
     function showImage(p) {
         stopPlayer();
         ensureFolder(App.dirOf(p));
@@ -68,13 +75,51 @@ AppWindow {
         mode = "anime";
         anime.forceActiveFocus();
     }
-    // fromShelf: started from 番剧, so back returns there; anything else returns to the video's folder
-    function playVideo(p, fromShelf) {
+    function showRecent() {
+        stopPlayer();
+        recent.refresh();
+        mode = "recent";
+        recent.forceActiveFocus();
+    }
+    // 主页 as picked in 设置 → 通用 (App.homeView falls back to the folder when 番剧 is off or unset)
+    function goHome() {
+        const v = App.homeView();
+        if (v === "anime")
+            showAnime();
+        else if (v === "recent")
+            showRecent();
+        else
+            openFolder(App.homeDir());
+    }
+    function openSettings(group) {
+        if (mode === "player" || mode === "settings")
+            return;
+        settingsReturn = mode;
+        settings.show(group);
+        mode = "settings";
+        settings.forceActiveFocus();
+    }
+    function closeSettings() {
+        if (settingsReturn === "anime" && !App.animeEnabled)
+            goHome();
+        else if (settingsReturn === "anime")
+            showAnime();
+        else if (settingsReturn === "recent")
+            showRecent();
+        else if (settingsReturn === "viewer" && viewer.path)
+            showImage(viewer.path);
+        else if (dir.folder)
+            showGrid();
+        else
+            goHome();
+    }
+    // from: "anime" or "recent" when started from that shelf, so back returns there; else back to the video's folder
+    function playVideo(p, from) {
         if (mode !== "player") {
-            backMode = fromShelf ? "anime" : "grid";
+            backMode = from === "anime" || from === "recent" ? from : "grid";
             playerReturn = fullscreen || win.visibility === Window.Maximized ? Qt.rect(0, 0, 0, 0) : Qt.rect(x, y, width, height);
         }
-        if (!fromShelf)
+        if (from !== "anime")
             ensureFolder(App.dirOf(p));
         playerLoader.active = true;
         player.path = p;
@@ -89,7 +134,14 @@ AppWindow {
         }
     }
     function back() {
-        if (backMode === "grid" && dir.folder) showGrid(); else showAnime();
+        if (backMode === "anime" && App.animeEnabled)
+            showAnime();
+        else if (backMode === "recent")
+            showRecent();
+        else if (dir.folder)
+            showGrid();
+        else
+            goHome();
     }
     // ---- window fit to the video, as mpv and IINA open each video at its size (within 90% of the screen) ----
     property rect playerReturn: Qt.rect(0, 0, 0, 0) // window before the player resized it; empty: leave as is
@@ -142,18 +194,25 @@ AppWindow {
     visible: true
     title: mode === "viewer" && viewer.path ? viewer.path.split("/").pop() + " - HX-MiteMite" : "HX-MiteMite"
     titleText: mode === "viewer" ? (viewer.path.split("/").pop() + (viewer.imageCount ? "   " + viewer.imageIndex + " / " + viewer.imageCount : ""))
-             : mode === "grid" ? dir.folder : mode === "anime" ? "番剧" : ""
+             : mode === "grid" ? dir.folder : mode === "anime" ? "番剧" : mode === "recent" ? "最近播放"
+             : mode === "settings" ? "设置" : ""
     showTitleBar: !fullscreen && mode !== "player"
     toastPosition: mode === "player" ? "top" : "bottom"
     titleLeading: [
         IconButton { iconName: "arrow-left"; visible: win.mode === "viewer"; tip: "返回文件夹 (Esc)"; onClicked: win.showGrid() },
+        IconButton { iconName: "arrow-left"; visible: win.mode === "settings"; tip: "返回 (Esc)"; onClicked: win.closeSettings() },
         IconButton { iconName: "arrow-up"; visible: win.mode === "grid" && App.parentDir(dir.folder) !== ""; tip: "上一级 (Backspace)"; onClicked: win.goUp() }
     ]
     titleActions: [
         IconButton { iconName: "info"; visible: win.mode === "viewer"; active: viewer.infoShown; tip: "信息 (I)"; onClicked: viewer.infoShown = !viewer.infoShown },
         IconButton { iconName: "layout-dashboard"; visible: dir.folder !== ""; active: win.mode === "grid"; tip: "网格 (Enter)"; onClicked: win.mode === "grid" && viewer.path ? win.showImage(viewer.path) : win.showGrid() },
-        IconButton { iconName: "library"; active: win.mode === "anime"; tip: "番剧"; onClicked: win.showAnime() },
-        IconButton { id: settingsButton; iconName: "sliders-horizontal"; tip: "设置"; onClicked: settingsMenu.popup(settingsButton, 0, settingsButton.height + 4) },
+        IconButton { iconName: "house"; visible: win.mode !== "settings"; tip: "主页 (Alt+Home)"; onClicked: win.goHome() },
+        IconButton { iconName: "clock"; active: win.mode === "recent"; tip: "最近播放"; onClicked: win.showRecent() },
+        IconButton {
+            iconName: "library"; visible: App.animeEnabled; active: win.mode === "anime"
+            tip: App.animeReady ? "番剧" : "番剧 (还没设目录)"; onClicked: win.showAnime()
+        },
+        IconButton { iconName: "settings"; active: win.mode === "settings"; tip: "设置 (Ctrl+,)"; onClicked: win.mode === "settings" ? win.closeSettings() : win.openSettings() },
         IconButton { iconName: Theme.dark ? "sun" : "moon"; tip: Theme.dark ? "亮色" : "暗色"; onClicked: App.theme = Theme.dark ? "light" : "dark" }
     ]
 
@@ -162,7 +221,10 @@ AppWindow {
         if (!App.shooting)
             restoreGeometry();
         updateTarget();
-        if (App.startMode === "anime") showAnime(); else open(App.startPath);
+        if (App.startPath)
+            open(App.startPath);
+        else if (!App.shooting) // the shooter shows its own views
+            goHome();
     }
     Connections {
         target: App
@@ -224,8 +286,21 @@ AppWindow {
         anchors.fill: parent
         visible: win.mode === "anime"
         host: win
-        onPlayRequested: p => win.playVideo(p, true)
+        onPlayRequested: p => win.playVideo(p, "anime")
         onFolderRequested: p => win.openFolder(p)
+    }
+    RecentPane {
+        id: recent
+        anchors.fill: parent
+        visible: win.mode === "recent"
+        host: win
+        onPlayRequested: p => win.playVideo(p, "recent")
+        onFolderRequested: p => win.openFolder(p)
+    }
+    SettingsPane {
+        id: settings
+        anchors.fill: parent
+        visible: win.mode === "settings"
     }
     Loader {
         id: playerLoader
@@ -243,14 +318,10 @@ AppWindow {
     ClassifyDialog { id: classify; host: win }
     Shots { id: shots; win: win }
 
-    Menu {
-        id: settingsMenu
-        MenuItem { text: "滚轮翻页 (Ctrl+滚轮缩放)"; checkable: true; checked: App.wheelNavigates; onTriggered: App.wheelNavigates = checked }
-        MenuItem { text: "到头后循环"; checkable: true; checked: App.wrapAround; onTriggered: App.wrapAround = checked }
-        MenuItem { text: "窗口贴合视频尺寸"; checkable: true; checked: App.fitWindowToVideo; onTriggered: App.fitWindowToVideo = checked }
-    }
-
-    Shortcut { sequences: ["F", "F11"]; enabled: !classify.opened && win.mode !== "anime"; onActivated: win.toggleFullscreen() }
-    Shortcut { sequence: "Esc"; enabled: win.fullscreen && win.mode !== "player"; onActivated: win.showNormal() }
+    Shortcut { sequences: ["F", "F11"]; enabled: !classify.opened && win.mode !== "anime" && win.mode !== "recent" && win.mode !== "settings"; onActivated: win.toggleFullscreen() }
+    Shortcut { sequence: "Esc"; enabled: win.fullscreen && win.mode !== "player" && win.mode !== "settings"; onActivated: win.showNormal() }
+    Shortcut { sequence: "Esc"; enabled: win.mode === "settings"; onActivated: win.closeSettings() }
+    Shortcut { sequence: "Ctrl+,"; enabled: !classify.opened && win.mode !== "player"; onActivated: win.mode === "settings" ? win.closeSettings() : win.openSettings() }
+    Shortcut { sequence: "Alt+Home"; enabled: !classify.opened && win.mode !== "player"; onActivated: win.goHome() }
     Shortcut { sequences: [StandardKey.Quit]; onActivated: win.close() }
 }

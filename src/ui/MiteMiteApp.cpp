@@ -59,7 +59,7 @@ MiteMiteApp *MiteMiteApp::create(QQmlEngine *, QJSEngine *)
 QString MiteMiteApp::startMode() const
 {
     if (m_start.path.isEmpty())
-        return QStringLiteral("anime");
+        return homeView();
     const QFileInfo fi(m_start.path);
     if (fi.isDir())
         return QStringLiteral("grid");
@@ -180,6 +180,81 @@ void MiteMiteApp::setFitWindowToVideo(bool on)
 {
     m_settings.setValue(QStringLiteral("fitWindowToVideo"), on);
     emit settingsChanged();
+}
+
+QString MiteMiteApp::homePage() const
+{
+    const QString page = m_settings.value(QStringLiteral("home/page")).toString();
+    return page == u"recent" || page == u"anime" ? page : QStringLiteral("folder");
+}
+
+void MiteMiteApp::setHomePage(const QString &page)
+{
+    if (page == homePage())
+        return;
+    m_settings.setValue(QStringLiteral("home/page"), page);
+    emit settingsChanged();
+}
+
+QString MiteMiteApp::homeFolder() const
+{
+    return m_settings.value(QStringLiteral("home/folder")).toString();
+}
+
+void MiteMiteApp::setHomeFolder(const QString &dir)
+{
+    m_settings.setValue(QStringLiteral("home/folder"), dir);
+    emit settingsChanged();
+}
+
+bool MiteMiteApp::animeEnabled() const
+{
+    return m_settings.value(QStringLiteral("anime/enabled"), true).toBool();
+}
+
+void MiteMiteApp::setAnimeEnabled(bool on)
+{
+    m_settings.setValue(QStringLiteral("anime/enabled"), on);
+    emit settingsChanged();
+}
+
+bool MiteMiteApp::animeReady() const
+{
+    return animeEnabled() && !animeRoot().isEmpty();
+}
+
+QString MiteMiteApp::homeView() const
+{
+    const QString page = homePage();
+    if (page == u"anime" && animeReady())
+        return page;
+    return page == u"recent" ? page : QStringLiteral("grid");
+}
+
+QString MiteMiteApp::homeDir() const
+{
+    const QString pics = QStandardPaths::writableLocation(QStandardPaths::PicturesLocation);
+    for (const QString &d : {homeFolder(), m_settings.value(QStringLiteral("home/lastFolder")).toString(), pics})
+        if (!d.isEmpty() && QFileInfo(d).isDir())
+            return QDir(d).absolutePath();
+    return QDir::homePath();
+}
+
+void MiteMiteApp::rememberFolder(const QString &dir)
+{
+    if (!dir.isEmpty())
+        m_settings.setValue(QStringLiteral("home/lastFolder"), dir);
+}
+
+QStringList MiteMiteApp::settingsGroupFiles() const
+{
+    const QDir module(QStringLiteral(":/qt/qml/HxMiteMite/App"));
+    QStringList urls;
+    const QStringList names =
+        module.entryList({QStringLiteral("SettingsGroup*.qml")}, QDir::Files, QDir::Name);
+    for (const QString &name : names)
+        urls.append(QStringLiteral("qrc:/qt/qml/HxMiteMite/App/") + name);
+    return urls;
 }
 
 QVariantMap MiteMiteApp::fileInfo(const QString &path) const

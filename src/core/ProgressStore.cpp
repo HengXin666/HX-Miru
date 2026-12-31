@@ -8,6 +8,8 @@
 #include <QJsonObject>
 #include <QSaveFile>
 
+#include <algorithm>
+
 namespace mitemite {
 
 ProgressStore::ProgressStore(const QString &stateDir)
@@ -82,6 +84,21 @@ void ProgressStore::forget(const QString &path)
 {
     if (m_items.remove(QFileInfo(path).absoluteFilePath()))
         save();
+}
+
+QList<ProgressStore::Entry> ProgressStore::recent(int limit) const
+{
+    QList<Entry> all;
+    all.reserve(m_items.size());
+    for (auto it = m_items.cbegin(); it != m_items.cend(); ++it)
+        all.append({it.key(), it.value()});
+    // the path breaks ties: progress.json keeps whole seconds
+    std::sort(all.begin(), all.end(), [](const Entry &a, const Entry &b) {
+        return a.progress.updated != b.progress.updated ? a.progress.updated > b.progress.updated : a.path < b.path;
+    });
+    if (limit >= 0 && all.size() > limit)
+        all.resize(limit);
+    return all;
 }
 
 } // namespace mitemite
