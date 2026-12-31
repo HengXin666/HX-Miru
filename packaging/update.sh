@@ -14,8 +14,7 @@
 #   --tag     install that release (a prerelease too) instead of the latest
 #   --force   download and switch even when that version is already installed
 #   curl -fsSL https://github.com/HengXin666/HX-MiteMite/releases/latest/download/update.sh | bash
-# Environment: APPS_DIR (default ~/Apps), MITEMITE_REPO (default HengXin666/HX-MiteMite), GH_TOKEN (optional, for the
-#   API rate limit)
+# Environment: APPS_DIR (default ~/Apps), MITEMITE_REPO (default HengXin666/HX-MiteMite)
 set -euo pipefail
 
 REPO="${MITEMITE_REPO:-HengXin666/HX-MiteMite}"
@@ -36,24 +35,25 @@ while (($#)); do
         --force) force=1 ;;
         --tag) tag="${2:?--tag needs a tag}"; shift ;;
         --tag=*) tag="${1#--tag=}" ;;
-        -h|--help) sed -n '2,19p' "${BASH_SOURCE[0]:-$0}" 2>/dev/null | sed 's/^# \{0,1\}//'; exit 0 ;;
+        -h|--help) sed -n '2,17p' "${BASH_SOURCE[0]:-$0}" 2>/dev/null | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) die "unknown argument $1" ;;
     esac
     shift
 done
 for c in curl sha256sum; do command -v "${c}" >/dev/null || die "${c} not found"; done
 
-api() {
-    curl -fsSL --retry 3 -H 'Accept: application/vnd.github+json' \
-        ${GH_TOKEN:+-H "Authorization: Bearer ${GH_TOKEN}"} "https://api.github.com/repos/${REPO}/$1"
-}
-if [[ -n "${tag}" ]]; then json="$(api "releases/tags/${tag}")"; else json="$(api releases/latest)"; fi \
-    || die "no release ${tag:-latest} in ${REPO}"
-urls="$(grep -o '"browser_download_url": *"[^"]*"' <<<"${json}" | sed 's/.*"\(https[^"]*\)"$/\1/')"
-app_url="$(grep -E '/HX-MiteMite-[^/]+-x86_64\.AppImage$' <<<"${urls}" | head -n1 || true)"
-sums_url="$(grep -E '/SHA256SUMS$' <<<"${urls}" | head -n1 || true)"
-[[ -n "${app_url}" && -n "${sums_url}" ]] || die "release ${tag:-latest} of ${REPO} has no HX-MiteMite x86_64 AppImage with SHA256SUMS"
-name="${app_url##*/}"
+# no API calls (no rate limit, no token): /releases/latest redirects to /releases/tag/<tag>, and the release's
+# SHA256SUMS names its AppImage
+if [[ -z "${tag}" ]]; then
+    tag="$(curl -fsSL --retry 3 -o /dev/null -w '%{url_effective}' "https://github.com/${REPO}/releases/latest")" \
+        || die "no release in ${REPO}"
+    [[ "${tag}" == */releases/tag/* ]] || die "${REPO} has no latest release"
+    tag="${tag##*/releases/tag/}"
+fi
+base="https://github.com/${REPO}/releases/download/${tag}"
+sums="$(curl -fsSL --retry 3 "${base}/SHA256SUMS")" || die "release ${tag} of ${REPO} has no SHA256SUMS"
+name="$(grep -oE 'HX-MiteMite-[^ /]+-x86_64\.AppImage$' <<<"${sums}" | head -n1 || true)"
+[[ -n "${name}" ]] || die "release ${tag} of ${REPO} has no HX-MiteMite x86_64 AppImage"
 version="${name#HX-MiteMite-}"; version="${version%-x86_64.AppImage}"
 target="${APPS_DIR}/${name}"
 
@@ -65,7 +65,7 @@ elif [[ -e "${LINK}" || -e "${LEGACY}" ]]; then
     installed="(an earlier install without a version)"
 fi
 echo "installed: ${installed:-none}"
-echo "release:   ${version}  (${REPO})"
+echo "release:   ${version}  (${REPO} ${tag})"
 ((check)) && exit 0
 if [[ "${installed}" == "${version}" && -f "${target}" && ${force} == 0 ]]; then
     echo "already up to date"
@@ -80,9 +80,8 @@ trap 'rm -rf -- "${tmp}"' EXIT
 trap 'exit 130' INT TERM
 
 log "download ${name}"
-curl -fL --retry 3 --progress-bar -o "${tmp}/${name}" "${app_url}"
-curl -fsSL --retry 3 -o "${tmp}/SHA256SUMS" "${sums_url}"
-grep -E " \*?${name//./\\.}\$" "${tmp}/SHA256SUMS" > "${tmp}/expected" || die "SHA256SUMS does not list ${name}"
+curl -fL --retry 3 --progress-bar -o "${tmp}/${name}" "${base}/${name}"
+grep -E " \*?${name//./\\.}\$" <<<"${sums}" > "${tmp}/expected" || die "SHA256SUMS does not list ${name}"
 (cd "${tmp}" && sha256sum -c --quiet expected) || die "${name} does not match SHA256SUMS"
 # type 2 AppImages carry "AI\x02" at offset 8
 [[ "$(od -An -c -j8 -N3 "${tmp}/${name}" | tr -d ' ')" == 'AI002' ]] || die "${name} is not a type 2 AppImage"
