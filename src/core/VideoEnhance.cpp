@@ -40,20 +40,11 @@ const Chain kAnimeSoftHigh{"Anime4K B 高",
                             "Anime4K_AutoDownscalePre_x4.glsl", "Anime4K_Upscale_CNN_x2_M.glsl"}};
 const Chain kLive{"FSRCNNX", {"FSRCNNX_x2_8-0-4-1.glsl"}};
 
-constexpr int kSoftBelow = 900;     // sources under 900 lines take Anime4K's mode B
-constexpr double kNativeBelow = 1.2; // scaled up less than this, there is nothing to reconstruct
-
-// How much the picture grows to fill the screen; 0 while the size is unknown
-double fitScale(const Target &t)
-{
-    if (t.source.isEmpty() || t.screen.isEmpty())
-        return 0;
-    return std::min(double(t.screen.width()) / t.source.width(), double(t.screen.height()) / t.source.height());
-}
+constexpr int kSoftBelow = 900; // sources under 900 lines take Anime4K's mode B
 
 const Chain *chainFor(Preset p, Level l, const Target &t)
 {
-    if (p == Preset::Off || fitScale(t) < kNativeBelow)
+    if (p == Preset::Off || upscale(t) < kNativeBelow)
         return nullptr;
     if (p == Preset::Live)
         return &kLive;
@@ -63,7 +54,19 @@ const Chain *chainFor(Preset p, Level l, const Target &t)
     return soft ? &kAnimeSoft : &kAnimeSharp;
 }
 
+QString sizeText(QSize s) { return QStringLiteral("%1×%2").arg(s.width()).arg(s.height()); }
+
 } // namespace
+
+double upscale(const Target &t)
+{
+    if (t.source.isEmpty())
+        return 0;
+    double fit = 0;
+    if (!t.screen.isEmpty())
+        fit = std::min(double(t.screen.width()) / t.source.width(), double(t.screen.height()) / t.source.height());
+    return std::max(fit, t.viewScale);
+}
 
 std::optional<Preset> parse(const QString &name)
 {
@@ -122,8 +125,136 @@ QString describe(Preset preset, Level level, const Target &target)
         return QStringLiteral("原画");
     if (target.source.isEmpty())
         return {};
-    const Chain *c = chainFor(preset, level, target);
-    return c ? QString::fromLatin1(c->label) : QStringLiteral("片源已够清晰, 不放大");
+    if (const Chain *c = chainFor(preset, level, target))
+        return QString::fromLatin1(c->label) + (target.cropped ? QStringLiteral(" · 只算可见区域") : QString());
+    // the reason it is off, with the sizes behind it: a 1080p film on a 1080p screen is never scaled up until zoomed
+    QString why = QStringLiteral("放大不到 %1 倍 (片源 %2").arg(kNativeBelow).arg(sizeText(target.source));
+    if (!target.screen.isEmpty())
+        why += QStringLiteral(", 全屏 ") + sizeText(target.screen);
+    return why + QStringLiteral("), 放大画面 (Ctrl+=) 后生效");
+}
+
+QByteArray hookOf(Preset preset)
+{
+    return preset == Preset::Live ? QByteArrayLiteral("LUMA") : QByteArrayLiteral("MAIN");
+}
+
+Shader cropShader(QRect c)
+{
+    // the output is the crop at 1:1. mpv takes a smaller hooked texture for the whole frame scaled down, so it keeps
+    // no offset: the player's zoom and pan are compensated instead (crop::compensate). HOOKED_pos runs 0..1 across
+    // the output
+    const QByteArray text = QStringLiteral(R"(//!DESC HX-MiteMite visible crop
+//!HOOK NATIVE
+//!BIND HOOKED
+//!WIDTH %3
+//!HEIGHT %4
+vec4 hook()
+{
+    return HOOKED_tex((HOOKED_pos * vec2(%3.0, %4.0) + vec2(%1.0, %2.0)) * HOOKED_pt);
+}
+)")
+                                .arg(c.x())
+                                .arg(c.y())
+                                .arg(c.width())
+                                .arg(c.height())
+                                .toUtf8();
+    return {QStringLiteral("crop-%1-%2-%3x%4.glsl").arg(c.x()).arg(c.y()).arg(c.width()).arg(c.height()), text};
+}
+
+Shader saveOriginal(Preset preset)
+{
+    const QByteArray hook = hookOf(preset);
+    const QByteArray text = "//!DESC HX-MiteMite original for comparison\n//!HOOK " + hook +
+                            "\n//!BIND HOOKED\n//!SAVE MITEMITE_ORIG\nvec4 hook()\n{\n    return HOOKED_tex(HOOKED_pos);\n}\n";
+    return {QStringLiteral("orig-%1.glsl").arg(QString::fromLatin1(hook).toLower()), text};
+}
+
+QByteArray followView(const QByteArray &glsl)
+{
+    // NATIVE_CROPPED is mpv's source rectangle in the units of the texture being hooked: the visible part of MAIN
+    // (or LUMA) wherever the chain stands. The visible part in NATIVE's units is NATIVE_CROPPED * NATIVE / MAIN,
+    // and the size that brings it to the screen is MAIN * OUTPUT / NATIVE_CROPPED
+    static const QList<std::pair<QByteArray, QByteArray>> when = {
+        {"MAIN.w", "NATIVE_CROPPED.w"},
+        {"MAIN.h", "NATIVE_CROPPED.h"},
+        {"LUMA.w", "NATIVE_CROPPED.w"},
+        {"LUMA.h", "NATIVE_CROPPED.h"},
+        {"NATIVE.w", "NATIVE_CROPPED.w NATIVE.w * MAIN.w /"},
+        {"NATIVE.h", "NATIVE_CROPPED.h NATIVE.h * MAIN.h /"},
+    };
+    static const QList<std::pair<QByteArray, QByteArray>> size = {
+        {"OUTPUT.w", "MAIN.w OUTPUT.w * NATIVE_CROPPED.w /"},
+        {"OUTPUT.h", "MAIN.h OUTPUT.h * NATIVE_CROPPED.h /"},
+    };
+    QList<QByteArray> lines = glsl.split('\n');
+    for (QByteArray &line : lines) {
+        const bool isWhen = line.startsWith("//!WHEN ");
+        const bool isSize = line.startsWith("//!WIDTH ") || line.startsWith("//!HEIGHT ");
+        if (!isWhen && !isSize)
+            continue;
+        const bool cr = line.endsWith('\r'); // the Anime4K files have CRLF line ends
+        const int head = line.indexOf(' ') + 1;
+        QList<QByteArray> tokens = line.mid(head, line.size() - head - (cr ? 1 : 0)).split(' ');
+        for (QByteArray &t : tokens)
+            for (const auto &[from, to] : isWhen ? when : size)
+                if (t == from)
+                    t = to;
+        line = line.left(head) + tokens.join(' ') + (cr ? "\r" : "");
+    }
+    return lines.join('\n');
+}
+
+double quantizeSplit(double split)
+{
+    return std::round(std::clamp(split, 0.0, 1.0) * 512) / 512;
+}
+
+Shader mixShader(Preset preset, double split, bool originalLeft)
+{
+    const QByteArray hook = hookOf(preset);
+    const QString at = QString::number(quantizeSplit(split), 'f', 6);
+    const QString text = QStringLiteral(R"(//!DESC HX-MiteMite comparison
+//!HOOK %1
+//!BIND HOOKED
+//!BIND MITEMITE_ORIG
+// Catmull-Rom in 9 bilinear taps (the original is smaller than the enhanced plane when the chain doubled it)
+vec4 original(vec2 pos)
+{
+    vec2 size = MITEMITE_ORIG_size;
+    vec2 p = pos * size;
+    vec2 t1 = floor(p - 0.5) + 0.5;
+    vec2 f = p - t1;
+    vec2 w0 = f * (-0.5 + f * (1.0 - 0.5 * f));
+    vec2 w1 = 1.0 + f * f * (-2.5 + 1.5 * f);
+    vec2 w2 = f * (0.5 + f * (2.0 - 1.5 * f));
+    vec2 w3 = f * f * (-0.5 + 0.5 * f);
+    vec2 w12 = w1 + w2;
+    vec2 p0 = (t1 - 1.0) / size;
+    vec2 p3 = (t1 + 2.0) / size;
+    vec2 p12 = (t1 + w2 / w12) / size;
+    vec4 c = vec4(0.0);
+    c += MITEMITE_ORIG_tex(vec2(p0.x, p0.y)) * w0.x * w0.y;
+    c += MITEMITE_ORIG_tex(vec2(p12.x, p0.y)) * w12.x * w0.y;
+    c += MITEMITE_ORIG_tex(vec2(p3.x, p0.y)) * w3.x * w0.y;
+    c += MITEMITE_ORIG_tex(vec2(p0.x, p12.y)) * w0.x * w12.y;
+    c += MITEMITE_ORIG_tex(vec2(p12.x, p12.y)) * w12.x * w12.y;
+    c += MITEMITE_ORIG_tex(vec2(p3.x, p12.y)) * w3.x * w12.y;
+    c += MITEMITE_ORIG_tex(vec2(p0.x, p3.y)) * w0.x * w3.y;
+    c += MITEMITE_ORIG_tex(vec2(p12.x, p3.y)) * w12.x * w3.y;
+    c += MITEMITE_ORIG_tex(vec2(p3.x, p3.y)) * w3.x * w3.y;
+    return c;
+}
+vec4 hook()
+{
+    bool left = HOOKED_pos.x < %2;
+    return left == %3 ? original(HOOKED_pos) : HOOKED_tex(HOOKED_pos);
+}
+)")
+                             .arg(QString::fromLatin1(hook), at, originalLeft ? QStringLiteral("true") : QStringLiteral("false"));
+    return {QStringLiteral("mix-%1-%2-%3.glsl")
+                .arg(QString::fromLatin1(hook).toLower(), at, originalLeft ? QStringLiteral("l") : QStringLiteral("r")),
+            text.toUtf8()};
 }
 
 QString bundledShaderDir()

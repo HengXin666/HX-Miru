@@ -1,6 +1,10 @@
 // MpvCore's filters: picture enhancement (vf / shaders), 补帧 with its governor, and the audio preset (af)
 #include "MpvCore.h"
 
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+
 #include <mpv/client.h>
 
 #include <algorithm>
@@ -34,6 +38,119 @@ void MpvCore::setEnhanceScreen(QSize screen, double refreshRate)
     m_enhanceTarget.displayFps = refreshRate;
     if (applyEnhance())
         emit enhanceChanged();
+}
+
+void MpvCore::setView(video::ZoomPan view)
+{
+    if (view == m_view)
+        return;
+    m_view = view;
+    // at once: a crop that no longer holds the visible part would show its clamped edge
+    if (applyEnhance())
+        emit enhanceChanged();
+}
+
+void MpvCore::setViewSize(QSizeF devicePixels)
+{
+    if (devicePixels == m_viewPx)
+        return;
+    m_viewPx = devicePixels;
+    viewMoved();
+}
+
+void MpvCore::setCompare(const Compare &compare)
+{
+    if (compare == m_compare)
+        return;
+    m_compare = compare;
+    viewMoved();
+}
+
+void MpvCore::viewMoved()
+{
+    if (m_viewThrottle.isActive()) {
+        m_viewPending = true;
+        return;
+    }
+    if (applyEnhance())
+        emit enhanceChanged();
+    m_viewThrottle.start();
+}
+
+void MpvCore::writeView()
+{
+    const video::ZoomPan v = crop::compensate(m_view, m_crop, m_signal.size);
+    if (!m_handle || v == m_mpvView)
+        return;
+    m_mpvView = v;
+    mpv_handle *h = m_handle.get();
+    mpv_set_property(h, "video-zoom", MPV_FORMAT_DOUBLE, &m_mpvView.zoom);
+    mpv_set_property(h, "video-pan-x", MPV_FORMAT_DOUBLE, &m_mpvView.panX);
+    mpv_set_property(h, "video-pan-y", MPV_FORMAT_DOUBLE, &m_mpvView.panY);
+}
+
+QString MpvCore::shaderFile(const enhance::Shader &shader)
+{
+    if (!m_generated) {
+        m_generated = std::make_unique<QTemporaryDir>(QDir::tempPath() + QStringLiteral("/hx-mitemite-shaders-XXXXXX"));
+        if (!m_generated->isValid()) {
+            m_generated.reset();
+            return {};
+        }
+    }
+    // mpv caches a shader by its path: the name carries the content, so a file is written once
+    const QString path = m_generated->filePath(shader.fileName);
+    if (!QFile::exists(path)) {
+        QFile f(path);
+        if (!f.open(QIODevice::WriteOnly) || f.write(shader.text) != shader.text.size())
+            return {};
+    }
+    return path;
+}
+
+QString MpvCore::followingCopy(const QString &bundled)
+{
+    if (const auto it = m_following.constFind(bundled); it != m_following.cend())
+        return *it;
+    QFile in(bundled);
+    if (!in.open(QIODevice::ReadOnly))
+        return {};
+    const QString copy = shaderFile({QStringLiteral("view-") + QFileInfo(bundled).fileName(), enhance::followView(in.readAll())});
+    if (!copy.isEmpty())
+        m_following.insert(bundled, copy);
+    return copy;
+}
+
+QByteArray MpvCore::localShaders(const QByteArray &chain)
+{
+    const QSize frame = m_signal.size;
+    const video::ViewRects view = video::visibleRects(frame, QSizeF(m_videoSize), m_viewPx, m_view);
+    // a crop only for Anime4K (FSRCNNX works on the luma plane, before NATIVE), and for frames the geometry
+    // describes; it is kept while it holds the visible part, so small pans move mpv's zoom alone
+    QRect crop;
+    if (m_enhance == enhance::Preset::Anime && !view.isEmpty() && m_rotate % 180 == 0)
+        crop = crop::serves(m_crop, view.source, frame) ? m_crop : crop::bake(view.source, frame, crop::kPanMargin);
+    QStringList all;
+    if (!crop.isEmpty())
+        all << shaderFile(enhance::cropShader(crop));
+    const bool comparing = m_compare.on || m_compare.holdOriginal;
+    if (comparing)
+        all << shaderFile(enhance::saveOriginal(m_enhance));
+    for (const QString &s : QString::fromUtf8(chain).split(u':', Qt::SkipEmptyParts))
+        all << followingCopy(s);
+    if (comparing) {
+        const double split =
+            m_compare.holdOriginal ? 1.0 : crop::splitInTexture(m_compare.viewX, view, crop, frame);
+        all << shaderFile(enhance::mixShader(m_enhance, split, m_compare.holdOriginal || m_compare.originalLeft));
+    }
+    if (all.contains(QString())) { // no temporary directory: the stock chain on the whole frame
+        m_crop = {};
+        m_chainDir = m_enhanceTarget.shaderDir;
+        return chain;
+    }
+    m_crop = crop;
+    m_chainDir = m_generated->path();
+    return all.join(u':').toUtf8();
 }
 
 void MpvCore::setInterpolation(interp::Mode mode)
@@ -119,8 +236,16 @@ bool MpvCore::applyEnhance()
         m_enhanceApplied = m_enhanceBase;
     }
     QHash<QByteArray, QByteArray> want = m_enhanceBase;
-    for (const auto &[key, value] : enhance::options(m_enhance, m_level, m_enhanceTarget))
-        want.insert(key, value);
+    m_enhanceTarget.viewScale =
+        video::visibleRects(m_signal.size, QSizeF(m_videoSize), m_viewPx, m_view).scale;
+    bool chain = false;
+    for (const auto &[key, value] : enhance::options(m_enhance, m_level, m_enhanceTarget)) {
+        chain = chain || key == "glsl-shaders";
+        want.insert(key, key == "glsl-shaders" ? localShaders(value) : value);
+    }
+    if (!chain)
+        m_crop = {};
+    m_enhanceTarget.cropped = !m_crop.isEmpty();
     const interp::Model model = interp::pick(
         m_enhance == enhance::Preset::Anime ? interp::Model::Anime : interp::Model::General, m_enhanceTarget.source,
         m_enhanceTarget.sourceFps);
@@ -155,6 +280,7 @@ bool MpvCore::applyEnhance()
             qWarning("mpv: cannot set %s=%s", it.key().constData(), it.value().constData());
         m_enhanceApplied.insert(it.key(), it.value());
     }
+    writeView(); // right after the shaders: a new crop moves mpv's zoom and pan with it
     QString motion;
     if (!m_interpBundle)
         motion = QStringLiteral("此版本不含补帧");
@@ -212,7 +338,7 @@ void MpvCore::updateEffects()
     w.interpolationModel = m_interpModel;
     w.enhance = m_enhance != enhance::Preset::Off;
     w.enhanceInfo = m_enhanceInfo;
-    w.shaderDir = m_enhanceTarget.shaderDir;
+    w.shaderDir = m_chainDir.isEmpty() ? m_enhanceTarget.shaderDir : m_chainDir;
     w.hwdec = m_hwdec;
     w.audioFx = m_audioFx != audiofx::Preset::Off;
     w.audioFxInfo = m_audioFxInfo;

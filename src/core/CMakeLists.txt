@@ -29,6 +29,7 @@ add_library(mitemitecore STATIC
     ThumbnailPaths.cpp ThumbnailPaths.h
     VideoEnhance.cpp VideoEnhance.h
     VideoGeometry.cpp VideoGeometry.h
+    VisibleCrop.cpp VisibleCrop.h
     VipsInclude.h
     WatchHistory.cpp WatchHistory.h
 )

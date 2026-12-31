@@ -342,6 +342,17 @@ void MiteMiteApp::setQualityBanner(bool on)
     emit settingsChanged();
 }
 
+bool MiteMiteApp::compareDefault() const
+{
+    return m_settings.value(QStringLiteral("player/compareDefault"), false).toBool();
+}
+
+void MiteMiteApp::setCompareDefault(bool on)
+{
+    m_settings.setValue(QStringLiteral("player/compareDefault"), on);
+    emit settingsChanged();
+}
+
 QVariantMap MiteMiteApp::fileInfo(const QString &path) const
 {
     const QFileInfo fi(path);

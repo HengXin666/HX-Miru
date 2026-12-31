@@ -130,6 +130,65 @@ private slots:
         QVERIFY(core.qualityBanner().isEmpty());
     }
 
+    // Zoomed in, the anime preset runs on the visible part: a crop shader ahead of Anime4K, held while pans stay
+    // inside it, with mpv's zoom and pan compensated for it; every shader is a copy that sizes itself by the view.
+    // Back at zoom 0, nothing. 对比 saves the original before the chain and splits after it
+    void enhancementFollowsTheZoom()
+    {
+        if (m_video.isEmpty())
+            QSKIP("ffmpeg not available to make a test video");
+        const QString clip = m_tmp.filePath("1080p.mp4");
+        QProcess ff;
+        ff.start("ffmpeg", {"-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=size=1920x1080:rate=24:duration=0.5",
+                            "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", clip});
+        QVERIFY(ff.waitForFinished(60000) && ff.exitCode() == 0);
+
+        using mitemite::enhance::Preset;
+        const QSize frame(1920, 1080);
+        mitemite::MpvCore core(headless());
+        core.setEnhanceScreen(frame);
+        core.setViewSize(QSizeF(frame));
+        core.setEnhance(Preset::Anime);
+        core.load(clip);
+        QTRY_COMPARE_WITH_TIMEOUT(core.playbackSignal().size, frame, 10000);
+        QTRY_VERIFY_WITH_TIMEOUT(core.enhanceInfo().contains("Ctrl+="), 5000); // 1080p on 1080p: nothing to do
+        QCOMPARE(prop(core, "glsl-shaders"), QString());
+
+        const mitemite::video::ZoomPan zoomed{1, 0, 0}; // 200% at the centre
+        core.setView(zoomed);
+        QStringList chain = prop(core, "glsl-shaders").split(':');
+        QVERIFY2(QFileInfo(chain.first()).fileName().startsWith("crop-"), qPrintable(chain.join(' ')));
+        QVERIFY(QFile::exists(chain.first()));
+        QCOMPARE(QFileInfo(chain.at(3)).fileName(), QString("view-Anime4K_Upscale_CNN_x2_M.glsl"));
+        const QRect crop = core.enhanceCrop();
+        QVERIFY(crop.contains(QRect(480, 270, 960, 540)));
+        QVERIFY(crop.width() < 1920);
+        const auto mpvView = mitemite::crop::compensate(zoomed, crop, frame);
+        // mpv prints the property with its own rounding: compare to a few millionths, not digit for digit
+        QVERIFY2(qAbs(prop(core, "video-zoom").toDouble() - mpvView.zoom) < 1e-5, qPrintable(prop(core, "video-zoom")));
+        QVERIFY2(core.enhanceInfo().endsWith(QString::fromUtf8("只算可见区域")), qPrintable(core.enhanceInfo()));
+        QTRY_VERIFY(core.effects().at(1).state == mitemite::effects::State::On);
+
+        core.setView({1, 0.05, 0}); // a small pan: same crop, mpv's pan moves
+        QCOMPARE(core.enhanceCrop(), crop);
+        QCOMPARE(prop(core, "glsl-shaders").split(':'), chain);
+
+        core.setCompare({true, 960, true, false});
+        QTRY_VERIFY_WITH_TIMEOUT(prop(core, "glsl-shaders").contains("mix-main-"), 2000);
+        chain = prop(core, "glsl-shaders").split(':');
+        QVERIFY(QFileInfo(chain.at(0)).fileName().startsWith("crop-"));
+        QCOMPARE(QFileInfo(chain.at(1)).fileName(), QString("orig-main.glsl"));
+        QVERIFY(QFileInfo(chain.last()).fileName().startsWith("mix-main-"));
+        core.setCompare({true, 960, true, true}); // X held: the original everywhere
+        QTRY_VERIFY_WITH_TIMEOUT(prop(core, "glsl-shaders").contains("mix-main-1.000000-l"), 2000);
+
+        core.setCompare({});
+        core.setView({});
+        QTRY_COMPARE_WITH_TIMEOUT(prop(core, "glsl-shaders"), QString(), 2000);
+        QVERIFY(core.enhanceCrop().isEmpty());
+        QCOMPARE(prop(core, "video-zoom").toDouble(), 0.0);
+    }
+
     void externalAssTrack()
     {
         if (m_video.isEmpty())

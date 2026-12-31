@@ -76,6 +76,49 @@ private slots:
         // a 1080p source on a 1080p screen likewise
         QVERIFY(shaderNames(options(Preset::Anime, Level::Standard, {{1920, 1080}, {1920, 1080}, {}})).isEmpty());
     }
+    // the screen alone decides at zoom 0; zoomed in, the view's own scale counts
+    void zoomCountsAsScalingUp()
+    {
+        Target t{{1920, 1080}, {1920, 1080}, QStringLiteral("/s")};
+        QVERIFY(shaderNames(options(Preset::Anime, Level::Standard, t)).isEmpty());
+        QVERIFY(describe(Preset::Anime, Level::Standard, t).contains(QStringLiteral("Ctrl+=")));
+        QVERIFY(describe(Preset::Anime, Level::Standard, t).contains(QStringLiteral("1920×1080")));
+        t.viewScale = 1.25 * 1.25;
+        QVERIFY(shaderNames(options(Preset::Anime, Level::Standard, t)).contains(QStringLiteral("Anime4K_Upscale_CNN_x2_M.glsl")));
+        QCOMPARE(describe(Preset::Anime, Level::Standard, t), QStringLiteral("Anime4K A"));
+        t.cropped = true;
+        QCOMPARE(describe(Preset::Anime, Level::Standard, t), QStringLiteral("Anime4K A · 只算可见区域"));
+        t.viewScale = 1.1;
+        QVERIFY(shaderNames(options(Preset::Live, Level::Standard, t)).isEmpty());
+        QCOMPARE(upscale({{1920, 1080}, k4k, {}, 0, 0, 1.5}), 2.0); // fullscreen is still the larger
+    }
+    void cropShaderKeepsTheRectangleAtNative()
+    {
+        const Shader s = cropShader(QRect(360, 202, 1200, 676));
+        QCOMPARE(s.fileName, QStringLiteral("crop-360-202-1200x676.glsl"));
+        QVERIFY(s.text.contains("//!HOOK NATIVE"));
+        QVERIFY(s.text.contains("//!WIDTH 1200\n//!HEIGHT 676\n"));
+        QVERIFY(!s.text.contains("OFFSET")); // mpv would move its scaler's source rectangle by it
+        QVERIFY(s.text.contains("vec2(1200.0, 676.0) + vec2(360.0, 202.0)"));
+        QVERIFY(cropShader(QRect(0, 0, 2, 2)).fileName != s.fileName); // mpv caches by path
+    }
+    void comparisonShadersHookThePresetsPlane()
+    {
+        QVERIFY(saveOriginal(Preset::Anime).text.contains("//!HOOK MAIN\n"));
+        QVERIFY(saveOriginal(Preset::Live).text.contains("//!HOOK LUMA\n"));
+        QVERIFY(saveOriginal(Preset::Anime).text.contains("//!SAVE MITEMITE_ORIG"));
+        const Shader left = mixShader(Preset::Anime, 0.5, true);
+        QVERIFY(left.text.contains("//!BIND MITEMITE_ORIG"));
+        QVERIFY(left.text.contains("HOOKED_pos.x < 0.500000"));
+        QVERIFY(left.text.contains("left == true"));
+        QVERIFY(mixShader(Preset::Anime, 0.5, false).text.contains("left == false"));
+        QVERIFY(mixShader(Preset::Anime, 0.5, false).fileName != left.fileName);
+        // a drag reuses programs: nearby positions share a step, and the line stays in the plane
+        QCOMPARE(mixShader(Preset::Anime, 0.5001, true).fileName, left.fileName);
+        QCOMPARE(quantizeSplit(1.7), 1.0);
+        QCOMPARE(quantizeSplit(-1), 0.0);
+        QCOMPARE(quantizeSplit(0.25), 0.25);
+    }
     void liveUsesFsrcnnxAndDeband()
     {
         const Options o = options(Preset::Live, Level::Standard, {{1920, 1080}, k4k, QStringLiteral("/s")});

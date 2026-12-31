@@ -48,7 +48,9 @@ QtObject {
             { name: "update-ready", wait: 1600 },
             { name: "settings-update", wait: 1500 },
             { name: "settings-update-compare", wait: 1500 },
-            { name: "settings-privacy", wait: 1200 }
+            { name: "settings-privacy", wait: 1200 },
+            { name: "player-compare", wait: 9000 },
+            { name: "player-zoom-compare", wait: 14000 }
         ];
         const out = [];
         ["dark", "light"].forEach((theme, t) => views.forEach((v, i) => {
@@ -92,6 +94,8 @@ QtObject {
         case "player-speed":
         case "player-effects":
         case "player-upnext":
+        case "player-compare":
+        case "player-zoom-compare":
             preparePlayer(s.view);
             break;
         case "recent":
@@ -210,6 +214,14 @@ QtObject {
         } else if (view === "player-effects") {
             App.setEffectFor(p.videoKind, "audioFx", "anime"); // the shooter's own settings file
             p.effectsPopup.open();
+        } else if (view === "player-compare" || view === "player-zoom-compare") {
+            // unzoomed, a 1080p film in this window is not scaled up: the line shows why nothing differs. Zoomed
+            // 4x on the lower left, Anime4K runs on the visible part and the halves differ
+            if (view === "player-zoom-compare")
+                p.applyView(App.videoZoomAt(p.view, 2, Qt.point(p.width * 0.25, p.height * 0.75), p.mpv.videoSize,
+                                            Qt.size(p.width, p.height)));
+            p.mpv.compareX = p.width * 0.5;
+            p.mpv.compare = true;
         }
     }
     function finish(s) {
@@ -224,6 +236,8 @@ QtObject {
             win.classify.close();
         if (s.view.startsWith("player")) {
             win.player.closePopups();
+            win.player.mpv.compare = false;
+            win.player.resetView();
             win.player.osd.hide();
             win.player.saveProgress();
             win.back();

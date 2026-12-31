@@ -46,6 +46,8 @@ class MiteMiteApp : public QObject
     Q_PROPERTY(bool qualityBanner READ qualityBanner WRITE setQualityBanner NOTIFY settingsChanged)
     // 记录播放历史: off keeps resume positions but adds nothing to 最近播放
     Q_PROPERTY(bool recordHistory READ recordHistory WRITE setRecordHistory NOTIFY settingsChanged)
+    // 对比 (original vs enhanced at a draggable line) is on when the player opens
+    Q_PROPERTY(bool compareDefault READ compareDefault WRITE setCompareDefault NOTIFY settingsChanged)
 
 public:
     explicit MiteMiteApp(const StartOptions &options, QObject *parent = nullptr);
@@ -98,6 +100,8 @@ public:
     Q_INVOKABLE QStringList settingsGroupFiles() const;
     bool qualityBanner() const;
     void setQualityBanner(bool on);
+    bool compareDefault() const;
+    void setCompareDefault(bool on);
 
     // {name, dir, size, sizeText, modified, exists, isDir, isVideo, isImage}
     Q_INVOKABLE QVariantMap fileInfo(const QString &path) const;
