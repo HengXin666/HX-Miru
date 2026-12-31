@@ -61,16 +61,19 @@ FocusScope {
             model: shelf
             onActivated: i => pane.playRequested(shelf.get(i).path)
         }
-        EmptyState {
+        Item { // a nested layout does not stretch: centre the placeholder in a filler
             Layout.fillWidth: true
             Layout.fillHeight: true
             visible: shelf.count === 0
-            iconName: "clock"
-            title: "还没有播放记录"
-            text: "看过的视频会按时间排在这里, 接着上次的位置播"
-            actionText: "打开文件夹"
-            actionIcon: "folder-open"
-            onAction: pane.folderRequested(App.homeDir())
+            EmptyState {
+                anchors.centerIn: parent
+                iconName: "clock"
+                title: "还没有播放记录"
+                text: "看过的视频会按时间排在这里, 接着上次的位置播"
+                actionText: "打开文件夹"
+                actionIcon: "folder-open"
+                onAction: pane.folderRequested(App.homeDir())
+            }
         }
     }
 }
