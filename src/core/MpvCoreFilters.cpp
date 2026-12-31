@@ -3,6 +3,9 @@
 
 #include <mpv/client.h>
 
+#include <algorithm>
+#include <cmath>
+
 namespace mitemite {
 
 void MpvCore::setEnhance(enhance::Preset preset)
@@ -80,6 +83,12 @@ void MpvCore::sampleInterpolation()
     s.drops = i64("frame-drop-count") + i64("decoder-frame-drop-count");
     s.avsync = avsync;
     s.playing = !m_path.isEmpty() && !flag("pause") && !flag("seeking") && !flag("paused-for-cache") && !m_eof;
+    double vfFps = 0;
+    mpv_get_property(h, "estimated-vf-fps", MPV_FORMAT_DOUBLE, &vfFps);
+    if (std::lround(vfFps) != std::lround(m_readback.vfFps)) {
+        m_readback.vfFps = vfFps;
+        updateEffects();
+    }
     const double fps = (m_enhanceTarget.sourceFps > 0 ? m_enhanceTarget.sourceFps : 24.0) * multiplier;
     if (m_governor.overloaded(s, fps))
         stepDownInterpolation(QStringLiteral("显卡跟不上"));
@@ -136,7 +145,9 @@ bool MpvCore::applyEnhance()
         }
     } else {
         m_interpTimer.stop();
+        m_readback.vfFps = 0;
     }
+    m_interpModel = interp::modelLabel(model);
     for (auto it = want.cbegin(); it != want.cend(); ++it) {
         if (m_enhanceApplied.value(it.key()) == it.value())
             continue;
@@ -189,6 +200,33 @@ void MpvCore::applyAudioFx()
         return;
     }
     m_afApplied = want;
+}
+
+void MpvCore::updateEffects()
+{
+    effects::Wanted w;
+    w.interpolation = m_interp != interp::Mode::Off;
+    w.interpolationBuilt = m_interpBundle.has_value();
+    w.multiplier = interpolationMultiplier();
+    w.interpolationNote = m_interpNote;
+    w.interpolationModel = m_interpModel;
+    w.enhance = m_enhance != enhance::Preset::Off;
+    w.enhanceInfo = m_enhanceInfo;
+    w.shaderDir = m_enhanceTarget.shaderDir;
+    w.hwdec = m_hwdec;
+    w.audioFx = m_audioFx != audiofx::Preset::Off;
+    w.audioFxInfo = m_audioFxInfo;
+    m_readback.loaded = !m_path.isEmpty() && !m_videoSize.isEmpty();
+    m_readback.audioTracks = int(m_audioTracks.size());
+    m_readback.audioPlaying = std::any_of(m_audioTracks.cbegin(), m_audioTracks.cend(), [](const QVariant &t) {
+        return t.toMap().value(QStringLiteral("selected")).toBool();
+    });
+    m_readback.hwdecCurrent = m_hwdecCurrent;
+    QList<effects::Status> now = effects::evaluate(w, m_readback);
+    if (now == m_effects)
+        return;
+    m_effects = std::move(now);
+    emit effectsChanged();
 }
 
 bool MpvCore::updateAudioFxInfo()

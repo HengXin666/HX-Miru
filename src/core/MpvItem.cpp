@@ -210,6 +210,16 @@ void MpvItem::trackScreen()
     m_core->setEnhanceScreen(px, s->refreshRate());
 }
 
+QVariantList MpvItem::effects() const
+{
+    QVariantList out;
+    for (const effects::Status &s : m_core->effects())
+        out.append(QVariantMap{{QStringLiteral("key"), effects::key(s.effect)},
+                               {QStringLiteral("state"), effects::name(s.state)},
+                               {QStringLiteral("text"), s.text}});
+    return out;
+}
+
 void MpvItem::forwardSignals()
 {
     connect(m_core, &MpvCore::pathChanged, this, [this] {
@@ -235,6 +245,7 @@ void MpvItem::forwardSignals()
     connect(m_core, &MpvCore::videoSizeChanged, this, &MpvItem::videoSizeChanged);
     connect(m_core, &MpvCore::enhanceChanged, this, &MpvItem::enhanceChanged);
     connect(m_core, &MpvCore::audioFxChanged, this, &MpvItem::audioFxChanged);
+    connect(m_core, &MpvCore::effectsChanged, this, &MpvItem::effectsChanged);
     connect(m_core, &MpvCore::interpolationFellBack, this, &MpvItem::interpolationFellBack);
     connect(m_core, &MpvCore::fileLoaded, this, &MpvItem::fileLoaded);
     connect(m_core, &MpvCore::endFile, this, &MpvItem::endFile);

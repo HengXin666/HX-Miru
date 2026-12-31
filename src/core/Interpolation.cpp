@@ -124,7 +124,7 @@ QByteArray filter(const Bundle &bundle, Model model, int multiplier, QSize sourc
     // RIFE needs the next source frame for every output frame, so keep a few more decoded frames queued. 4 frames
     // in flight, not one per core: on the bench 4.6 at 1080p ran 53 fps with 2-4, 41 with 32, and 4.25 lite ran out
     // of video memory with 32
-    return "@mitemite-rife:vapoursynth=file=" + quoted(bundle.script.toUtf8()) + ":buffered-frames=" +
+    return QByteArray(kLabel) + ":vapoursynth=file=" + quoted(bundle.script.toUtf8()) + ":buffered-frames=" +
            QByteArray::number(std::max(8, 2 * multiplier)) + ":concurrent-frames=" +
            QByteArray::number(kConcurrentFrames) + ":user-data=" +
            quoted(QJsonDocument(params).toJson(QJsonDocument::Compact));

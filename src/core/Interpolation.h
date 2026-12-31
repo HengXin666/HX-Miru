@@ -52,6 +52,9 @@ struct Bundle
 // libmpv without it
 std::optional<Bundle> bundled();
 
+// The label of the RIFE entry in `vf`, so the player can tell from mpv's own vf that it is loaded
+inline constexpr char kLabel[] = "@mitemite-rife";
+
 // Frames the vapoursynth filter asks RIFE for at once
 inline constexpr int kConcurrentFrames = 4;
 

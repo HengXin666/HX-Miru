@@ -38,6 +38,10 @@ class MiteMiteApp : public QObject
     Q_PROPERTY(QString homeFolder READ homeFolder WRITE setHomeFolder NOTIFY settingsChanged)
     Q_PROPERTY(bool animeEnabled READ animeEnabled WRITE setAnimeEnabled NOTIFY settingsChanged)
     Q_PROPERTY(bool animeReady READ animeReady NOTIFY settingsChanged)
+    // 硬解: "auto-safe" (自动) | "auto-copy-safe" (兼容) | "no" (软解), for every video
+    Q_PROPERTY(QString hwdec READ hwdec WRITE setHwdec NOTIFY settingsChanged)
+    // the build carries the RIFE filter (libmpv with VapourSynth and the bundled script)
+    Q_PROPERTY(bool interpolationBuilt READ interpolationBuilt CONSTANT)
 
 public:
     explicit MiteMiteApp(const StartOptions &options, QObject *parent = nullptr);
@@ -111,21 +115,24 @@ public:
     Q_INVOKABLE QString formatSize(qint64 bytes) const;
     // "anime" under the anime root or a folder named like one (番剧, 001-番, アニメ, anime ...), else "video"
     Q_INVOKABLE QString videoKind(const QString &path) const;
-    // The 画质增强 preset last picked for a kind; anime starts on "anime", other videos on "live"
-    Q_INVOKABLE QString enhanceFor(const QString &kind) const;
-    Q_INVOKABLE void setEnhanceFor(const QString &kind, const QString &preset);
-    // The 音效 preset last picked for a kind of video; both kinds start on "off" (原声)
-    Q_INVOKABLE QString audioFxFor(const QString &kind) const;
-    Q_INVOKABLE void setAudioFxFor(const QString &kind, const QString &preset);
-    // The rest of the 画质 popup per video kind: "level" (standard | high) and "interpolation" (off | x2 | display)
-    Q_INVOKABLE QString pictureFor(const QString &kind, const QString &setting) const;
-    Q_INVOKABLE void setPictureFor(const QString &kind, const QString &setting, const QString &value);
+    // 画质与音效 per kind of video ("anime" | "video"), the one place the player and the settings read and write:
+    //   enhance (off | anime | live), level (standard | high), interpolation (off | x2 | display),
+    //   audioFx (off | anime | live | surround). Anime starts on anime enhance, other videos on live; the rest off
+    Q_INVOKABLE QString effectFor(const QString &kind, const QString &setting) const;
+    // An unknown setting or value is ignored; setting the same value again still signals (补帧 retries on it)
+    Q_INVOKABLE void setEffectFor(const QString &kind, const QString &setting, const QString &value);
+    // What a switch turns the setting back on to: the last value other than off, else the kind's usual one
+    Q_INVOKABLE QString effectLastOn(const QString &kind, const QString &setting) const;
+    QString hwdec() const;
+    void setHwdec(const QString &mode);
+    bool interpolationBuilt() const;
 
     // Another launch handed this one a file (single instance); token: its XDG activation token, if any
     void handOff(const QString &path, const QString &activationToken);
 
 signals:
     void settingsChanged();
+    void effectChanged(const QString &kind, const QString &setting);
     // path: what to open, empty to only raise the window
     void openRequested(const QString &path);
 

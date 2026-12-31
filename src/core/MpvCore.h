@@ -2,6 +2,7 @@
 #pragma once
 
 #include "AudioEffect.h"
+#include "EffectStatus.h"
 #include "Interpolation.h"
 #include "MpvConfig.h"
 #include "VideoEnhance.h"
@@ -109,6 +110,8 @@ public:
     bool interpolationAvailable() const { return m_interpBundle.has_value(); }
     int interpolationMultiplier() const; // what runs now, 0 when off
     QString interpolationInfo() const { return m_interpInfo; } // what runs, or why it does not
+    // 补帧, 画质增强, 硬解, 音效 as mpv runs them now (vf, glsl-shaders, hwdec-current, af read back)
+    QList<effects::Status> effects() const { return m_effects; }
 
 signals:
     void pathChanged();
@@ -128,6 +131,7 @@ signals:
     void videoSizeChanged();
     void enhanceChanged();
     void audioFxChanged();
+    void effectsChanged();
     // the governor stepped 补帧 down (or turned it off) by itself; message is for the OSD
     void interpolationFellBack(const QString &message);
     void fileLoaded();
@@ -148,6 +152,7 @@ private:
     void resetInterpolation();
     void sampleInterpolation();
     void stepDownInterpolation(const QString &reason);
+    void updateEffects();
 
     std::shared_ptr<mpv_handle> m_handle;
     std::atomic_bool m_wakeupQueued{false};
@@ -191,6 +196,9 @@ private:
     interp::Governor m_governor;
     QTimer m_interpTimer;
     QElapsedTimer m_clock;
+    QString m_interpModel; // label of the model the running rung uses
+    effects::Readback m_readback;
+    QList<effects::Status> m_effects;
 };
 
 } // namespace mitemite

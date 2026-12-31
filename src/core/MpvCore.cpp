@@ -33,7 +33,10 @@ enum Prop : quint64 {
     PDWidth,
     PDHeight,
     PAudioChannels,
-    PContainerFps
+    PContainerFps,
+    PVf,
+    PAf,
+    PGlslShaders
 };
 
 struct Observed
@@ -62,6 +65,10 @@ constexpr Observed kObserved[] = {
     {PDHeight, "dheight", MPV_FORMAT_INT64},
     {PAudioChannels, "audio-params/channel-count", MPV_FORMAT_INT64},
     {PContainerFps, "container-fps", MPV_FORMAT_DOUBLE},
+    // read back for the effect status: what mpv really runs, not what was last asked for
+    {PVf, "vf", MPV_FORMAT_STRING},
+    {PAf, "af", MPV_FORMAT_STRING},
+    {PGlslShaders, "glsl-shaders", MPV_FORMAT_STRING},
 };
 
 void setOpt(mpv_handle *h, const char *name, const QString &value)
@@ -110,6 +117,11 @@ MpvCore::MpvCore(const MpvOptions &options, QObject *parent) : QObject(parent)
     std::setlocale(LC_NUMERIC, "C");
     initHandle(options);
     connect(&m_interpTimer, &QTimer::timeout, this, &MpvCore::sampleInterpolation);
+    for (auto signal : {&MpvCore::pathChanged, &MpvCore::videoSizeChanged, &MpvCore::tracksChanged,
+                        &MpvCore::hwdecChanged, &MpvCore::hwdecCurrentChanged, &MpvCore::enhanceChanged,
+                        &MpvCore::audioFxChanged})
+        connect(this, signal, this, &MpvCore::updateEffects);
+    updateEffects();
 }
 
 MpvCore::~MpvCore()
@@ -331,6 +343,18 @@ void MpvCore::handleProperty(quint64 id, const void *data)
             if (m_interp != interp::Mode::Off && applyEnhance())
                 emit enhanceChanged();
         }
+        break;
+    case PVf:
+        m_readback.vf = str().toUtf8();
+        updateEffects();
+        break;
+    case PAf:
+        m_readback.af = str().toUtf8();
+        updateEffects();
+        break;
+    case PGlslShaders:
+        m_readback.glslShaders = str().toUtf8();
+        updateEffects();
         break;
     case PCacheState:
         m_buffered = node().toMap().value(QStringLiteral("seekable-ranges")).toList();
