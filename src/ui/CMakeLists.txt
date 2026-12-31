@@ -23,6 +23,7 @@ qt_add_qml_module(hx-mitemite
         MiteMiteApp.cpp MiteMiteApp.h
         MediaListModel.cpp MediaListModel.h
         AnimeShelf.cpp AnimeShelf.h
+        RecentShelf.cpp RecentShelf.h
 )
 
 target_include_directories(hx-mitemite PRIVATE ${PROJECT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR})
@@ -43,7 +44,7 @@ install(FILES ${PROJECT_SOURCE_DIR}/packaging/hx-mitemite.svg
 if(MITEMITE_BUILD_TESTS)
     # the app glue without its QML: sources compiled straight into the test
     add_executable(tst_ui tests/tst_ui.cpp MiteMiteApp.cpp MiteMiteApp.h MediaListModel.cpp MediaListModel.h
-        AnimeShelf.cpp AnimeShelf.h SingleInstance.cpp SingleInstance.h)
+        AnimeShelf.cpp AnimeShelf.h RecentShelf.cpp RecentShelf.h SingleInstance.cpp SingleInstance.h)
     target_include_directories(tst_ui PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
     target_link_libraries(tst_ui PRIVATE MiteMite::Core Qt6::Network Qt6::Quick Qt6::Test)
     set_target_properties(tst_ui PROPERTIES AUTOMOC ON)

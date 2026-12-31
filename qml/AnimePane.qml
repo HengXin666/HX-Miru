@@ -71,16 +71,19 @@ FocusScope {
             model: shelf
             onActivated: i => pane.playRequested(shelf.get(i).continuePath)
         }
-        EmptyState {
+        Item { // a nested layout does not stretch: centre the placeholder in a filler
             Layout.fillWidth: true
             Layout.fillHeight: true
             visible: shelf.count === 0
-            iconName: "library"
-            title: App.animeRoot ? "这个目录下还没有番剧" : "还没有番剧目录"
-            text: App.animeRoot ? App.animeRoot + " 的每个子文件夹算一部" : "默认读取 ~/Videos/Anime, 每个子文件夹算一部"
-            actionText: "选择目录"
-            actionIcon: "folder-open"
-            onAction: folderDialog.open()
+            EmptyState {
+                anchors.centerIn: parent
+                iconName: "library"
+                title: App.animeRoot ? "这个目录下还没有番剧" : "还没有番剧目录"
+                text: App.animeRoot ? App.animeRoot + " 的每个子文件夹算一部" : "默认读取 ~/Videos/Anime, 每个子文件夹算一部"
+                actionText: "选择目录"
+                actionIcon: "folder-open"
+                onAction: folderDialog.open()
+            }
         }
     }
 

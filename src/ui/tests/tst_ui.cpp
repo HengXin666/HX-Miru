@@ -1,12 +1,16 @@
-// App glue: start mode by path, trash with undo, ThumbnailGrid roles over a DirModel, anime shelf labels
+// App glue: start mode by path, home page and 番剧 switch, recent list, trash with undo, ThumbnailGrid roles over a DirModel, anime shelf labels
 #include "AnimeLibrary.h"
 #include "AnimeShelf.h"
 #include "DirModel.h"
 #include "MediaListModel.h"
 #include "MiteMiteApp.h"
+#include "ProgressStore.h"
+#include "RecentShelf.h"
 #include "SingleInstance.h"
 
 #include <QFile>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QtTest>
@@ -51,10 +55,92 @@ private slots:
             o.shooting = true; // a scratch settings file
             return mitemite::MiteMiteApp(o).startMode();
         };
-        QCOMPARE(mode({}), QStringLiteral("anime"));
+        QCOMPARE(mode({}), QStringLiteral("grid")); // a bare launch opens the folder home, not 番剧
         QCOMPARE(mode(m_tmp.filePath("pics")), QStringLiteral("grid"));
         QCOMPARE(mode(m_tmp.filePath("pics/a2.png")), QStringLiteral("viewer"));
         QCOMPARE(mode(m_tmp.filePath("pics/clip.mkv")), QStringLiteral("player"));
+    }
+
+    // 主页 follows 设置 → 通用, and 番剧 only when it is shown and has a root
+    void homePage()
+    {
+        mitemite::StartOptions o;
+        o.shooting = true;
+        mitemite::MiteMiteApp app(o);
+        QSignalSpy changed(&app, &mitemite::MiteMiteApp::settingsChanged);
+        QCOMPARE(app.homePage(), QStringLiteral("folder"));
+        QCOMPARE(app.homeView(), QStringLiteral("grid"));
+        app.setHomePage(QStringLiteral("recent"));
+        QCOMPARE(app.homeView(), QStringLiteral("recent"));
+        QCOMPARE(app.startMode(), QStringLiteral("recent"));
+
+        app.setHomePage(QStringLiteral("anime"));
+        app.setAnimeRoot(QString());
+        if (!app.animeRoot().isEmpty())
+            QSKIP("~/Videos/Anime exists here, so 番剧 always has a root");
+        QVERIFY(!app.animeReady());
+        QCOMPARE(app.homeView(), QStringLiteral("grid")); // picked but not set up: the folder instead
+        app.setAnimeRoot(m_tmp.path());
+        QVERIFY(app.animeReady());
+        QCOMPARE(app.homeView(), QStringLiteral("anime"));
+        app.setAnimeEnabled(false); // hidden: never home
+        QVERIFY(!app.animeReady());
+        QCOMPARE(app.homeView(), QStringLiteral("grid"));
+        QVERIFY(changed.count() >= 4);
+
+        app.setHomePage(QStringLiteral("nonsense"));
+        QCOMPARE(app.homePage(), QStringLiteral("folder"));
+    }
+
+    void homeDir()
+    {
+        mitemite::StartOptions o;
+        o.shooting = true;
+        mitemite::MiteMiteApp app(o);
+        const QString pics = m_tmp.filePath("pics");
+        app.rememberFolder(pics);
+        QCOMPARE(app.homeDir(), pics); // the last folder shown
+        app.setHomeFolder(m_tmp.path());
+        QCOMPARE(app.homeDir(), QDir(m_tmp.path()).absolutePath()); // a fixed one wins
+        app.setHomeFolder(m_tmp.filePath("gone"));
+        QCOMPARE(app.homeDir(), pics); // a fixed folder that vanished falls back
+        app.rememberFolder(m_tmp.filePath("gone"));
+        app.setHomeFolder(QString());
+        QVERIFY(QFileInfo(app.homeDir()).isDir()); // always somewhere that exists
+    }
+
+    // 最近播放: newest first, missing files left out, badge from the progress
+    void recentShelf()
+    {
+        QTemporaryDir state;
+        QVERIFY(state.isValid());
+        const QString a = m_tmp.filePath("pics/clip.mkv");
+        const QString b = m_tmp.filePath("pics/older.mkv");
+        QVERIFY(touch(b));
+        const auto entry = [](double pos, double dur, bool fin, const char *when) {
+            return QJsonObject{{"position", pos}, {"duration", dur}, {"finished", fin}, {"updated", when}};
+        };
+        const QJsonObject files{{a, entry(600, 1200, false, "2026-12-30T10:00:00Z")},
+                                {b, entry(1190, 1200, true, "2026-12-29T10:00:00Z")},
+                                {m_tmp.filePath("pics/deleted.mkv"), entry(5, 100, false, "2026-12-31T10:00:00Z")}};
+        QFile f(state.filePath("progress.json"));
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        f.write(QJsonDocument(QJsonObject{{"version", 1}, {"files", files}}).toJson());
+        f.close();
+
+        mitemite::ProgressStore store(state.path());
+        const auto all = store.recent(2);
+        QCOMPARE(all.size(), 2);
+        QCOMPARE(all.at(0).path, m_tmp.filePath("pics/deleted.mkv"));
+        QCOMPARE(all.at(1).path, a);
+
+        mitemite::RecentShelf shelf(nullptr, state.path());
+        QCOMPARE(shelf.rowCount(), 2);
+        QCOMPARE(shelf.get(0).value("path").toString(), a);
+        QCOMPARE(shelf.get(0).value("badge").toString(), QStringLiteral("50%"));
+        QCOMPARE(shelf.get(0).value("subtitle").toString(), QStringLiteral("pics"));
+        QCOMPARE(shelf.get(1).value("badge").toString(), QString::fromUtf8("已看完"));
+        QFile::remove(b);
     }
 
     void videoKindAndEnhance()

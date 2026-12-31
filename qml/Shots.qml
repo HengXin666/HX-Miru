@@ -24,7 +24,10 @@ QtObject {
             { name: "player-enhance", wait: 7000 },
             { name: "player-audiofx", wait: 7000 },
             { name: "player-upnext", wait: 8000 },
-            { name: "anime", wait: 2200 }
+            { name: "recent", wait: 2200 },
+            { name: "anime", wait: 2200 },
+            { name: "settings", wait: 1200 },
+            { name: "settings-anime", wait: 1200 }
         ];
         const out = [];
         ["dark", "light"].forEach((theme, t) => views.forEach((v, i) => {
@@ -71,9 +74,18 @@ QtObject {
         case "player-upnext":
             preparePlayer(s.view);
             break;
+        case "recent":
+            win.showRecent();
+            break;
         case "anime":
             App.animeRoot = data + "/anime";
             win.showAnime();
+            break;
+        case "settings":
+            win.openSettings("通用");
+            break;
+        case "settings-anime":
+            win.openSettings("番剧");
             break;
         }
     }
@@ -126,6 +138,8 @@ QtObject {
         }
     }
     function finish(s) {
+        if (s.view.startsWith("settings"))
+            win.closeSettings();
         if (s.view === "classify")
             win.classify.close();
         if (s.view.startsWith("player")) {

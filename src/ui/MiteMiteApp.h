@@ -34,6 +34,10 @@ class MiteMiteApp : public QObject
     Q_PROPERTY(bool wheelNavigates READ wheelNavigates WRITE setWheelNavigates NOTIFY settingsChanged)
     Q_PROPERTY(bool wrapAround READ wrapAround WRITE setWrapAround NOTIFY settingsChanged)
     Q_PROPERTY(bool fitWindowToVideo READ fitWindowToVideo WRITE setFitWindowToVideo NOTIFY settingsChanged)
+    Q_PROPERTY(QString homePage READ homePage WRITE setHomePage NOTIFY settingsChanged)
+    Q_PROPERTY(QString homeFolder READ homeFolder WRITE setHomeFolder NOTIFY settingsChanged)
+    Q_PROPERTY(bool animeEnabled READ animeEnabled WRITE setAnimeEnabled NOTIFY settingsChanged)
+    Q_PROPERTY(bool animeReady READ animeReady NOTIFY settingsChanged)
 
 public:
     explicit MiteMiteApp(const StartOptions &options, QObject *parent = nullptr);
@@ -43,7 +47,7 @@ public:
     static MiteMiteApp *create(QQmlEngine *, QJSEngine *);
 
     QString startPath() const { return m_start.path; }
-    // viewer (an image) | player (a video) | grid (a directory) | anime (nothing given)
+    // viewer (an image) | player (a video) | grid (a directory) | homeView() (nothing given)
     QString startMode() const;
     bool shooting() const { return m_start.shooting; }
     QString shotDataDir() const { return m_start.shotDataDir; }
@@ -60,6 +64,25 @@ public:
     // resize the window to each video as it opens, as mpv and IINA do
     bool fitWindowToVideo() const;
     void setFitWindowToVideo(bool on);
+    // 主页: folder (default) | recent | anime; where a bare launch and the home button go
+    QString homePage() const;
+    void setHomePage(const QString &page);
+    // The folder 文件夹浏览 opens; empty: the last folder shown
+    QString homeFolder() const;
+    void setHomeFolder(const QString &dir);
+    // 番剧 can be hidden; animeReady: shown and its root is set (saved or ~/Videos/Anime)
+    bool animeEnabled() const;
+    void setAnimeEnabled(bool on);
+    bool animeReady() const;
+    // The pane home opens: grid | recent | anime. 番剧 picked but hidden or without a root falls back to grid
+    Q_INVOKABLE QString homeView() const;
+    // The folder home opens: homeFolder, else the last folder, else Pictures, else $HOME; always an existing dir
+    Q_INVOKABLE QString homeDir() const;
+    // Remembered for homeDir(); the window calls it on every folder it shows
+    Q_INVOKABLE void rememberFolder(const QString &dir);
+    // The settings page's groups: every SettingsGroup*.qml of this QML module, as qrc URLs, sorted by name.
+    // Adding a group is adding such a file; it carries its own title, icon and order (see SettingsSection.qml)
+    Q_INVOKABLE QStringList settingsGroupFiles() const;
 
     // {name, dir, size, sizeText, modified, exists, isDir, isVideo, isImage}
     Q_INVOKABLE QVariantMap fileInfo(const QString &path) const;

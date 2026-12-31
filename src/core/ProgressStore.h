@@ -3,6 +3,7 @@
 
 #include <QDateTime>
 #include <QHash>
+#include <QList>
 #include <QString>
 
 namespace mitemite {
@@ -31,6 +32,13 @@ public:
     void update(const QString &path, double position, double duration);
     void setFinished(const QString &path, bool finished);
     void forget(const QString &path);
+    struct Entry
+    {
+        QString path;
+        WatchProgress progress;
+    };
+    // Newest first by updated, at most limit
+    QList<Entry> recent(int limit) const;
     void reload();
 
 private:
