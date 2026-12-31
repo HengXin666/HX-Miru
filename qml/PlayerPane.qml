@@ -384,6 +384,8 @@ FocusScope {
         }
     }
 
+    QualityBanner { id: qualityBanner; banner: mpv.qualityBanner; fileKey: pane.path; allowed: App.qualityBanner && !pane.shotHold; topInset: overlay.shown ? top.height : 0 }
+
     // Bilibili's 即将播放: bottom right, above the bar while it shows
     MediaUpNextChip {
         id: upNext

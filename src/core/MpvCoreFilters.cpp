@@ -238,4 +238,36 @@ bool MpvCore::updateAudioFxInfo()
     return true;
 }
 
+// 画质横幅 from the file's parameters and what actually runs: the 补帧 rung after any fallback, shaders that were
+// set (a preset can apply nothing to a source that needs nothing), the surround chain mpv accepted
+void MpvCore::updateBanner()
+{
+    badges::Signal s = m_signal;
+    s.dolbyVisionProfile = -1;
+    for (const QVariant &v : std::as_const(m_videoTracks)) {
+        const QVariantMap t = v.toMap();
+        if (t.value(QStringLiteral("selected")).toBool())
+            s.dolbyVisionProfile = t.value(QStringLiteral("dolbyVisionProfile"), -1).toInt();
+    }
+    s.interpMultiplier = interpolationMultiplier();
+    s.enhanceOn = m_enhanceApplied.value("glsl-shaders") != m_enhanceBase.value("glsl-shaders") ||
+                  m_enhanceApplied.value("deband") != m_enhanceBase.value("deband");
+    s.surroundOn = m_audioFx == audiofx::Preset::Surround && m_afBase && m_afApplied != *m_afBase;
+    s.audioChannels = m_audioChannels;
+    // vo=libmpv leaves video-target-params unset: it draws into Qt's 8-bit framebuffer with target-trc, which on
+    // auto means SDR (BT.1886), so HDR is tone mapped. target-colorspace-hint needs vo=gpu-next and does nothing here
+    if (s.targetGamma.isEmpty() && !m_headless && m_handle) {
+        char *trc = mpv_get_property_string(m_handle.get(), "target-trc");
+        const QString t = trc ? QString::fromUtf8(trc) : QString();
+        mpv_free(trc);
+        s.targetGamma = t.isEmpty() || t == u"auto" ? QStringLiteral("bt.1886") : t;
+    }
+    m_effective = s;
+    const QVariantMap banner = badges::compute(s).toVariant();
+    if (banner == m_banner)
+        return;
+    m_banner = banner;
+    emit qualityBannerChanged();
+}
+
 } // namespace mitemite

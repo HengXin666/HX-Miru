@@ -43,6 +43,8 @@ class MpvItem : public QQuickFramebufferObject
     // [{key: "interpolation" | "enhance" | "hwdec" | "audioFx", state: "off" | "on" | "blocked", text}], what mpv
     // really runs (see effects::evaluate); text says what runs, or why an effect that is asked for does not
     Q_PROPERTY(QVariantList effects READ effects NOTIFY effectsChanged)
+    // 画质横幅: {tier, headline, tags, note} for what this file brings and the player adds; empty when nothing
+    Q_PROPERTY(QVariantMap qualityBanner READ qualityBanner NOTIFY qualityBannerChanged)
 
 public:
     explicit MpvItem(QQuickItem *parent = nullptr);
@@ -92,6 +94,7 @@ public:
     bool interpolationAvailable() const { return m_core->interpolationAvailable(); }
     QString interpolationInfo() const { return m_core->interpolationInfo(); }
     QVariantList effects() const;
+    QVariantMap qualityBanner() const { return m_core->qualityBanner(); }
 
     Q_INVOKABLE void play() { m_core->setPaused(false); }
     Q_INVOKABLE void pause() { m_core->setPaused(true); }
@@ -131,6 +134,7 @@ signals:
     void audioFxChanged();
     void effectsChanged();
     void interpolationFellBack(const QString &message);
+    void qualityBannerChanged();
     void fileLoaded();
     void endFile(const QString &reason);
     void errorOccurred(const QString &message);

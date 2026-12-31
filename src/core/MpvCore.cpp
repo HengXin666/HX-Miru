@@ -36,7 +36,9 @@ enum Prop : quint64 {
     PContainerFps,
     PVf,
     PAf,
-    PGlslShaders
+    PGlslShaders,
+    PVideoParams,
+    PTargetParams
 };
 
 struct Observed
@@ -69,6 +71,8 @@ constexpr Observed kObserved[] = {
     {PVf, "vf", MPV_FORMAT_STRING},
     {PAf, "af", MPV_FORMAT_STRING},
     {PGlslShaders, "glsl-shaders", MPV_FORMAT_STRING},
+    {PVideoParams, "video-params", MPV_FORMAT_NODE},
+    {PTargetParams, "video-target-params", MPV_FORMAT_NODE},
 };
 
 void setOpt(mpv_handle *h, const char *name, const QString &value)
@@ -95,7 +99,8 @@ QVariantMap trackEntry(const QVariantMap &t)
             {QStringLiteral("selected"), t.value(QStringLiteral("selected")).toBool()},
             {QStringLiteral("external"), t.value(QStringLiteral("external")).toBool()},
             {QStringLiteral("default"), t.value(QStringLiteral("default")).toBool()},
-            {QStringLiteral("forced"), t.value(QStringLiteral("forced")).toBool()}};
+            {QStringLiteral("forced"), t.value(QStringLiteral("forced")).toBool()},
+            {QStringLiteral("dolbyVisionProfile"), t.value(QStringLiteral("dolby-vision-profile"), -1)}};
 }
 
 QString endReason(int reason)
@@ -122,6 +127,10 @@ MpvCore::MpvCore(const MpvOptions &options, QObject *parent) : QObject(parent)
                         &MpvCore::audioFxChanged})
         connect(this, signal, this, &MpvCore::updateEffects);
     updateEffects();
+    // what the player adds (补帧 rung, shaders, 音效) changes through these
+    connect(this, &MpvCore::enhanceChanged, this, &MpvCore::updateBanner);
+    connect(this, &MpvCore::audioFxChanged, this, &MpvCore::updateBanner);
+    connect(this, &MpvCore::tracksChanged, this, &MpvCore::updateBanner);
 }
 
 MpvCore::~MpvCore()
@@ -140,6 +149,7 @@ void MpvCore::initHandle(const MpvOptions &o)
     // mpv_terminate_destroy writes watch_later when save-position-on-quit is on
     std::shared_ptr<mpv_handle> h(raw, [](mpv_handle *p) { mpv_terminate_destroy(p); });
     const QString state = o.stateDir.isEmpty() ? mitemiteStateDir() : o.stateDir;
+    m_headless = o.headless;
     QDir().mkpath(state + QStringLiteral("/watch_later"));
     // Defaults before init, so the user's mpv.conf can override them
     setOpt(raw, "config", o.loadUserConfig && !o.headless ? QStringLiteral("yes") : QStringLiteral("no"));
@@ -309,6 +319,7 @@ void MpvCore::handleProperty(quint64 id, const void *data)
         const int n = data ? int(*static_cast<const qint64 *>(data)) : 0;
         if (n > 0 && n != m_audioChannels) { // between files it goes to 0: keep the last count, no flicker
             m_audioChannels = n;
+            updateBanner();
             if (updateAudioFxInfo())
                 emit audioFxChanged();
         }
@@ -337,6 +348,8 @@ void MpvCore::handleProperty(quint64 id, const void *data)
         break;
     }
     case PContainerFps:
+        m_signal.fps = data ? dbl() : 0.0;
+        updateBanner();
         if (data && dbl() > 0 && std::abs(dbl() - m_enhanceTarget.sourceFps) > 0.01) {
             m_enhanceTarget.sourceFps = dbl();
             // the ladder depends on the frame rate: Display's top rung, and what the GPU keeps up with
@@ -355,6 +368,18 @@ void MpvCore::handleProperty(quint64 id, const void *data)
     case PGlslShaders:
         m_readback.glslShaders = str().toUtf8();
         updateEffects();
+        break;
+    case PVideoParams: {
+        const QVariantMap m = node().toMap();
+        m_signal.size = QSize(m.value(QStringLiteral("w")).toInt(), m.value(QStringLiteral("h")).toInt());
+        m_signal.gamma = m.value(QStringLiteral("gamma")).toString();
+        m_signal.primaries = m.value(QStringLiteral("primaries")).toString();
+        updateBanner();
+        break;
+    }
+    case PTargetParams:
+        m_signal.targetGamma = node().toMap().value(QStringLiteral("gamma")).toString();
+        updateBanner();
         break;
     case PCacheState:
         m_buffered = node().toMap().value(QStringLiteral("seekable-ranges")).toList();
