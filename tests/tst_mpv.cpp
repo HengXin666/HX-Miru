@@ -27,6 +27,11 @@ private:
         mpv_free(v);
         return out;
     }
+    // glsl-shaders as a list: mpv prints path lists joined by ':' on some versions and ',' on others (CI's)
+    static QStringList shaders(mitemite::MpvCore &core)
+    {
+        return prop(core, "glsl-shaders").split(QRegularExpression("[:,]"), Qt::SkipEmptyParts);
+    }
 
     mitemite::MpvOptions headless() const
     {
@@ -156,7 +161,7 @@ private slots:
 
         const mitemite::video::ZoomPan zoomed{1, 0, 0}; // 200% at the centre
         core.setView(zoomed);
-        QStringList chain = prop(core, "glsl-shaders").split(':');
+        QStringList chain = shaders(core);
         QVERIFY2(QFileInfo(chain.first()).fileName().startsWith("crop-"), qPrintable(chain.join(' ')));
         QVERIFY(QFile::exists(chain.first()));
         QCOMPARE(QFileInfo(chain.at(3)).fileName(), QString("view-Anime4K_Upscale_CNN_x2_M.glsl"));
@@ -171,11 +176,11 @@ private slots:
 
         core.setView({1, 0.05, 0}); // a small pan: same crop, mpv's pan moves
         QCOMPARE(core.enhanceCrop(), crop);
-        QCOMPARE(prop(core, "glsl-shaders").split(':'), chain);
+        QCOMPARE(shaders(core), chain);
 
         core.setCompare({true, 960, true, false});
         QTRY_VERIFY_WITH_TIMEOUT(prop(core, "glsl-shaders").contains("mix-main-"), 2000);
-        chain = prop(core, "glsl-shaders").split(':');
+        chain = shaders(core);
         QVERIFY(QFileInfo(chain.at(0)).fileName().startsWith("crop-"));
         QCOMPARE(QFileInfo(chain.at(1)).fileName(), QString("orig-main.glsl"));
         QVERIFY(QFileInfo(chain.last()).fileName().startsWith("mix-main-"));
