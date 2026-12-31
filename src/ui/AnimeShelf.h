@@ -4,7 +4,7 @@
 #include <QAbstractListModel>
 #include <QQmlEngine>
 
-namespace miru {
+namespace mitemite {
 
 class AnimeShelf : public QAbstractListModel
 {
@@ -47,4 +47,4 @@ private:
     QList<Show> m_shows;
 };
 
-} // namespace miru
+} // namespace mitemite

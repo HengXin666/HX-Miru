@@ -1,4 +1,4 @@
-// Screen-size image decoding with prefetch, a byte-bounded LRU and zoom tiles; feeds the "miru" image provider
+// Screen-size image decoding with prefetch, a byte-bounded LRU and zoom tiles; feeds the "mitemite" image provider
 #pragma once
 
 #include "ByteLruCache.h"
@@ -16,7 +16,7 @@
 #include <memory>
 #include <mutex>
 
-namespace miru {
+namespace mitemite {
 
 class DirModel;
 
@@ -72,7 +72,7 @@ public:
     // paths[0] is shown now, then next, prev, next+2, prev-2; stale queued prefetches are dropped
     Q_INVOKABLE void setFocus(const QStringList &paths);
     // setFocus from a DirModel row, images only
-    Q_INVOKABLE void prefetchAround(miru::DirModel *model, int row);
+    Q_INVOKABLE void prefetchAround(mitemite::DirModel *model, int row);
     Q_INVOKABLE bool isAnimated(const QString &path);
     Q_INVOKABLE QSize sourceSize(const QString &path);
     // Pyramid level whose pixels are at least as dense as zoom (screen px per source px)
@@ -86,7 +86,7 @@ public:
     Q_INVOKABLE QString previewUrl(const QString &path) const;
     // Seek-bar hover preview of a video: the keyframe at or before seconds, width px wide (served by SeekPreview)
     Q_INVOKABLE QString frameUrl(const QString &path, double seconds, int width = 160) const;
-    // image://miru/exif/<id>: the embedded EXIF thumbnail, an error when the file has none
+    // image://mitemite/exif/<id>: the embedded EXIF thumbnail, an error when the file has none
     Q_INVOKABLE QString exifUrl(const QString &path) const;
     // JPEG with an embedded EXIF thumbnail (header read, remembered per path)
     Q_INVOKABLE bool hasExifThumbnail(const QString &path);
@@ -138,4 +138,4 @@ private:
     quint64 m_generation = 0;
 };
 
-} // namespace miru
+} // namespace mitemite

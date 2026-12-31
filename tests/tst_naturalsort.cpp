@@ -4,7 +4,7 @@
 
 #include <QtTest>
 
-using miru::NaturalSort;
+using mitemite::NaturalSort;
 
 class TstNaturalSort : public QObject
 {
@@ -65,10 +65,10 @@ private slots:
 
     void dirsFirst()
     {
-        miru::DirEntry dir{"/x/zz", "zz", 0, {}, miru::MediaKind::Other, true};
-        miru::DirEntry file{"/x/a.png", "a.png", 1, {}, miru::MediaKind::Image, false};
-        QVERIFY(miru::entryLess(dir, file));
-        QVERIFY(!miru::entryLess(file, dir));
+        mitemite::DirEntry dir{"/x/zz", "zz", 0, {}, mitemite::MediaKind::Other, true};
+        mitemite::DirEntry file{"/x/a.png", "a.png", 1, {}, mitemite::MediaKind::Image, false};
+        QVERIFY(mitemite::entryLess(dir, file));
+        QVERIFY(!mitemite::entryLess(file, dir));
     }
 };
 

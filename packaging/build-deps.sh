@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Builds the 补帧 (motion interpolation) stack the AppImage bundles into one prefix: VapourSynth (core, VSScript
-# and its Python module), the RIFE ncnn-Vulkan VapourSynth plugin with the two models HX-Miru uses, and a libmpv
+# and its Python module), the RIFE ncnn-Vulkan VapourSynth plugin with the two models HX-MiteMite uses, and a libmpv
 # built with the vapoursynth filter (Ubuntu's libmpv has none, as Ubuntu has no VapourSynth).
 # Every source is pinned to a commit (git checks it by hash), the model files by sha256. Licenses land in
 # <prefix>/share/licenses/<name>. Meant for the Ubuntu 24.04 CI runner, after the packages listed in
-# .github/workflows/appimage.yml; packaging/build-appimage.sh picks the result up through MIRU_DEPS_PREFIX.
+# .github/workflows/appimage.yml; packaging/build-appimage.sh picks the result up through MITEMITE_DEPS_PREFIX.
 #
 #   libmpv       mpv v0.41.0, the last release that builds against Ubuntu 24.04's libplacebo 6.338
 #                (GPL-2.0-or-later build: Ubuntu's own libmpv is GPL too)
@@ -15,15 +15,15 @@
 #   models       rife-v4.6 and rife-v4.25-lite from the same commit, MIT (hzwer/Practical-RIFE)
 #
 # Environment:
-#   MIRU_DEPS_PREFIX  install prefix (default build/deps/prefix); the CI caches it by this file's hash
-#   MIRU_DEPS_SRC     source and build tree (default build/deps/src)
+#   MITEMITE_DEPS_PREFIX  install prefix (default build/deps/prefix); the CI caches it by this file's hash
+#   MITEMITE_DEPS_SRC     source and build tree (default build/deps/src)
 #   JOBS              parallel jobs (default nproc)
 set -euo pipefail
 
 HERE="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd -- "${HERE}/.." && pwd)"
-PREFIX="${MIRU_DEPS_PREFIX:-${ROOT}/build/deps/prefix}"
-SRC="${MIRU_DEPS_SRC:-${ROOT}/build/deps/src}"
+PREFIX="${MITEMITE_DEPS_PREFIX:-${ROOT}/build/deps/prefix}"
+SRC="${MITEMITE_DEPS_SRC:-${ROOT}/build/deps/src}"
 JOBS="${JOBS:-$(nproc)}"
 # The distribution's Python: its libpython and stdlib are what the AppImage bundles (a runner's toolcache Python
 # earlier on PATH would otherwise win)
@@ -129,7 +129,7 @@ main() {
         [[ -e "${PREFIX}/${f}" ]] || die "missing after the build: ${PREFIX}/${f}"
     done
     compgen -G "${PREFIX}/lib/python3*/site-packages/vapoursynth*.so" >/dev/null || die "the VapourSynth Python module was not installed"
-    printf 'mpv %s\nvapoursynth %s\nrife %s\n' "${MPV_COMMIT}" "${VS_COMMIT}" "${RIFE_COMMIT}" > "${PREFIX}/share/miru-deps.txt"
+    printf 'mpv %s\nvapoursynth %s\nrife %s\n' "${MPV_COMMIT}" "${VS_COMMIT}" "${RIFE_COMMIT}" > "${PREFIX}/share/mitemite-deps.txt"
     log "done: ${PREFIX}"
 }
 

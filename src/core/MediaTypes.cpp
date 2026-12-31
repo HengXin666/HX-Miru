@@ -6,7 +6,7 @@
 
 using namespace Qt::StringLiterals;
 
-namespace miru {
+namespace mitemite {
 namespace {
 
 const QSet<QString> &imageSuffixes()
@@ -84,4 +84,4 @@ bool isSubtitleFile(const QString &fileName)
     return s.contains(suffixOf(fileName));
 }
 
-} // namespace miru
+} // namespace mitemite

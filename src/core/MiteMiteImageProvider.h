@@ -1,11 +1,11 @@
-// "miru" async image provider: image://miru/fit/<id>, tile/<level>/<tx>/<ty>/<id>, thumb/<id>, exif/<id>,
+// "mitemite" async image provider: image://mitemite/fit/<id>, tile/<level>/<tx>/<ty>/<id>, thumb/<id>, exif/<id>,
 // frame/<milliseconds>/<width>/<id> (seek preview)
 #pragma once
 
 #include <QQuickAsyncImageProvider>
 #include <QString>
 
-namespace miru {
+namespace mitemite {
 
 class ImagePipeline;
 class Thumbnailer;
@@ -29,11 +29,11 @@ struct ProviderRequest
 
 ProviderRequest parseProviderId(const QString &id);
 
-class MiruImageProvider : public QQuickAsyncImageProvider
+class MiteMiteImageProvider : public QQuickAsyncImageProvider
 {
 public:
     // Neither is owned; both must outlive the engine the provider is added to
-    MiruImageProvider(ImagePipeline *pipeline, Thumbnailer *thumbnailer, SeekPreview *preview = nullptr);
+    MiteMiteImageProvider(ImagePipeline *pipeline, Thumbnailer *thumbnailer, SeekPreview *preview = nullptr);
 
     QQuickImageResponse *requestImageResponse(const QString &id, const QSize &requestedSize) override;
 
@@ -43,4 +43,4 @@ private:
     SeekPreview *m_preview;
 };
 
-} // namespace miru
+} // namespace mitemite

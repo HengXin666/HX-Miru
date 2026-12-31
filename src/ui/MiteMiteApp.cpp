@@ -1,4 +1,4 @@
-#include "MiruApp.h"
+#include "MiteMiteApp.h"
 
 #include "MediaTypes.h"
 #include "VideoGeometry.h"
@@ -17,10 +17,10 @@
 #include <QStandardPaths>
 #include <QUrl>
 
-namespace miru {
+namespace mitemite {
 namespace {
 
-MiruApp *g_instance = nullptr;
+MiteMiteApp *g_instance = nullptr;
 
 QString settingsKey(const QString &screenKey)
 {
@@ -31,12 +31,12 @@ QString settingsKey(const QString &screenKey)
 
 } // namespace
 
-MiruApp::MiruApp(const StartOptions &options, QObject *parent)
+MiteMiteApp::MiteMiteApp(const StartOptions &options, QObject *parent)
     : QObject(parent), m_start(options),
       // the shooter must not read or write the user's settings
-      m_settings(options.shooting ? QDir::temp().filePath(QStringLiteral("hx-miru-shooter.ini"))
+      m_settings(options.shooting ? QDir::temp().filePath(QStringLiteral("hx-mitemite-shooter.ini"))
                                   : QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation) +
-                                        QStringLiteral("/hx-miru.ini"),
+                                        QStringLiteral("/hx-mitemite.ini"),
                  QSettings::IniFormat)
 {
     if (options.shooting)
@@ -45,18 +45,18 @@ MiruApp::MiruApp(const StartOptions &options, QObject *parent)
         m_settings.setValue(QStringLiteral("theme"), options.theme);
 }
 
-void MiruApp::setInstance(MiruApp *app)
+void MiteMiteApp::setInstance(MiteMiteApp *app)
 {
     g_instance = app;
 }
 
-MiruApp *MiruApp::create(QQmlEngine *, QJSEngine *)
+MiteMiteApp *MiteMiteApp::create(QQmlEngine *, QJSEngine *)
 {
     QQmlEngine::setObjectOwnership(g_instance, QQmlEngine::CppOwnership);
     return g_instance;
 }
 
-QString MiruApp::startMode() const
+QString MiteMiteApp::startMode() const
 {
     if (m_start.path.isEmpty())
         return QStringLiteral("anime");
@@ -66,18 +66,18 @@ QString MiruApp::startMode() const
     return kindOf(m_start.path) == MediaKind::Video ? QStringLiteral("player") : QStringLiteral("viewer");
 }
 
-QString MiruApp::screenshotDir() const
+QString MiteMiteApp::screenshotDir() const
 {
     const QString pics = QStandardPaths::writableLocation(QStandardPaths::PicturesLocation);
-    return QDir(pics.isEmpty() ? QDir::homePath() : pics).filePath(QStringLiteral("HX-Miru"));
+    return QDir(pics.isEmpty() ? QDir::homePath() : pics).filePath(QStringLiteral("HX-MiteMite"));
 }
 
-QString MiruApp::theme() const
+QString MiteMiteApp::theme() const
 {
     return m_settings.value(QStringLiteral("theme"), QStringLiteral("dark")).toString();
 }
 
-void MiruApp::setTheme(const QString &theme)
+void MiteMiteApp::setTheme(const QString &theme)
 {
     if (theme == this->theme())
         return;
@@ -85,7 +85,7 @@ void MiruApp::setTheme(const QString &theme)
     emit settingsChanged();
 }
 
-QString MiruApp::animeRoot() const
+QString MiteMiteApp::animeRoot() const
 {
     const QString saved = m_settings.value(QStringLiteral("animeRoot")).toString();
     if (!saved.isEmpty())
@@ -96,35 +96,35 @@ QString MiruApp::animeRoot() const
     return QFileInfo(def).isDir() ? def : QString();
 }
 
-void MiruApp::setAnimeRoot(const QString &dir)
+void MiteMiteApp::setAnimeRoot(const QString &dir)
 {
     m_settings.setValue(QStringLiteral("animeRoot"), dir);
     emit settingsChanged();
 }
 
-bool MiruApp::wheelNavigates() const
+bool MiteMiteApp::wheelNavigates() const
 {
     return m_settings.value(QStringLiteral("wheelNavigates"), false).toBool();
 }
 
-void MiruApp::setWheelNavigates(bool on)
+void MiteMiteApp::setWheelNavigates(bool on)
 {
     m_settings.setValue(QStringLiteral("wheelNavigates"), on);
     emit settingsChanged();
 }
 
-bool MiruApp::wrapAround() const
+bool MiteMiteApp::wrapAround() const
 {
     return m_settings.value(QStringLiteral("wrapAround"), false).toBool();
 }
 
-void MiruApp::setWrapAround(bool on)
+void MiteMiteApp::setWrapAround(bool on)
 {
     m_settings.setValue(QStringLiteral("wrapAround"), on);
     emit settingsChanged();
 }
 
-QString MiruApp::videoKind(const QString &path) const
+QString MiteMiteApp::videoKind(const QString &path) const
 {
     const QString root = animeRoot();
     if (!root.isEmpty() && path.startsWith(QDir(root).absolutePath() + u'/'))
@@ -139,50 +139,50 @@ QString MiruApp::videoKind(const QString &path) const
     return QStringLiteral("video");
 }
 
-QString MiruApp::enhanceFor(const QString &kind) const
+QString MiteMiteApp::enhanceFor(const QString &kind) const
 {
     const QString fallback = kind == u"anime" ? QStringLiteral("anime") : QStringLiteral("live");
     return m_settings.value(QStringLiteral("enhance/") + kind, fallback).toString();
 }
 
-void MiruApp::setEnhanceFor(const QString &kind, const QString &preset)
+void MiteMiteApp::setEnhanceFor(const QString &kind, const QString &preset)
 {
     m_settings.setValue(QStringLiteral("enhance/") + kind, preset);
 }
 
-QString MiruApp::audioFxFor(const QString &kind) const
+QString MiteMiteApp::audioFxFor(const QString &kind) const
 {
     return m_settings.value(QStringLiteral("audioFx/") + kind, QStringLiteral("off")).toString();
 }
 
-void MiruApp::setAudioFxFor(const QString &kind, const QString &preset)
+void MiteMiteApp::setAudioFxFor(const QString &kind, const QString &preset)
 {
     m_settings.setValue(QStringLiteral("audioFx/") + kind, preset);
 }
 
-QString MiruApp::pictureFor(const QString &kind, const QString &setting) const
+QString MiteMiteApp::pictureFor(const QString &kind, const QString &setting) const
 {
     const QString fallback = setting == u"level" ? QStringLiteral("standard") : QStringLiteral("off");
     return m_settings.value(setting + u'/' + kind, fallback).toString();
 }
 
-void MiruApp::setPictureFor(const QString &kind, const QString &setting, const QString &value)
+void MiteMiteApp::setPictureFor(const QString &kind, const QString &setting, const QString &value)
 {
     m_settings.setValue(setting + u'/' + kind, value);
 }
 
-bool MiruApp::fitWindowToVideo() const
+bool MiteMiteApp::fitWindowToVideo() const
 {
     return m_settings.value(QStringLiteral("fitWindowToVideo"), true).toBool();
 }
 
-void MiruApp::setFitWindowToVideo(bool on)
+void MiteMiteApp::setFitWindowToVideo(bool on)
 {
     m_settings.setValue(QStringLiteral("fitWindowToVideo"), on);
     emit settingsChanged();
 }
 
-QVariantMap MiruApp::fileInfo(const QString &path) const
+QVariantMap MiteMiteApp::fileInfo(const QString &path) const
 {
     const QFileInfo fi(path);
     const MediaKind kind = fi.isFile() ? kindBySuffix(fi.fileName()) : MediaKind::Other;
@@ -197,13 +197,13 @@ QVariantMap MiruApp::fileInfo(const QString &path) const
             {QStringLiteral("isImage"), kind == MediaKind::Image}};
 }
 
-QString MiruApp::dirOf(const QString &path) const
+QString MiteMiteApp::dirOf(const QString &path) const
 {
     const QFileInfo fi(path);
     return fi.isDir() ? fi.absoluteFilePath() : fi.absolutePath();
 }
 
-QString MiruApp::parentDir(const QString &dir) const
+QString MiteMiteApp::parentDir(const QString &dir) const
 {
     QDir d(dir);
     if (dir.isEmpty() || d.isRoot() || !d.cdUp())
@@ -211,7 +211,7 @@ QString MiruApp::parentDir(const QString &dir) const
     return d.absolutePath();
 }
 
-QRect MiruApp::videoWindowRect(QSize video, QWindow *window, int frameMargin) const
+QRect MiteMiteApp::videoWindowRect(QSize video, QWindow *window, int frameMargin) const
 {
     QScreen *screen = window ? window->screen() : QGuiApplication::primaryScreen();
     if (!screen)
@@ -240,18 +240,18 @@ QVariantMap fromZoomPan(const video::ZoomPan &z)
 
 } // namespace
 
-QVariantMap MiruApp::videoZoomAt(const QVariantMap &state, double deltaZoom, QPointF cursor, QSizeF video,
+QVariantMap MiteMiteApp::videoZoomAt(const QVariantMap &state, double deltaZoom, QPointF cursor, QSizeF video,
                                  QSizeF view) const
 {
     return fromZoomPan(video::zoomAt(toZoomPan(state), deltaZoom, cursor, video, view));
 }
 
-QVariantMap MiruApp::videoPanBy(const QVariantMap &state, QPointF delta, QSizeF video, QSizeF view) const
+QVariantMap MiteMiteApp::videoPanBy(const QVariantMap &state, QPointF delta, QSizeF video, QSizeF view) const
 {
     return fromZoomPan(video::panBy(toZoomPan(state), delta, video, view));
 }
 
-void MiruApp::handOff(const QString &path, const QString &activationToken)
+void MiteMiteApp::handOff(const QString &path, const QString &activationToken)
 {
     // Qt's Wayland window hands this token to the compositor on requestActivate, so the raise is allowed
     if (!activationToken.isEmpty())
@@ -259,17 +259,17 @@ void MiruApp::handOff(const QString &path, const QString &activationToken)
     emit openRequested(path);
 }
 
-QString MiruApp::toLocalPath(const QUrl &url) const
+QString MiteMiteApp::toLocalPath(const QUrl &url) const
 {
     return url.isLocalFile() ? url.toLocalFile() : url.toString();
 }
 
-QUrl MiruApp::toUrl(const QString &path) const
+QUrl MiteMiteApp::toUrl(const QString &path) const
 {
     return QUrl::fromLocalFile(path);
 }
 
-QVariantMap MiruApp::trash(const QString &path)
+QVariantMap MiteMiteApp::trash(const QString &path)
 {
     QFile f(path);
     if (!f.moveToTrash())
@@ -279,7 +279,7 @@ QVariantMap MiruApp::trash(const QString &path)
     return {{QStringLiteral("ok"), true}, {QStringLiteral("token"), token}};
 }
 
-bool MiruApp::restore(int token)
+bool MiteMiteApp::restore(int token)
 {
     const auto it = m_trashed.constFind(token);
     if (it == m_trashed.constEnd() || QFileInfo::exists(it->original))
@@ -294,7 +294,7 @@ bool MiruApp::restore(int token)
     return true;
 }
 
-bool MiruApp::copyImage(const QString &path)
+bool MiteMiteApp::copyImage(const QString &path)
 {
     QImageReader reader(path);
     reader.setAutoTransform(true);
@@ -307,7 +307,7 @@ bool MiruApp::copyImage(const QString &path)
     return !img.isNull();
 }
 
-QString MiruApp::newScreenshotPath(const QString &baseName) const
+QString MiteMiteApp::newScreenshotPath(const QString &baseName) const
 {
     const QDir dir(screenshotDir());
     dir.mkpath(QStringLiteral("."));
@@ -318,13 +318,13 @@ QString MiruApp::newScreenshotPath(const QString &baseName) const
     return dir.filePath(base + u'-' + stamp + QStringLiteral(".png"));
 }
 
-void MiruApp::saveWindowGeometry(const QString &screenKey, const QRect &rect, bool maximized)
+void MiteMiteApp::saveWindowGeometry(const QString &screenKey, const QRect &rect, bool maximized)
 {
     m_settings.setValue(settingsKey(screenKey) + QStringLiteral("/rect"), rect);
     m_settings.setValue(settingsKey(screenKey) + QStringLiteral("/maximized"), maximized);
 }
 
-QVariantMap MiruApp::windowGeometry(const QString &screenKey) const
+QVariantMap MiteMiteApp::windowGeometry(const QString &screenKey) const
 {
     const QRect r = m_settings.value(settingsKey(screenKey) + QStringLiteral("/rect")).toRect();
     if (!r.isValid())
@@ -336,9 +336,9 @@ QVariantMap MiruApp::windowGeometry(const QString &screenKey) const
             {QStringLiteral("maximized"), m_settings.value(settingsKey(screenKey) + QStringLiteral("/maximized"))}};
 }
 
-QString MiruApp::formatSize(qint64 bytes) const
+QString MiteMiteApp::formatSize(qint64 bytes) const
 {
     return QLocale::c().formattedDataSize(bytes, 1, QLocale::DataSizeTraditionalFormat);
 }
 
-} // namespace miru
+} // namespace mitemite

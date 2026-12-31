@@ -1,5 +1,5 @@
 {
-  "repo": "HengXin666/HX-Miru",
+  "repo": "HengXin666/HX-MiteMite",
   "identity": {
     "verb": "坐在放映厅里一指翻过整排大图, 翻到尽头就是番剧银幕",
     "pose_key": "flick-photo-strip-into-anime-screen",
@@ -23,8 +23,8 @@
     "motif": "stream",
     "motif_opacity": 0.3,
     "art": "docs/assets/art/hero-art.jpg",
-    "kicker": "見る · MIRU",
-    "title": "HX-Miru",
+    "kicker": "みてみて · MITEMITE",
+    "title": "HX-MiteMite",
     "tagline": "KDE Plasma 上的看图与番剧播放",
     "slogan": "大图秒开 · ASS 原样 · 番剧记进度",
     "chips": [
@@ -35,7 +35,7 @@
     "seed": 3
   },
   "features": {
-    "label": "HX-Miru 特性",
+    "label": "HX-MiteMite 特性",
     "cols": 2,
     "items": [
       {
@@ -77,7 +77,7 @@
     ]
   },
   "flow": {
-    "label": "HX-Miru 看图管线: 目录按 Dolphin 顺序排好, 按焦点给预读排优先级, libvips 解到屏幕尺寸, 进字节 LRU, 再交给看图页",
+    "label": "HX-MiteMite 看图管线: 目录按 Dolphin 顺序排好, 按焦点给预读排优先级, libvips 解到屏幕尺寸, 进字节 LRU, 再交给看图页",
     "style": "pipeline",
     "nodes": [
       {
@@ -98,11 +98,11 @@
       },
       {
         "title": "看图页",
-        "sub": "image://miru/fit"
+        "sub": "image://mitemite/fit"
       }
     ]
   },
-  "metrics_label": "HX-Miru 实测: 解码在容器 aarch64 2 核 (docs/core.md), 补帧在 RTX 4080 Laptop (docs/rife-bench.md), 着色器开销见 README",
+  "metrics_label": "HX-MiteMite 实测: 解码在容器 aarch64 2 核 (docs/core.md), 补帧在 RTX 4080 Laptop (docs/rife-bench.md), 着色器开销见 README",
   "metrics": [
     {
       "value": "0.01 ms",
@@ -124,7 +124,7 @@
   "metrics_sticker": false,
   "signature": {
     "file": "rife.svg",
-    "label": "HX-Miru 补帧实测: RTX 4080 Laptop 上 RIFE 2x 跟得上的片源帧率, 以 23.976 fps 番剧为线, 跟不上的分辨率不开补帧 (docs/rife-bench.md)",
+    "label": "HX-MiteMite 补帧实测: RTX 4080 Laptop 上 RIFE 2x 跟得上的片源帧率, 以 23.976 fps 番剧为线, 跟不上的分辨率不开补帧 (docs/rife-bench.md)",
     "kicker": "RIFE 2x · RTX 4080 LAPTOP · bench/rife_bench.py",
     "title": "补帧 2x 跟得上的片源帧率 (fps), 线以下的分辨率不开",
     "legend": ["rife-v4.6", "rife-v4.25-lite"],
@@ -146,7 +146,7 @@
     ],
     "sticker": "docs/assets/art/sticker.png",
     "labels": {
-      "title": "HX-Miru 进展",
+      "title": "HX-MiteMite 进展",
       "chart": "净代码行 (折线) 与提交 (柱), 时间轴从第一次提交到今天"
     }
   }

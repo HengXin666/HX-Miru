@@ -1,16 +1,17 @@
-// hx-miru [file|dir]: image viewer and anime player. Options:
+// hx-mitemite [file|dir]: image viewer and anime player. Options:
 //   --theme dark|light        start in this theme (saved for next time)
 //   --screenshot-dir DIR      with --screenshot-all: render viewer, grid, classify panel, player and anime list
 //   --screenshot-all          in dark and light to DIR/<theme>-<NN>-<name>.png, then quit
 //   --shot-data DIR           fixtures for the shots (scripts/shot-data.sh makes them)
 //   --bench-switch DIR        hold → through the images of DIR and print time to first pixels and to sharp
 //   --bench-open PATH         from a cold thumbnail cache: time to the first image and to every visible thumbnail
-//   --new-window              do not hand the file to a running HX-Miru
+//   --new-window              do not hand the file to a running HX-MiteMite
 //   --self-test [file...]     check QML, libvips and libmpv on the given images and videos without a window, then quit
-#include "MiruTypes.h"
+#include "LegacyDirs.h"
+#include "MiteMiteTypes.h"
 #include "MpvItem.h"
 #include "ui/LoadBench.h"
-#include "ui/MiruApp.h"
+#include "ui/MiteMiteApp.h"
 #include "ui/SingleInstance.h"
 #include "ui/SelfTest.h"
 #include "ui/Shooter.h"
@@ -32,7 +33,7 @@ namespace {
 
 struct Cli
 {
-    miru::StartOptions start;
+    mitemite::StartOptions start;
     QString shotDir;
     QString benchDir;
     QString loadBench;
@@ -46,7 +47,7 @@ struct Cli
 Cli parseCli(const QGuiApplication &app)
 {
     QCommandLineParser p;
-    p.setApplicationDescription(QStringLiteral("HX-Miru: image viewer and anime player"));
+    p.setApplicationDescription(QStringLiteral("HX-MiteMite: image viewer and anime player"));
     p.addHelpOption();
     p.addVersionOption();
     const QCommandLineOption theme(QStringLiteral("theme"), QStringLiteral("dark or light"), QStringLiteral("theme"));
@@ -54,7 +55,7 @@ Cli parseCli(const QGuiApplication &app)
                                      QStringLiteral("dir"));
     const QCommandLineOption shotAll(QStringLiteral("screenshot-all"), QStringLiteral("shoot every view and quit"));
     const QCommandLineOption shotData(QStringLiteral("shot-data"), QStringLiteral("fixtures for the shots"),
-                                      QStringLiteral("dir"), QStringLiteral("/tmp/miru-shot"));
+                                      QStringLiteral("dir"), QStringLiteral("/tmp/mitemite-shot"));
     const QCommandLineOption bench(QStringLiteral("bench-switch"), QStringLiteral("key-hold benchmark over dir"),
                                    QStringLiteral("dir"));
     const QCommandLineOption loadBench(QStringLiteral("bench-open"), QStringLiteral("cold-load benchmark of a file or dir"),
@@ -94,10 +95,10 @@ Cli parseCli(const QGuiApplication &app)
 // The shooter and the bench must not touch the user's state, progress or thumbnail cache
 void isolateState(const QString &tag)
 {
-    const QString base = QDir::temp().filePath(QStringLiteral("hx-miru-") + tag);
+    const QString base = QDir::temp().filePath(QStringLiteral("hx-mitemite-") + tag);
     QDir().mkpath(base);
     qputenv("XDG_STATE_HOME", QFile::encodeName(base + QStringLiteral("/state")));
-    if (qEnvironmentVariableIsEmpty("MIRU_KEEP_CACHE"))
+    if (qEnvironmentVariableIsEmpty("MITEMITE_KEEP_CACHE"))
         qputenv("XDG_CACHE_HOME", QFile::encodeName(base + QStringLiteral("/cache")));
 }
 
@@ -108,16 +109,16 @@ int main(int argc, char *argv[])
     QElapsedTimer sinceStart;
     sinceStart.start();
     QGuiApplication app(argc, argv);
-    QGuiApplication::setApplicationName(QStringLiteral("hx-miru"));
-    QGuiApplication::setApplicationDisplayName(QStringLiteral("HX-Miru"));
-    QGuiApplication::setApplicationVersion(QStringLiteral(MIRU_VERSION));
-    QGuiApplication::setDesktopFileName(QStringLiteral("hx-miru"));
+    QGuiApplication::setApplicationName(QStringLiteral("hx-mitemite"));
+    QGuiApplication::setApplicationDisplayName(QStringLiteral("HX-MiteMite"));
+    QGuiApplication::setApplicationVersion(QStringLiteral(MITEMITE_VERSION));
+    QGuiApplication::setDesktopFileName(QStringLiteral("hx-mitemite"));
     std::setlocale(LC_NUMERIC, "C"); // libmpv requires it, after QGuiApplication
 
     const Cli cli = parseCli(app);
     // tools (shots, benches, self-test) run on their own; a normal launch joins the running instance
     const bool tool = cli.start.shooting || !cli.benchDir.isEmpty() || !cli.loadBench.isEmpty() || cli.selfTest;
-    miru::SingleInstance single(miru::SingleInstance::defaultSocketPath());
+    mitemite::SingleInstance single(mitemite::SingleInstance::defaultSocketPath());
     if (!tool && !cli.newWindow && single.handOff(cli.start.path, qEnvironmentVariable("XDG_ACTIVATION_TOKEN")))
         return 0;
     if (cli.start.shooting) {
@@ -126,43 +127,45 @@ int main(int argc, char *argv[])
     } else if (!cli.benchDir.isEmpty()) {
         isolateState(QStringLiteral("bench"));
     } else if (!cli.loadBench.isEmpty()) {
-        isolateState(QStringLiteral("load-bench")); // a fresh cache each run unless MIRU_KEEP_CACHE
-        if (qEnvironmentVariableIsEmpty("MIRU_KEEP_CACHE"))
+        isolateState(QStringLiteral("load-bench")); // a fresh cache each run unless MITEMITE_KEEP_CACHE
+        if (qEnvironmentVariableIsEmpty("MITEMITE_KEEP_CACHE"))
             QDir(qEnvironmentVariable("XDG_CACHE_HOME")).removeRecursively();
     } else if (cli.selfTest) {
         isolateState(QStringLiteral("self-test"));
+    } else {
+        mitemite::migrateLegacyDirs(); // before anything reads the settings or the anime progress
     }
 
-    miru::MpvItem::requireOpenGL(); // before the first QQuickWindow
+    mitemite::MpvItem::requireOpenGL(); // before the first QQuickWindow
     hxui::init(app);
-    miru::registerQmlTypes();
+    mitemite::registerQmlTypes();
     if (cli.selfTest)
-        return miru::runSelfTest(cli.files);
-    miru::MiruApp state(cli.start);
-    miru::MiruApp::setInstance(&state);
+        return mitemite::runSelfTest(cli.files);
+    mitemite::MiteMiteApp state(cli.start);
+    mitemite::MiteMiteApp::setInstance(&state);
     if (!tool && !cli.newWindow && single.listen())
-        QObject::connect(&single, &miru::SingleInstance::received, &state, &miru::MiruApp::handOff);
+        QObject::connect(&single, &mitemite::SingleInstance::received, &state, &mitemite::MiteMiteApp::handOff);
 
     QQmlApplicationEngine engine;
-    miru::installImageProvider(&engine);
+    mitemite::installImageProvider(&engine);
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app, [] { QCoreApplication::exit(1); },
                      Qt::QueuedConnection);
-    engine.loadFromModule("HxMiru.App", "Main");
+    engine.loadFromModule("HxMiteMite.App", "Main");
     if (engine.rootObjects().isEmpty())
         return 1;
     auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().constFirst());
 
     if (cli.start.shooting) {
-        auto *shooter = new miru::Shooter(window, cli.shotDir, &app);
-        QObject::connect(shooter, &miru::Shooter::finished, &app, [](int fails) { QCoreApplication::exit(fails ? 2 : 0); });
+        auto *shooter = new mitemite::Shooter(window, cli.shotDir, &app);
+        QObject::connect(shooter, &mitemite::Shooter::finished, &app, [](int fails) { QCoreApplication::exit(fails ? 2 : 0); });
         shooter->start();
     } else if (!cli.benchDir.isEmpty()) {
-        auto *bench = new miru::SwitchBench(window, cli.benchSteps, cli.benchIntervalMs, &app);
-        QObject::connect(bench, &miru::SwitchBench::finished, &app, [] { QCoreApplication::exit(0); });
+        auto *bench = new mitemite::SwitchBench(window, cli.benchSteps, cli.benchIntervalMs, &app);
+        QObject::connect(bench, &mitemite::SwitchBench::finished, &app, [] { QCoreApplication::exit(0); });
         bench->start();
     } else if (!cli.loadBench.isEmpty()) {
-        auto *bench = new miru::LoadBench(window, cli.start.path, sinceStart, &app);
-        QObject::connect(bench, &miru::LoadBench::finished, &app, [](int stuck) { QCoreApplication::exit(stuck ? 3 : 0); });
+        auto *bench = new mitemite::LoadBench(window, cli.start.path, sinceStart, &app);
+        QObject::connect(bench, &mitemite::LoadBench::finished, &app, [](int stuck) { QCoreApplication::exit(stuck ? 3 : 0); });
         bench->start();
     }
     return app.exec();

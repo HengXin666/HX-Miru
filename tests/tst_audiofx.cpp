@@ -11,8 +11,8 @@
 #include <QtTest>
 #include <mpv/client.h>
 
-using namespace miru;
-using namespace miru::audiofx;
+using namespace mitemite;
+using namespace mitemite::audiofx;
 
 namespace {
 
@@ -84,10 +84,10 @@ private slots:
     {
         const QByteArray g = graph(Preset::Live, {}).toUtf8();
         const QByteArray v = afValue("scaletempo2", Preset::Live, {});
-        QCOMPARE(v, "scaletempo2,@hxmiru-fx:lavfi=graph=%" + QByteArray::number(g.size()) + '%' + g);
+        QCOMPARE(v, "scaletempo2,@hxmitemite-fx:lavfi=graph=%" + QByteArray::number(g.size()) + '%' + g);
         // byte length, not character count, for a non-ASCII path
         const QByteArray s = graph(Preset::Surround, QStringLiteral("/音效/h.sofa")).toUtf8();
-        QVERIFY(afValue({}, Preset::Surround, QStringLiteral("/音效/h.sofa")).startsWith("@hxmiru-fx:lavfi=graph=%" + QByteArray::number(s.size()) + '%'));
+        QVERIFY(afValue({}, Preset::Surround, QStringLiteral("/音效/h.sofa")).startsWith("@hxmitemite-fx:lavfi=graph=%" + QByteArray::number(s.size()) + '%'));
     }
     void describesTheTrack()
     {
@@ -133,7 +133,7 @@ private slots:
         QVERIFY(loaded.wait(10000));
         QTRY_COMPARE_WITH_TIMEOUT(prop(h, "audio-out-params/channel-count"), QByteArray("6"), 5000);
         core.setAudioFx(Preset::Surround);
-        QVERIFY(prop(h, "af").contains("@hxmiru-fx"));
+        QVERIFY(prop(h, "af").contains("@hxmitemite-fx"));
         QVERIFY(prop(h, "af").startsWith("volume"));
         QTRY_COMPARE_WITH_TIMEOUT(core.audioFxInfo(), QStringLiteral("5.1 声道 → 耳机虚拟环绕"), 5000);
         // sofalizer really runs: mpv now outputs two channels (a graph mpv cannot build leaves the old chain)
@@ -141,7 +141,7 @@ private slots:
         core.setAudioFx(Preset::Anime);
         QVERIFY(prop(h, "af").contains("dynaudnorm"));
         core.setAudioFx(Preset::Off);
-        QVERIFY(!prop(h, "af").contains("@hxmiru-fx"));
+        QVERIFY(!prop(h, "af").contains("@hxmitemite-fx"));
         QTRY_COMPARE_WITH_TIMEOUT(prop(h, "audio-out-params/channel-count"), QByteArray("6"), 5000);
         QVERIFY(prop(h, "af").startsWith("volume"));
         QCOMPARE(prop(h, "path"), in.toUtf8()); // same file throughout: no reload

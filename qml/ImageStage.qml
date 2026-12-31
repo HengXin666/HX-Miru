@@ -4,8 +4,8 @@
 import QtQuick
 import QtQuick.Window
 import HxUi
-import HxMiru.Core
-import HxMiru.App
+import HxMiteMite.Core
+import HxMiteMite.App
 import "tiles.js" as Tiles
 
 Item {
@@ -15,8 +15,8 @@ Item {
     property int settleMs: 120
     property alias view: view
     property bool doubleClickZooms: false
-    readonly property size source: path ? MiruImages.sourceSize(path) : Qt.size(0, 0)
-    readonly property bool animated: path !== "" && MiruImages.isAnimated(path)
+    readonly property size source: path ? MiteMiteImages.sourceSize(path) : Qt.size(0, 0)
+    readonly property bool animated: path !== "" && MiteMiteImages.isAnimated(path)
     readonly property bool failed: path !== "" && (source.width <= 0 || fit.failedPath === path)
     // which layer shows the current file: fit > thumb > exif; empty while none has it yet
     readonly property string best: animated && movie.status === Image.Ready ? "movie"
@@ -33,7 +33,7 @@ Item {
         if (!path)
             return;
         if (!animated)
-            fit.load(MiruImages.fitUrl(path), path);
+            fit.load(MiteMiteImages.fitUrl(path), path);
         stage.settled(path);
     }
 
@@ -47,12 +47,12 @@ Item {
             settle.restart();
             return;
         }
-        if (MiruImages.hasFit(path)) {
-            fit.load(MiruImages.fitUrl(path), path); // cached: shows at once, even while a key is held
+        if (MiteMiteImages.hasFit(path)) {
+            fit.load(MiteMiteImages.fitUrl(path), path); // cached: shows at once, even while a key is held
         } else {
-            if (MiruImages.hasExifThumbnail(path))
-                exif.load(MiruImages.exifUrl(path), path);
-            thumb.load(MiruImages.previewUrl(path), path);
+            if (MiteMiteImages.hasExifThumbnail(path))
+                exif.load(MiteMiteImages.exifUrl(path), path);
+            thumb.load(MiteMiteImages.previewUrl(path), path);
         }
         // the first image, or one picked after a pause, decodes now; while stepping, only once it settles
         const now = Date.now();

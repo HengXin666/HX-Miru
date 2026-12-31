@@ -78,7 +78,7 @@ def main():
         return out
 
     rgb = core.std.ModifyFrame(rgb, clips=[rgb, stats], selector=mark_cut)
-    kw = {"model_path": os.path.join(a.usr, "share/hx-miru/vs/models", MODELS[a.model]),
+    kw = {"model_path": os.path.join(a.usr, "share/hx-mitemite/vs/models", MODELS[a.model]),
           "factor_num": a.factor, "factor_den": 1, "sc": True, "uhd": uhd}
     if a.gpu >= 0:
         kw["gpu_id"] = a.gpu

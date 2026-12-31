@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Fixtures for `hx-miru --screenshot-all`: photos, a mixed folder for 分类, an anime root with a styled .ass track
-# Usage: scripts/shot-data.sh [dir]   (default /tmp/miru-shot; needs ffmpeg with libx264)
+# Fixtures for `hx-mitemite --screenshot-all`: photos, a mixed folder for 分类, an anime root with a styled .ass track
+# Usage: scripts/shot-data.sh [dir]   (default /tmp/mitemite-shot; needs ffmpeg with libx264)
 set -euo pipefail
-d="${1:-/tmp/miru-shot}"
+d="${1:-/tmp/mitemite-shot}"
 rm -rf "$d"
 mkdir -p "$d/photos" "$d/mixed" "$d/anime"
 ff() { ffmpeg -v error -y "$@"; }
@@ -74,9 +74,9 @@ ff -f lavfi -i "testsrc2=size=1280x720:rate=24:duration=30" -f lavfi -i "sine=fr
    -c:v libx264 -preset veryfast -pix_fmt yuv420p -c:a aac -c:s ass \
    -metadata:s:a:0 language=jpn -metadata:s:a:0 title=日语 -metadata:s:a:1 language=jpn -metadata:s:a:1 title=评论音轨 \
    -metadata:s:s:0 language=chi -metadata:s:s:0 title=简日双语 -metadata title=はじまりの朝 \
-   "$show/[Miru] 魔法少女テスト - 01 [1080p].mkv"
+   "$show/[MiteMite] 魔法少女テスト - 01 [1080p].mkv"
 for ep in 02 03 SP; do
-    ff -f lavfi -i "testsrc=size=640x360:rate=24:duration=4" -c:v libx264 -pix_fmt yuv420p "$show/[Miru] 魔法少女テスト - $ep [1080p].mkv"
+    ff -f lavfi -i "testsrc=size=640x360:rate=24:duration=4" -c:v libx264 -pix_fmt yuv420p "$show/[MiteMite] 魔法少女テスト - $ep [1080p].mkv"
 done
 show2="$d/anime/星间旅行 第二季"
 mkdir -p "$show2"

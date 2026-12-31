@@ -10,12 +10,25 @@
 #include <QJsonObject>
 #include <QSaveFile>
 
-namespace miru {
+namespace mitemite {
 namespace {
 
 QString journalPath(const QString &dir)
 {
     return QDir(dir).filePath(QString::fromLatin1(Classifier::kJournalName));
+}
+
+QString legacyJournalPath(const QString &dir)
+{
+    return QDir(dir).filePath(QString::fromLatin1(Classifier::kLegacyJournalName));
+}
+
+// The journal undo reads: the current one, else one left by HX-Miru
+QString readableJournalPath(const QString &dir)
+{
+    const QString current = journalPath(dir);
+    return QFileInfo::exists(current) || !QFileInfo::exists(legacyJournalPath(dir)) ? current
+                                                                                   : legacyJournalPath(dir);
 }
 
 bool writeJournal(const QString &dir, const QList<MoveOp> &ops, const QStringList &createdDirs)
@@ -124,7 +137,8 @@ int Classifier::apply(const QString &dir, const QList<MoveOp> &ops, QString *err
 
 int Classifier::undo(const QString &dir, QString *error)
 {
-    QFile file(journalPath(dir));
+    const QString journal = readableJournalPath(dir);
+    QFile file(journal);
     if (!file.open(QIODevice::ReadOnly)) {
         if (error)
             *error = QStringLiteral("nothing to undo");
@@ -147,7 +161,7 @@ int Classifier::undo(const QString &dir, QString *error)
     // Folders the apply created go away again when empty; rmdir refuses non-empty ones
     for (const QJsonValue &v : root.value(QStringLiteral("createdDirs")).toArray())
         base.rmdir(v.toString());
-    QFile::remove(journalPath(dir));
+    QFile::remove(journal);
     return restored;
 }
 
@@ -187,7 +201,7 @@ int Classifier::undoLast(const QString &dir)
 
 bool Classifier::canUndo(const QString &dir) const
 {
-    return QFileInfo::exists(journalPath(dir));
+    return QFileInfo::exists(readableJournalPath(dir));
 }
 
-} // namespace miru
+} // namespace mitemite

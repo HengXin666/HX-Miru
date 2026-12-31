@@ -1,7 +1,7 @@
 // Shot script for --screenshot-all: which view each shot shows, over the fixtures in App.shotDataDir
 import QtQuick
 import HxUi
-import HxMiru.App
+import HxMiteMite.App
 
 QtObject {
     id: shots
@@ -81,12 +81,12 @@ QtObject {
     function preparePlayer(view) {
         const show = data + "/anime/魔法少女テスト/";
         win.shotHover = Qt.point(-1, -1);
-        win.playVideo(show + "[Miru] 魔法少女テスト - 01 [1080p].mkv");
+        win.playVideo(show + "[MiteMite] 魔法少女テスト - 01 [1080p].mkv");
         const p = win.player;
         p.shotHold = true;
         p.holdWhilePaused = true;
         p.osd.timeout = 20000;
-        p.library.markFinished(show + "[Miru] 魔法少女テスト - 02 [1080p].mkv", true);
+        p.library.markFinished(show + "[MiteMite] 魔法少女テスト - 02 [1080p].mkv", true);
         const target = view === "player-upnext" ? 26.5 : 6.2;
         // on mpv's state, not fixed delays: loaded (and its resume seek done), then paused on the target frame
         let tries = 0;

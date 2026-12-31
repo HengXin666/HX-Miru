@@ -10,7 +10,7 @@
 #include <clocale>
 #include <memory>
 
-namespace miru::MpvFrameGrab {
+namespace mitemite::MpvFrameGrab {
 namespace {
 
 using Handle = std::unique_ptr<mpv_handle, decltype(&mpv_terminate_destroy)>;
@@ -95,4 +95,4 @@ QImage grabAtFraction(const QString &path, double fraction, QString *error, int 
     return grab(path, QString::number(std::clamp(fraction, 0.0, 1.0) * 100.0, 'f', 1) + u'%', error, timeoutMs);
 }
 
-} // namespace miru::MpvFrameGrab
+} // namespace mitemite::MpvFrameGrab

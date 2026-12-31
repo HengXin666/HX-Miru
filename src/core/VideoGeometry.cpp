@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace miru::video {
+namespace mitemite::video {
 
 QSize fitWindow(QSize video, QSize available, double fraction, QSize minimum)
 {
@@ -77,4 +77,4 @@ ZoomPan panBy(ZoomPan s, QPointF delta, QSizeF video, QSizeF view)
     return clamp(s, video, view);
 }
 
-} // namespace miru::video
+} // namespace mitemite::video

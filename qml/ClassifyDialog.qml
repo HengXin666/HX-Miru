@@ -2,7 +2,7 @@
 import QtQuick
 import QtQuick.Layouts
 import HxUi
-import HxMiru.Core
+import HxMiteMite.Core
 
 Dialog {
     id: dlg

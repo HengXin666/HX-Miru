@@ -9,7 +9,7 @@
 
 class QQuickWindow;
 
-namespace miru {
+namespace mitemite {
 
 class SwitchBench : public QObject
 {
@@ -48,4 +48,4 @@ private:
     QHash<QString, qsizetype> m_lastStepOf;
 };
 
-} // namespace miru
+} // namespace mitemite

@@ -6,7 +6,7 @@
 
 #include <cstdio>
 
-namespace miru {
+namespace mitemite {
 namespace {
 
 constexpr int kPollMs = 10;
@@ -16,7 +16,7 @@ bool isThumb(const QQuickItem *item)
 {
     if (!item->inherits("QQuickImage"))
         return false;
-    return item->property("source").toUrl().toString().startsWith(QLatin1String("image://miru/thumb/"));
+    return item->property("source").toUrl().toString().startsWith(QLatin1String("image://mitemite/thumb/"));
 }
 
 // The nearest GridView above item: its on-screen rect is what the user sees of the cells
@@ -150,4 +150,4 @@ void LoadBench::openFirstImage()
     QMetaObject::invokeMethod(m_window, "open", Q_ARG(QVariant, first));
 }
 
-} // namespace miru
+} // namespace mitemite

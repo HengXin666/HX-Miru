@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds and installs hx-miru into ~/.local; --default also makes it the default app for images and videos
+# Builds and installs hx-mitemite into ~/.local; --default also makes it the default app for images and videos
 # Extra CMake flags go in CMAKE_ARGS, e.g. CMAKE_ARGS=-DHXUI_GIT=<url>
 set -euo pipefail
 
@@ -16,7 +16,7 @@ for arg in "$@"; do
 done
 
 cmake -S "$here" -B "$build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$prefix" \
-    -DMIRU_BUILD_TESTS=OFF -DMIRU_BUILD_BENCH=OFF ${CMAKE_ARGS:-}
+    -DMITEMITE_BUILD_TESTS=OFF -DMITEMITE_BUILD_BENCH=OFF ${CMAKE_ARGS:-}
 cmake --build "$build"
 cmake --install "$build"
 
@@ -26,10 +26,10 @@ command -v gtk-update-icon-cache >/dev/null && gtk-update-icon-cache -q -t "$pre
 
 if [[ $make_default == 1 ]]; then
     # every MimeType the desktop file lists except directories, which stay with the file manager
-    types=$(sed -n 's/^MimeType=//p' "$apps/hx-miru.desktop" | tr ';' '\n' | grep -v '^inode/' | grep -v '^$')
+    types=$(sed -n 's/^MimeType=//p' "$apps/hx-mitemite.desktop" | tr ';' '\n' | grep -v '^inode/' | grep -v '^$')
     for t in $types; do
-        xdg-mime default hx-miru.desktop "$t"
+        xdg-mime default hx-mitemite.desktop "$t"
     done
-    echo "hx-miru is now the default for $(echo "$types" | wc -l) types"
+    echo "hx-mitemite is now the default for $(echo "$types" | wc -l) types"
 fi
-echo "installed: $prefix/bin/hx-miru"
+echo "installed: $prefix/bin/hx-mitemite"

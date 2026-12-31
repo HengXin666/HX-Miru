@@ -2,7 +2,7 @@
 
 #include <QLocale>
 
-namespace miru {
+namespace mitemite {
 
 QLocale collationLocaleFromEnv()
 {
@@ -45,4 +45,4 @@ int NaturalSort::compare(const QString &a, const QString &b) const
     return QString::compare(a, b, Qt::CaseSensitive);
 }
 
-} // namespace miru
+} // namespace mitemite

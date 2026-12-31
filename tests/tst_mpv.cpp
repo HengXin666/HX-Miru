@@ -20,7 +20,7 @@ private:
     QTemporaryDir m_tmp;
     QString m_video;
 
-    static QString prop(miru::MpvCore &core, const char *name)
+    static QString prop(mitemite::MpvCore &core, const char *name)
     {
         char *v = mpv_get_property_string(core.handle().get(), name);
         const QString out = v ? QString::fromUtf8(v) : QString();
@@ -28,9 +28,9 @@ private:
         return out;
     }
 
-    miru::MpvOptions headless() const
+    mitemite::MpvOptions headless() const
     {
-        miru::MpvOptions o;
+        mitemite::MpvOptions o;
         o.headless = true;
         o.stateDir = m_tmp.filePath("state");
         return o;
@@ -47,7 +47,7 @@ private slots:
 
     void enforcedOptions()
     {
-        miru::MpvCore core(headless());
+        mitemite::MpvCore core(headless());
         QVERIFY(core.isValid());
         QCOMPARE(prop(core, "sub-ass-override"), QStringLiteral("no"));
         QCOMPARE(prop(core, "sub-auto"), QStringLiteral("fuzzy"));
@@ -58,7 +58,7 @@ private slots:
 
     void parsesMpvConf()
     {
-        const auto opts = miru::parseMpvConf(QStringLiteral(
+        const auto opts = mitemite::parseMpvConf(QStringLiteral(
             "# enhancement\n\n  vf = \"lavfi=[hqdn3d]\"\n--glsl-shaders=~~/a.glsl\ninterpolation\n  # done\n"));
         QCOMPARE(opts.size(), 3);
         QCOMPARE(opts[0].first, QByteArray("vf"));
@@ -75,18 +75,18 @@ private slots:
         QVERIFY(f.open(QIODevice::WriteOnly));
         f.write("contrast=10\nkeepaspect=no\n");
         f.close();
-        miru::MpvOptions o;
+        mitemite::MpvOptions o;
         o.loadUserConfig = false;
         o.stateDir = m_tmp.filePath("state");
         o.extraConfig = conf;
-        miru::MpvCore core(o);
+        mitemite::MpvCore core(o);
         QVERIFY(core.isValid());
         QCOMPARE(prop(core, "contrast").toDouble(), 10.0); // mpv prints 10 or 10.000000 by version
         QCOMPARE(prop(core, "keepaspect"), QStringLiteral("yes")); // enforced wins
         // headless players (thumbnails, previews) ignore it
-        miru::MpvOptions h = headless();
+        mitemite::MpvOptions h = headless();
         h.extraConfig = conf;
-        miru::MpvCore quiet(h);
+        mitemite::MpvCore quiet(h);
         QCOMPARE(prop(quiet, "contrast").toDouble(), 0.0);
     }
 
@@ -94,8 +94,8 @@ private slots:
     {
         if (m_video.isEmpty())
             QSKIP("ffmpeg not available to make a test video");
-        miru::MpvCore core(headless());
-        QSignalSpy loaded(&core, &miru::MpvCore::fileLoaded);
+        mitemite::MpvCore core(headless());
+        QSignalSpy loaded(&core, &mitemite::MpvCore::fileLoaded);
         core.load(m_video);
         QVERIFY(loaded.wait(10000));
         QTRY_VERIFY_WITH_TIMEOUT(core.duration() > 0, 5000);
@@ -114,8 +114,8 @@ private slots:
                  "Format: Name, Fontname, Fontsize, PrimaryColour\nStyle: Default,Arial,20,&H00FFFFFF\n\n"
                  "[Events]\nFormat: Layer, Start, End, Style, Text\n"
                  "Dialogue: 0,0:00:00.00,0:00:01.00,Default,{\\k20}テ{\\k20}スト\n"));
-        miru::MpvCore core(headless());
-        QSignalSpy loaded(&core, &miru::MpvCore::fileLoaded);
+        mitemite::MpvCore core(headless());
+        QSignalSpy loaded(&core, &mitemite::MpvCore::fileLoaded);
         core.load(m_video);
         QVERIFY(loaded.wait(10000));
         // sub-auto=fuzzy picks up tiny.ja.ass next to tiny.mp4
@@ -127,7 +127,7 @@ private slots:
 
     void itemConstructs()
     {
-        miru::MpvItem item;
+        mitemite::MpvItem item;
         QVERIFY(item.core()->isValid());
         QCOMPARE(item.paused(), false);
         item.setPath(QString());
@@ -139,8 +139,8 @@ private slots:
         if (m_video.isEmpty())
             QSKIP("ffmpeg not available to make a test video");
         // without a render context mpv would open the file with no video, so the load waits for one
-        miru::MpvItem item;
-        QSignalSpy loaded(&item, &miru::MpvItem::fileLoaded);
+        mitemite::MpvItem item;
+        QSignalSpy loaded(&item, &mitemite::MpvItem::fileLoaded);
         item.setPath(m_video);
         QVERIFY(!loaded.wait(800));
         // the software render API stands in for the GL context the render thread makes on screen

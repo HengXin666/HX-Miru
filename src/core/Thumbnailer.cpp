@@ -14,7 +14,7 @@
 
 #include <limits>
 
-namespace miru {
+namespace mitemite {
 namespace {
 
 constexpr int kProcessTimeoutMs = 20000;
@@ -94,7 +94,7 @@ QImage scaledToEdge(const QImage &img, int edge)
 Thumbnailer::Thumbnailer(QObject *parent) : QObject(parent)
 {
     m_pool.setMaxThreadCount(2);
-    m_pool.setObjectName(QStringLiteral("miru-thumbs"));
+    m_pool.setObjectName(QStringLiteral("mitemite-thumbs"));
 }
 
 Thumbnailer::~Thumbnailer()
@@ -253,4 +253,4 @@ TicketPtr Thumbnailer::request(const QString &path, QSize requested, ImageTicket
     return ticket;
 }
 
-} // namespace miru
+} // namespace mitemite

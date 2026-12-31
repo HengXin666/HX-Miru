@@ -8,8 +8,8 @@
 import QtQuick
 import QtQuick.Dialogs
 import HxUi
-import HxMiru.Core
-import HxMiru.App
+import HxMiteMite.Core
+import HxMiteMite.App
 
 FocusScope {
     id: pane
@@ -428,7 +428,7 @@ FocusScope {
                 cache: false
                 retainWhileLoading: true
                 fillMode: Image.PreserveAspectCrop
-                source: pane.path ? MiruImages.frameUrl(pane.path, Math.floor(parent.time / parent.step) * parent.step, 176) : ""
+                source: pane.path ? MiteMiteImages.frameUrl(pane.path, Math.floor(parent.time / parent.step) * parent.step, 176) : ""
             }
         }
     }

@@ -6,7 +6,7 @@
 #include <QQmlEngine>
 #include <QSortFilterProxyModel>
 
-namespace miru {
+namespace mitemite {
 
 class MediaListModel : public QSortFilterProxyModel
 {
@@ -49,4 +49,4 @@ private:
     bool m_active = true;
 };
 
-} // namespace miru
+} // namespace mitemite

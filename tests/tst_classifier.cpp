@@ -5,7 +5,7 @@
 #include <QTemporaryDir>
 #include <QtTest>
 
-using miru::Classifier;
+using mitemite::Classifier;
 
 class TstClassifier : public QObject
 {
@@ -61,6 +61,21 @@ private slots:
         QVERIFY(QFile::exists(d.filePath("a.jpg")));
         QVERIFY(QFile::exists(d.filePath("ep01.mkv")));
         QVERIFY(!QFile::exists(d.filePath(QStringLiteral("图片"))));
+        QVERIFY(!c.canUndo(tmp.path()));
+    }
+
+    void undoesLegacyJournal()
+    {
+        QTemporaryDir tmp;
+        const QDir d(tmp.path());
+        fill(d);
+        Classifier c;
+        QCOMPARE(c.apply(tmp.path(), c.plan(tmp.path())), 4);
+        QVERIFY(QFile::rename(d.filePath(Classifier::kJournalName), d.filePath(Classifier::kLegacyJournalName)));
+        QVERIFY(c.canUndo(tmp.path()));
+        QCOMPARE(c.undo(tmp.path()), 4);
+        QVERIFY(QFile::exists(d.filePath("a.jpg")));
+        QVERIFY(!QFile::exists(d.filePath(Classifier::kLegacyJournalName)));
         QVERIFY(!c.canUndo(tmp.path()));
     }
 

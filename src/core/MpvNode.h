@@ -5,7 +5,7 @@
 
 #include <mpv/client.h>
 
-namespace miru {
+namespace mitemite {
 
 QVariant nodeToVariant(const mpv_node *node);
 
@@ -18,4 +18,4 @@ struct NodeGuard
 // Raw "screenshot-raw" result (w, h, stride, format, data) to a QImage copy
 QImage screenshotNodeToImage(const mpv_node *node);
 
-} // namespace miru
+} // namespace mitemite

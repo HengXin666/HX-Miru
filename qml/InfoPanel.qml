@@ -2,8 +2,8 @@
 import QtQuick
 import QtQuick.Layouts
 import HxUi
-import HxMiru.Core
-import HxMiru.App
+import HxMiteMite.Core
+import HxMiteMite.App
 
 Rectangle {
     id: panel
@@ -11,7 +11,7 @@ Rectangle {
     property int index: 0
     property int total: 0
     readonly property var file: path ? App.fileInfo(path) : ({})
-    readonly property var meta: path && visible ? MiruImages.metadata(path) : ({})
+    readonly property var meta: path && visible ? MiteMiteImages.metadata(path) : ({})
     readonly property var rows: {
         const m = meta, out = [];
         const add = (k, v) => { if (v !== undefined && v !== null && String(v).length) out.push({ key: k, value: String(v) }); };

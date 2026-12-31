@@ -3,7 +3,7 @@
 
 #include <mpv/client.h>
 
-namespace miru {
+namespace mitemite {
 
 void MpvCore::setEnhance(enhance::Preset preset)
 {
@@ -200,4 +200,4 @@ bool MpvCore::updateAudioFxInfo()
     return true;
 }
 
-} // namespace miru
+} // namespace mitemite

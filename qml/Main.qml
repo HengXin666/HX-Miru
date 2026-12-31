@@ -1,9 +1,9 @@
-// HX-Miru window: viewer, grid, player and anime list in one frameless window; also the shot script hooks
+// HX-MiteMite window: viewer, grid, player and anime list in one frameless window; also the shot script hooks
 import QtQuick
 import QtQuick.Window
 import HxUi
-import HxMiru.Core
-import HxMiru.App
+import HxMiteMite.Core
+import HxMiteMite.App
 
 AppWindow {
     id: win
@@ -128,7 +128,7 @@ AppWindow {
             showMaximized();
     }
     function updateTarget() {
-        MiruImages.targetSize = Qt.size(Math.round(width * Screen.devicePixelRatio), Math.round(height * Screen.devicePixelRatio));
+        MiteMiteImages.targetSize = Qt.size(Math.round(width * Screen.devicePixelRatio), Math.round(height * Screen.devicePixelRatio));
     }
 
     // hooks the C++ Shooter drives
@@ -140,7 +140,7 @@ AppWindow {
     width: App.shooting ? 1280 : 1320
     height: App.shooting ? 800 : 860
     visible: true
-    title: mode === "viewer" && viewer.path ? viewer.path.split("/").pop() + " - HX-Miru" : "HX-Miru"
+    title: mode === "viewer" && viewer.path ? viewer.path.split("/").pop() + " - HX-MiteMite" : "HX-MiteMite"
     titleText: mode === "viewer" ? (viewer.path.split("/").pop() + (viewer.imageCount ? "   " + viewer.imageIndex + " / " + viewer.imageCount : ""))
              : mode === "grid" ? dir.folder : mode === "anime" ? "番剧" : ""
     showTitleBar: !fullscreen && mode !== "player"

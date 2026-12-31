@@ -2,14 +2,14 @@
 
 #include "AnimeLibrary.h"
 #include "ImagePipeline.h"
-#include "MiruTypes.h"
+#include "MiteMiteTypes.h"
 #include "NaturalSort.h"
 
 #include <QDir>
 
 #include <algorithm>
 
-namespace miru {
+namespace mitemite {
 namespace {
 
 QString episodeLabel(const QVariantMap &ep)
@@ -115,4 +115,4 @@ QVariantMap AnimeShelf::get(int row) const
     return m;
 }
 
-} // namespace miru
+} // namespace mitemite

@@ -6,12 +6,12 @@
 
 #include <optional>
 
-namespace miru::audiofx {
+namespace mitemite::audiofx {
 
 enum class Preset { Off, Anime, Live, Surround };
 
 // The label mpv knows the preset's filter by, so the user's own `af` (mpv.conf) stays in front of it
-inline constexpr char kLabel[] = "@hxmiru-fx";
+inline constexpr char kLabel[] = "@hxmitemite-fx";
 
 std::optional<Preset> parse(const QString &name); // "off" | "anime" | "live" | "surround"
 QString name(Preset preset);
@@ -31,7 +31,7 @@ QString escapeOption(const QString &value);
 // One short line for the menu: what the preset does to a source with this many channels (0: unknown)
 QString describe(Preset preset, int channels);
 
-// share/hx-miru/sofa/<file> beside the binary (installed, AppImage), else the source tree's copy (build tree)
+// share/hx-mitemite/sofa/<file> beside the binary (installed, AppImage), else the source tree's copy (build tree)
 QString bundledSofa();
 
-} // namespace miru::audiofx
+} // namespace mitemite::audiofx

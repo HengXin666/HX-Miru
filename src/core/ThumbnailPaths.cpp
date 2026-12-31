@@ -7,7 +7,7 @@
 #include <QStandardPaths>
 #include <QUrl>
 
-namespace miru::thumbs {
+namespace mitemite::thumbs {
 namespace {
 
 QString flavorName(Flavor f)
@@ -48,7 +48,7 @@ void setSourceKeys(QImage &img, const QString &sourcePath)
     img.setText(QStringLiteral("Thumb::URI"), QString::fromLatin1(uriFor(sourcePath)));
     img.setText(QStringLiteral("Thumb::MTime"), QString::number(info.lastModified().toSecsSinceEpoch()));
     img.setText(QStringLiteral("Thumb::Size"), QString::number(info.size()));
-    img.setText(QStringLiteral("Software"), QStringLiteral("hx-miru"));
+    img.setText(QStringLiteral("Software"), QStringLiteral("hx-mitemite"));
 }
 
 quint32 be32(const char *p)
@@ -153,7 +153,7 @@ QString thumbnailPath(const QString &path, Flavor flavor)
 
 QString failPath(const QString &path)
 {
-    return rootDir() + QStringLiteral("/fail/hx-miru/") + hashFor(path) + QStringLiteral(".png");
+    return rootDir() + QStringLiteral("/fail/hx-mitemite/") + hashFor(path) + QStringLiteral(".png");
 }
 
 bool isFresh(const QString &thumbPath, const QString &sourcePath)
@@ -185,4 +185,4 @@ void saveFailure(const QString &sourcePath)
     writePng(img, failPath(sourcePath));
 }
 
-} // namespace miru::thumbs
+} // namespace mitemite::thumbs

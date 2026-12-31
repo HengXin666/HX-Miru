@@ -1,5 +1,5 @@
 #!/bin/sh
-# AppImage entry for hx-miru. Qt finds its plugins and QML through usr/bin/qt.conf and every library through the
+# AppImage entry for hx-mitemite. Qt finds its plugins and QML through usr/bin/qt.conf and every library through the
 # rpath linuxdeploy set, so nothing Qt-specific and no LD_LIBRARY_PATH is exported: the thumbnailer starts the
 # system's ffmpeg / ffmpegthumbnailer and mpv scripts start yt-dlp, and those inherit this environment.
 # VIPSHOME and LIBHEIF_PLUGIN_PATH point libvips and libheif at their bundled loader modules; programs other than
@@ -14,4 +14,4 @@ done
 if [ -d "$HERE/usr/lib/libheif/plugins" ]; then
     export LIBHEIF_PLUGIN_PATH="$HERE/usr/lib/libheif/plugins"
 fi
-exec "$HERE/usr/bin/hx-miru" "$@"
+exec "$HERE/usr/bin/hx-mitemite" "$@"

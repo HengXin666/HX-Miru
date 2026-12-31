@@ -1,4 +1,4 @@
-# 补帧 for HX-Miru: mpv's vapoursynth filter runs this with video_in, container_fps and user_data, a JSON object
+# 补帧 for HX-MiteMite: mpv's vapoursynth filter runs this with video_in, container_fps and user_data, a JSON object
 # from src/core/Interpolation.cpp: plugin (librife.so), model (an ncnn model directory), factor (output frames per
 # source frame) and uhd (estimate the flow at half resolution). RIFE works on 32-bit float RGB, so the picture is
 # converted there and back to the source's own format, and frames across a scene cut are repeated, not blended.

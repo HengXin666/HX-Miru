@@ -7,7 +7,7 @@
 
 #include <algorithm>
 
-namespace miru {
+namespace mitemite {
 
 DirModel::DirModel(QObject *parent) : QAbstractListModel(parent)
 {
@@ -258,4 +258,4 @@ void DirModel::applyDiff(QList<DirEntry> all)
         emit countChanged();
 }
 
-} // namespace miru
+} // namespace mitemite

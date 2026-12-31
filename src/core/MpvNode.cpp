@@ -4,7 +4,7 @@
 #include <QVariantList>
 #include <QVariantMap>
 
-namespace miru {
+namespace mitemite {
 
 QVariant nodeToVariant(const mpv_node *node)
 {
@@ -63,4 +63,4 @@ QImage screenshotNodeToImage(const mpv_node *node)
     return QImage(static_cast<const uchar *>(data->data), int(w), int(h), int(stride), fmt).copy();
 }
 
-} // namespace miru
+} // namespace mitemite

@@ -9,7 +9,7 @@
 #include <optional>
 #include <utility>
 
-namespace miru::enhance {
+namespace mitemite::enhance {
 
 enum class Preset { Off, Anime, Live };
 // 高 swaps Anime4K's fast CNNs for the VL ones (about 3x the GPU time); FSRCNNX has a single level
@@ -40,7 +40,7 @@ Options options(Preset preset, Level level, const Target &target);
 // One short line for the menu: what the preset is doing on this target
 QString describe(Preset preset, Level level, const Target &target);
 
-// share/hx-miru/shaders beside the binary (installed, AppImage), else the source tree's copy (build tree)
+// share/hx-mitemite/shaders beside the binary (installed, AppImage), else the source tree's copy (build tree)
 QString bundledShaderDir();
 
-} // namespace miru::enhance
+} // namespace mitemite::enhance

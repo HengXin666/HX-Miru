@@ -6,7 +6,7 @@
 #include <QImage>
 #include <QString>
 
-namespace miru::thumbs {
+namespace mitemite::thumbs {
 
 enum class Flavor { Normal = 128, Large = 256, XLarge = 512, XXLarge = 1024 };
 
@@ -33,4 +33,4 @@ bool save(const QImage &thumb, const QString &sourcePath, Flavor flavor, const Q
 // Marks a file that could not be thumbnailed, so it is not retried until it changes
 void saveFailure(const QString &sourcePath);
 
-} // namespace miru::thumbs
+} // namespace mitemite::thumbs

@@ -8,10 +8,10 @@
 #include <QJsonObject>
 #include <QSaveFile>
 
-namespace miru {
+namespace mitemite {
 
 ProgressStore::ProgressStore(const QString &stateDir)
-    : m_file((stateDir.isEmpty() ? miruStateDir() : stateDir) + QStringLiteral("/progress.json"))
+    : m_file((stateDir.isEmpty() ? mitemiteStateDir() : stateDir) + QStringLiteral("/progress.json"))
 {
     reload();
 }
@@ -84,4 +84,4 @@ void ProgressStore::forget(const QString &path)
         save();
 }
 
-} // namespace miru
+} // namespace mitemite

@@ -6,7 +6,7 @@
 #include <QSize>
 #include <QString>
 
-namespace miru {
+namespace mitemite {
 
 struct DecodeResult
 {
@@ -51,4 +51,4 @@ void releaseRegionSources();
 QString backendInfo();
 
 } // namespace decoder
-} // namespace miru
+} // namespace mitemite

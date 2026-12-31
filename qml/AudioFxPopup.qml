@@ -2,7 +2,7 @@
 // kind (anime vs other) and shows on the OSD
 import QtQuick
 import HxUi
-import HxMiru.App
+import HxMiteMite.App
 
 MediaPopup {
     id: popup

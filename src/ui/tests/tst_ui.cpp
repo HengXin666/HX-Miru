@@ -3,7 +3,7 @@
 #include "AnimeShelf.h"
 #include "DirModel.h"
 #include "MediaListModel.h"
-#include "MiruApp.h"
+#include "MiteMiteApp.h"
 #include "SingleInstance.h"
 
 #include <QFile>
@@ -46,10 +46,10 @@ private slots:
     void startMode()
     {
         auto mode = [](const QString &p) {
-            miru::StartOptions o;
+            mitemite::StartOptions o;
             o.path = p;
             o.shooting = true; // a scratch settings file
-            return miru::MiruApp(o).startMode();
+            return mitemite::MiteMiteApp(o).startMode();
         };
         QCOMPARE(mode({}), QStringLiteral("anime"));
         QCOMPARE(mode(m_tmp.filePath("pics")), QStringLiteral("grid"));
@@ -59,9 +59,9 @@ private slots:
 
     void videoKindAndEnhance()
     {
-        miru::StartOptions o;
+        mitemite::StartOptions o;
         o.shooting = true;
-        miru::MiruApp app(o);
+        mitemite::MiteMiteApp app(o);
         QCOMPARE(app.videoKind(QStringLiteral("/data/library/视频/001-番/Show [01].mkv")), QStringLiteral("anime"));
         QCOMPARE(app.videoKind(QStringLiteral("/media/Anime/Show/S01E01.mkv")), QStringLiteral("anime"));
         QCOMPARE(app.videoKind(QStringLiteral("/home/u/新番/x.mkv")), QStringLiteral("anime"));
@@ -81,9 +81,9 @@ private slots:
 
     void trashAndRestore()
     {
-        miru::StartOptions o;
+        mitemite::StartOptions o;
         o.shooting = true;
-        miru::MiruApp app(o);
+        mitemite::MiteMiteApp app(o);
         const QString file = m_tmp.filePath("pics/gone.png");
         QVERIFY(touch(file));
         const QVariantMap r = app.trash(file);
@@ -98,17 +98,17 @@ private slots:
 
     void gridRoles()
     {
-        miru::DirModel dir;
-        QSignalSpy loaded(&dir, &miru::DirModel::loaded);
+        mitemite::DirModel dir;
+        QSignalSpy loaded(&dir, &mitemite::DirModel::loaded);
         dir.setFolder(m_tmp.filePath("pics"));
         QVERIFY(loaded.wait(5000));
-        miru::MediaListModel media;
+        mitemite::MediaListModel media;
         media.setDirModel(&dir);
         QCOMPARE(media.rowCount(), 3);
         const auto roles = media.roleNames();
         const int source = roles.key("source"), title = roles.key("title"), badge = roles.key("badge");
         QCOMPARE(media.data(media.index(0, 0), title).toString(), QStringLiteral("a2.png")); // natural order
-        QVERIFY(media.data(media.index(0, 0), source).toString().startsWith(QStringLiteral("image://miru/thumb/")));
+        QVERIFY(media.data(media.index(0, 0), source).toString().startsWith(QStringLiteral("image://mitemite/thumb/")));
         QCOMPARE(media.data(media.index(2, 0), badge).toString(), QStringLiteral("视频"));
         QVERIFY(roles.values().contains("path")); // DirModel's own roles stay
     }
@@ -116,19 +116,19 @@ private slots:
     void foldersInTheGrid()
     {
         QDir().mkpath(m_tmp.filePath("pics/sub"));
-        miru::DirModel dir;
+        mitemite::DirModel dir;
         dir.setShowDirs(true);
-        QSignalSpy loaded(&dir, &miru::DirModel::loaded);
+        QSignalSpy loaded(&dir, &mitemite::DirModel::loaded);
         dir.setFolder(m_tmp.filePath("pics"));
         QVERIFY(loaded.wait(5000));
-        miru::MediaListModel grid;
+        mitemite::MediaListModel grid;
         grid.setDirModel(&dir);
         const int title = grid.roleNames().key("title"), badge = grid.roleNames().key("badge");
         QCOMPARE(grid.rowCount(), 4); // the folder first
         QCOMPARE(grid.data(grid.index(0, 0), title).toString(), QStringLiteral("sub"));
         QCOMPARE(grid.data(grid.index(0, 0), badge).toString(), QStringLiteral("文件夹"));
         // the filmstrip leaves folders out and is addressed by path
-        miru::MediaListModel strip;
+        mitemite::MediaListModel strip;
         strip.setDirModel(&dir);
         strip.setFilesOnly(true);
         QCOMPARE(strip.rowCount(), 3);
@@ -140,21 +140,21 @@ private slots:
 
     void parentDir()
     {
-        miru::StartOptions o;
+        mitemite::StartOptions o;
         o.shooting = true;
-        miru::MiruApp app(o);
+        mitemite::MiteMiteApp app(o);
         QCOMPARE(app.parentDir(m_tmp.filePath("pics")), QDir(m_tmp.path()).absolutePath());
         QCOMPARE(app.parentDir(QStringLiteral("/")), QString());
     }
 
     void singleInstanceHandsOff()
     {
-        const QString sock = m_tmp.filePath("miru.sock");
-        miru::SingleInstance first(sock), second(sock);
+        const QString sock = m_tmp.filePath("mitemite.sock");
+        mitemite::SingleInstance first(sock), second(sock);
         QVERIFY(!second.handOff(QStringLiteral("/x"), {})); // nobody running yet
         QVERIFY(first.listen());
         QVERIFY(!second.listen());
-        QSignalSpy got(&first, &miru::SingleInstance::received);
+        QSignalSpy got(&first, &mitemite::SingleInstance::received);
         bool ok = false;
         // handOff blocks for the reply, so it runs beside this thread's event loop
         std::thread t([&] { ok = second.handOff(QStringLiteral("/pics/a\tb.png"), QStringLiteral("tok")); });
@@ -172,14 +172,14 @@ private slots:
         QDir().mkpath(root + "/empty");
         for (const char *n : {"Show A - 01.mkv", "Show A - 02.mkv", "Show A - 03.mkv"})
             QVERIFY(touch(root + "/Show A/" + n));
-        miru::AnimeShelf shelf;
+        mitemite::AnimeShelf shelf;
         shelf.setRoot(root);
         QCOMPARE(shelf.rowCount(), 1); // folders without episodes are not shows
         QVariantMap s = shelf.get(0);
         QCOMPARE(s.value("title").toString(), QStringLiteral("Show A"));
         QCOMPARE(s.value("episodes").toInt(), 3);
         QCOMPARE(s.value("subtitle").toString(), QString::fromUtf8("从 第 1 集 开始"));
-        miru::AnimeLibrary lib;
+        mitemite::AnimeLibrary lib;
         lib.setFolder(root + "/Show A");
         lib.saveProgress(root + "/Show A/Show A - 01.mkv", 1400, 1440); // finished
         lib.saveProgress(root + "/Show A/Show A - 02.mkv", 300, 1440);

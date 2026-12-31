@@ -1,6 +1,6 @@
 # 音效 presets
 
-The player's 「音效」 popup. Each preset is an mpv `af` lavfi chain labelled `@hxmiru-fx`, appended after the user's own `af` (mpv.conf); switching sets `af` while playing, so mpv rebuilds only the audio filters and playback goes on. The chains live in `src/core/AudioEffect.cpp`; the choice is remembered per kind of video (anime folders vs everything else), both starting on 原声
+The player's 「音效」 popup. Each preset is an mpv `af` lavfi chain labelled `@hxmitemite-fx`, appended after the user's own `af` (mpv.conf); switching sets `af` while playing, so mpv rebuilds only the audio filters and playback goes on. The chains live in `src/core/AudioEffect.cpp`; the choice is remembered per kind of video (anime folders vs everything else), both starting on 原声
 
 | Preset | Chain | For |
 |---|---|---|

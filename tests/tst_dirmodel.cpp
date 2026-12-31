@@ -6,7 +6,7 @@
 #include <QTemporaryDir>
 #include <QtTest>
 
-using miru::DirModel;
+using mitemite::DirModel;
 
 class TstDirModel : public QObject
 {

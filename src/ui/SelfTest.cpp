@@ -18,7 +18,7 @@
 #include <cmath>
 #include <cstdio>
 
-namespace miru {
+namespace mitemite {
 namespace {
 
 struct Check
@@ -32,9 +32,9 @@ Check checkQml()
 {
     QQmlEngine engine;
     QQmlComponent main(&engine);
-    main.loadFromModule("HxMiru.App", "Main", QQmlComponent::PreferSynchronous);
+    main.loadFromModule("HxMiteMite.App", "Main", QQmlComponent::PreferSynchronous);
     if (main.isReady())
-        return {QStringLiteral("qml"), true, QStringLiteral("HxMiru.App/Main compiled")};
+        return {QStringLiteral("qml"), true, QStringLiteral("HxMiteMite.App/Main compiled")};
     return {QStringLiteral("qml"), false, main.errorString().trimmed()};
 }
 
@@ -173,4 +173,4 @@ int runSelfTest(const QStringList &files)
     return failed ? 1 : 0;
 }
 
-} // namespace miru
+} // namespace mitemite
