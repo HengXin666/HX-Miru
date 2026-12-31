@@ -22,6 +22,6 @@ endif()
 include(FetchContent)
 FetchContent_Declare(HxUiQt
     GIT_REPOSITORY ${HXUI_GIT}
-    GIT_TAG        f39329950a92e4989356c599e7f1c86ca99a47d4 # HX-UI-Qt#38 (上一首); v0.16.0 once it is tagged
-    GIT_SHALLOW    FALSE)
+    GIT_TAG        v0.18.0
+    GIT_SHALLOW    TRUE)
 FetchContent_MakeAvailable(HxUiQt)
