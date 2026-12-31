@@ -1,6 +1,7 @@
 // Prints the application KDE opens each argument with, the way Dolphin's double-click picks it
 // (KApplicationTrader::preferredService over the current ksycoca). An argument with a dot is a file name
-// whose type comes from its extension; anything else is a MIME type name
+// whose type comes from its extension (the first image or video type when the extension is shared, as .ts is with
+// Qt Linguist files; a file manager sniffs the content there); anything else is a MIME type name
 #include <KApplicationTrader>
 #include <QCoreApplication>
 #include <QMimeDatabase>
@@ -11,8 +12,16 @@ int main(int argc, char **argv)
     QCoreApplication app(argc, argv);
     const QMimeDatabase db;
     for (const QString &arg : app.arguments().mid(1)) {
-        const QString mime = arg.contains(u'.') ? db.mimeTypeForFile(arg, QMimeDatabase::MatchExtension).name()
-                                                : db.mimeTypeForName(arg).name();
+        QString mime = db.mimeTypeForName(arg).name();
+        if (arg.contains(u'.')) {
+            const QList<QMimeType> candidates = db.mimeTypesForFileName(arg);
+            mime = candidates.isEmpty() ? QStringLiteral("application/octet-stream") : candidates.first().name();
+            for (const QMimeType &t : candidates)
+                if (t.name().startsWith(u"image/") || t.name().startsWith(u"video/")) {
+                    mime = t.name();
+                    break;
+                }
+        }
         const KService::Ptr service = KApplicationTrader::preferredService(mime);
         std::printf("%s %s %s\n", qPrintable(arg), qPrintable(mime),
                     service ? qPrintable(service->storageId()) : "-");
