@@ -1,10 +1,10 @@
-#include "MiruTypes.h"
+#include "MiteMiteTypes.h"
 
 #include "AnimeLibrary.h"
 #include "Classifier.h"
 #include "DirModel.h"
 #include "ImagePipeline.h"
-#include "MiruImageProvider.h"
+#include "MiteMiteImageProvider.h"
 #include "MpvItem.h"
 #include "SeekPreview.h"
 #include "Thumbnailer.h"
@@ -12,7 +12,7 @@
 #include <QCoreApplication>
 #include <QQmlEngine>
 
-namespace miru {
+namespace mitemite {
 
 ImagePipeline *sharedPipeline()
 {
@@ -35,18 +35,18 @@ SeekPreview *sharedSeekPreview()
 
 void registerQmlTypes()
 {
-    constexpr const char *uri = "HxMiru.Core";
+    constexpr const char *uri = "HxMiteMite.Core";
     qmlRegisterType<DirModel>(uri, 1, 0, "DirModel");
     qmlRegisterType<MpvItem>(uri, 1, 0, "MpvItem");
     qmlRegisterType<Classifier>(uri, 1, 0, "Classifier");
     qmlRegisterType<AnimeLibrary>(uri, 1, 0, "AnimeLibrary");
-    qmlRegisterSingletonInstance(uri, 1, 0, "MiruImages", sharedPipeline());
-    qmlRegisterSingletonInstance(uri, 1, 0, "MiruThumbnails", sharedThumbnailer());
+    qmlRegisterSingletonInstance(uri, 1, 0, "MiteMiteImages", sharedPipeline());
+    qmlRegisterSingletonInstance(uri, 1, 0, "MiteMiteThumbnails", sharedThumbnailer());
 }
 
 void installImageProvider(QQmlEngine *engine)
 {
-    engine->addImageProvider(QStringLiteral("miru"), new MiruImageProvider(sharedPipeline(), sharedThumbnailer(), sharedSeekPreview()));
+    engine->addImageProvider(QStringLiteral("mitemite"), new MiteMiteImageProvider(sharedPipeline(), sharedThumbnailer(), sharedSeekPreview()));
 }
 
-} // namespace miru
+} // namespace mitemite

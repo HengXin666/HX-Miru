@@ -7,7 +7,7 @@
 
 #include <algorithm>
 
-namespace miru {
+namespace mitemite {
 
 bool entryLess(const DirEntry &a, const DirEntry &b)
 {
@@ -48,4 +48,4 @@ QList<DirEntry> scanDirectory(const QString &dir, const ScanOptions &options)
     return out;
 }
 
-} // namespace miru
+} // namespace mitemite

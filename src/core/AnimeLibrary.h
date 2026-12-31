@@ -6,7 +6,7 @@
 #include <QObject>
 #include <QVariantList>
 
-namespace miru {
+namespace mitemite {
 
 class AnimeLibrary : public QObject
 {
@@ -16,7 +16,7 @@ class AnimeLibrary : public QObject
     Q_PROPERTY(QString continuePath READ continuePath NOTIFY episodesChanged)
 
 public:
-    // Empty stateDir: miruStateDir()
+    // Empty stateDir: mitemiteStateDir()
     explicit AnimeLibrary(QObject *parent = nullptr, const QString &stateDir = {});
 
     QString folder() const { return m_folder; }
@@ -47,4 +47,4 @@ private:
     ProgressStore m_store;
 };
 
-} // namespace miru
+} // namespace mitemite

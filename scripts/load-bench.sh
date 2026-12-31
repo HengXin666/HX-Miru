@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Runs `hx-miru --bench-open` N times per path offscreen, each from a cold thumbnail cache, and prints the median
-# of every line's milliseconds. Usage: scripts/load-bench.sh <hx-miru> <runs> <path>...
+# Runs `hx-mitemite --bench-open` N times per path offscreen, each from a cold thumbnail cache, and prints the median
+# of every line's milliseconds. Usage: scripts/load-bench.sh <hx-mitemite> <runs> <path>...
 set -euo pipefail
 bin="$1"; runs="$2"; shift 2
 for path in "$@"; do

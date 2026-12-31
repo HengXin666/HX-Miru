@@ -5,7 +5,7 @@
 #include <QString>
 #include <QVariantMap>
 
-namespace miru::decoder {
+namespace mitemite::decoder {
 
 // The JPEG thumbnail libvips finds in the EXIF block, turned upright; null when there is none
 QImage exifThumbnail(const QString &path);
@@ -14,4 +14,4 @@ bool hasExifThumbnail(const QString &path);
 // {width, height, format, camera, lens, exposure, aperture, iso, focal, taken, software}; absent keys are unknown
 QVariantMap metadata(const QString &path);
 
-} // namespace miru::decoder
+} // namespace mitemite::decoder

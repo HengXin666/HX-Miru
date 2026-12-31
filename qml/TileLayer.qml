@@ -1,6 +1,6 @@
 // Native-resolution tiles over the fit image while zoomed past it; lives in source pixel coordinates
 import QtQuick
-import HxMiru.Core
+import HxMiteMite.Core
 import "tiles.js" as Tiles
 
 Item {
@@ -16,7 +16,7 @@ Item {
             tiles.clear();
             return;
         }
-        const rows = Tiles.wanted(MiruImages, path, sourceRect, devZoom, width, height);
+        const rows = Tiles.wanted(MiteMiteImages, path, sourceRect, devZoom, width, height);
         Tiles.sync(tiles, rows.length <= maxTiles ? rows : []);
     }
     onActiveChanged: Qt.callLater(update)

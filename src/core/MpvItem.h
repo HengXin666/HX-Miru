@@ -5,7 +5,7 @@
 
 #include <QQuickFramebufferObject>
 
-namespace miru {
+namespace mitemite {
 
 class MpvItem : public QQuickFramebufferObject
 {
@@ -143,4 +143,4 @@ private:
     QMetaObject::Connection m_screenConnection;
 };
 
-} // namespace miru
+} // namespace mitemite

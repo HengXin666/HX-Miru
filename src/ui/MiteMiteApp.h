@@ -9,7 +9,7 @@
 #include <QVariantMap>
 #include <QWindow>
 
-namespace miru {
+namespace mitemite {
 
 struct StartOptions
 {
@@ -19,7 +19,7 @@ struct StartOptions
     QString shotDataDir;    // fixtures for the shooter
 };
 
-class MiruApp : public QObject
+class MiteMiteApp : public QObject
 {
     Q_OBJECT
     QML_NAMED_ELEMENT(App)
@@ -36,11 +36,11 @@ class MiruApp : public QObject
     Q_PROPERTY(bool fitWindowToVideo READ fitWindowToVideo WRITE setFitWindowToVideo NOTIFY settingsChanged)
 
 public:
-    explicit MiruApp(const StartOptions &options, QObject *parent = nullptr);
+    explicit MiteMiteApp(const StartOptions &options, QObject *parent = nullptr);
 
     // The instance main() made; QML gets it through create()
-    static void setInstance(MiruApp *app);
-    static MiruApp *create(QQmlEngine *, QJSEngine *);
+    static void setInstance(MiteMiteApp *app);
+    static MiteMiteApp *create(QQmlEngine *, QJSEngine *);
 
     QString startPath() const { return m_start.path; }
     // viewer (an image) | player (a video) | grid (a directory) | anime (nothing given)
@@ -119,4 +119,4 @@ private:
     int m_nextToken = 1;
 };
 
-} // namespace miru
+} // namespace mitemite

@@ -3,7 +3,7 @@
 
 #include <QtTest>
 
-using namespace miru::video;
+using namespace mitemite::video;
 
 class TstVideoGeometry : public QObject
 {

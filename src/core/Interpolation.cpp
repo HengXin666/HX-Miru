@@ -13,7 +13,7 @@
 #include <mutex>
 #include <string>
 
-namespace miru::interp {
+namespace mitemite::interp {
 
 std::optional<Mode> parse(const QString &name)
 {
@@ -105,8 +105,8 @@ std::optional<Bundle> bundled()
     if (!dlsym(RTLD_DEFAULT, "getVSScriptAPI"))
         return std::nullopt;
     const QString root = QDir::cleanPath(QCoreApplication::applicationDirPath() + QStringLiteral("/.."));
-    Bundle b{root + QStringLiteral("/share/hx-miru/vs/interpolate.vpy"),
-             root + QStringLiteral("/lib/vapoursynth/librife.so"), root + QStringLiteral("/share/hx-miru/vs/models")};
+    Bundle b{root + QStringLiteral("/share/hx-mitemite/vs/interpolate.vpy"),
+             root + QStringLiteral("/lib/vapoursynth/librife.so"), root + QStringLiteral("/share/hx-mitemite/vs/models")};
     for (const QString &f : {b.script, b.plugin, b.models + u'/' + modelDir(Model::Anime),
                              b.models + u'/' + modelDir(Model::General)})
         if (!QFileInfo::exists(f))
@@ -124,7 +124,7 @@ QByteArray filter(const Bundle &bundle, Model model, int multiplier, QSize sourc
     // RIFE needs the next source frame for every output frame, so keep a few more decoded frames queued. 4 frames
     // in flight, not one per core: on the bench 4.6 at 1080p ran 53 fps with 2-4, 41 with 32, and 4.25 lite ran out
     // of video memory with 32
-    return "@miru-rife:vapoursynth=file=" + quoted(bundle.script.toUtf8()) + ":buffered-frames=" +
+    return "@mitemite-rife:vapoursynth=file=" + quoted(bundle.script.toUtf8()) + ":buffered-frames=" +
            QByteArray::number(std::max(8, 2 * multiplier)) + ":concurrent-frames=" +
            QByteArray::number(kConcurrentFrames) + ":user-data=" +
            quoted(QJsonDocument(params).toJson(QJsonDocument::Compact));
@@ -202,4 +202,4 @@ bool Governor::overloaded(const Sample &s, double outputFps)
     return true;
 }
 
-} // namespace miru::interp
+} // namespace mitemite::interp

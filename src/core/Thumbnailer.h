@@ -11,7 +11,7 @@
 
 #include <mutex>
 
-namespace miru {
+namespace mitemite {
 
 class Thumbnailer : public QObject
 {
@@ -57,4 +57,4 @@ private:
     VideoTool m_videoTool = VideoTool::Auto;
 };
 
-} // namespace miru
+} // namespace mitemite

@@ -1,11 +1,11 @@
 #include "MediaListModel.h"
 
 #include "ImagePipeline.h"
-#include "MiruTypes.h"
+#include "MiteMiteTypes.h"
 
 #include <QFileInfo>
 
-namespace miru {
+namespace mitemite {
 
 MediaListModel::MediaListModel(QObject *parent) : QSortFilterProxyModel(parent)
 {
@@ -97,4 +97,4 @@ int MediaListModel::rowOfPath(const QString &path) const
     return -1;
 }
 
-} // namespace miru
+} // namespace mitemite

@@ -9,7 +9,7 @@
 
 #include <optional>
 
-namespace miru::interp {
+namespace mitemite::interp {
 
 // Off, twice the frame rate, or the largest whole multiple that fits the display's refresh rate
 enum class Mode { Off, Double, Display };
@@ -48,7 +48,7 @@ struct Bundle
     QString models;
 };
 
-// share/hx-miru/vs beside the binary when the loaded libmpv was built with VapourSynth; none in builds against a
+// share/hx-mitemite/vs beside the binary when the loaded libmpv was built with VapourSynth; none in builds against a
 // libmpv without it
 std::optional<Bundle> bundled();
 
@@ -95,4 +95,4 @@ private:
     int m_bad = 0;
 };
 
-} // namespace miru::interp
+} // namespace mitemite::interp

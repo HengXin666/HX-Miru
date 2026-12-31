@@ -2,22 +2,22 @@
 
 #include <QDir>
 
-namespace miru {
+namespace mitemite {
 
-QString miruStateDir()
+QString mitemiteStateDir()
 {
     QString base = qEnvironmentVariable("XDG_STATE_HOME");
     if (base.isEmpty() || !QDir::isAbsolutePath(base))
         base = QDir::homePath() + QStringLiteral("/.local/state");
-    return base + QStringLiteral("/hx-miru");
+    return base + QStringLiteral("/hx-mitemite");
 }
 
-QString miruConfigDir()
+QString mitemiteConfigDir()
 {
     QString base = qEnvironmentVariable("XDG_CONFIG_HOME");
     if (base.isEmpty() || !QDir::isAbsolutePath(base))
         base = QDir::homePath() + QStringLiteral("/.config");
-    return base + QStringLiteral("/hx-miru");
+    return base + QStringLiteral("/hx-mitemite");
 }
 
 QList<std::pair<QByteArray, QByteArray>> parseMpvConf(const QString &text)
@@ -40,4 +40,4 @@ QList<std::pair<QByteArray, QByteArray>> parseMpvConf(const QString &text)
     return out;
 }
 
-} // namespace miru
+} // namespace mitemite

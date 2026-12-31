@@ -1,10 +1,10 @@
 <p align="center">
-  <img src="docs/assets/hero.svg" width="100%" alt="HX-Miru: KDE Plasma 上的看图与番剧播放; 看板娘坐在放映厅座椅上, 一指把一排大图翻过去, 翻到尽头就是番剧银幕">
+  <img src="docs/assets/hero.svg" width="100%" alt="HX-MiteMite: KDE Plasma 上的看图与番剧播放; 看板娘坐在放映厅座椅上, 一指把一排大图翻过去, 翻到尽头就是番剧银幕">
 </p>
 
 <p align="center">
-  <a href="https://github.com/HengXin666/HX-Miru/actions/workflows/ci.yml"><img alt="ci" src="https://img.shields.io/github/actions/workflow/status/HengXin666/HX-Miru/ci.yml?branch=main&style=flat-square&label=ci&labelColor=120a0f&color=fb7299"></a>
-  <a href="https://github.com/HengXin666/HX-Miru/actions/workflows/appimage.yml"><img alt="appimage" src="https://img.shields.io/github/actions/workflow/status/HengXin666/HX-Miru/appimage.yml?branch=main&style=flat-square&label=appimage&labelColor=120a0f&color=62d6ff"></a>
+  <a href="https://github.com/HengXin666/HX-MiteMite/actions/workflows/ci.yml"><img alt="ci" src="https://img.shields.io/github/actions/workflow/status/HengXin666/HX-MiteMite/ci.yml?branch=main&style=flat-square&label=ci&labelColor=120a0f&color=fb7299"></a>
+  <a href="https://github.com/HengXin666/HX-MiteMite/actions/workflows/appimage.yml"><img alt="appimage" src="https://img.shields.io/github/actions/workflow/status/HengXin666/HX-MiteMite/appimage.yml?branch=main&style=flat-square&label=appimage&labelColor=120a0f&color=62d6ff"></a>
   <img alt="version 0.1.0" src="https://img.shields.io/badge/version-0.1.0-bc8cff?style=flat-square&labelColor=120a0f">
   <img alt="KDE Plasma Wayland" src="https://img.shields.io/badge/KDE_Plasma-Wayland-1D99F3?style=flat-square&logo=kde&logoColor=white">
   <img alt="Qt 6.8+" src="https://img.shields.io/badge/Qt-6.8%2B-41CD52?style=flat-square&logo=qt&logoColor=white">
@@ -29,7 +29,7 @@
 
 <p align="center"><img src="docs/assets/rife.svg" width="100%" alt="RTX 4080 Laptop 上 RIFE 2x 跟得上的片源帧率: 720p 用 4.6 是 61.4 fps; 1080p 4.6 是 26.8, lite 是 17.2; 1440p 是 14.7 与 10.7; 4K 是 4.8 与 4.0; 以 23.976 fps 番剧为线, 只有 720p 和 1080p 的 4.6 在线以上"></p>
 
-<p align="center"><img src="docs/assets/metrics.svg" width="100%" alt="HX-Miru 的四个实测数: 预读命中时下一张 0.01 ms, RIFE 4.6 补帧 50-56 MP/s, 4K 屏 1080p 片源画质增强每帧多 3.5 ms GPU, 每档音效 true peak 不超过 -1 dBTP"></p>
+<p align="center"><img src="docs/assets/metrics.svg" width="100%" alt="HX-MiteMite 的四个实测数: 预读命中时下一张 0.01 ms, RIFE 4.6 补帧 50-56 MP/s, 4K 屏 1080p 片源画质增强每帧多 3.5 ms GPU, 每档音效 true peak 不超过 -1 dBTP"></p>
 
 <details>
 <summary><b>测量条件与原始结果</b> (补帧见 <code>docs/rife-bench.md</code>, 解码见 <code>docs/core.md</code>)</summary>
@@ -56,19 +56,19 @@
 
 ## 它是怎么工作的
 
-<p align="center"><img src="docs/assets/flow.svg" width="100%" alt="HX-Miru 看图管线: DirModel 自然排序, 焦点队列按当前, 下一张, 上一张排优先级, libvips 缩小解码, 字节 LRU 缓存 512 MiB, 最后交给看图页 image://miru/fit"></p>
+<p align="center"><img src="docs/assets/flow.svg" width="100%" alt="HX-MiteMite 看图管线: DirModel 自然排序, 焦点队列按当前, 下一张, 上一张排优先级, libvips 缩小解码, 字节 LRU 缓存 512 MiB, 最后交给看图页 image://mitemite/fit"></p>
 
 1. **DirModel**: 目录按 Dolphin 的顺序排 (`QCollator` 数字模式, 第2话 < 第10话, 目录在前); 目录变化 150 ms 去抖后后台重扫, 与当前行做差, 已有行不挪动
 2. **焦点队列**: 独立线程池里按优先级解码: 可见分块 > 当前 > 下一张 > 上一张 > 下两张 > 上两张; 焦点一变, 没人等的预读就撤下
 3. **libvips 解码**: `vips_thumbnail` 直接缩小解码到屏幕尺寸 (JPEG 走 DCT 缩放, 按 EXIF 转正, ICC 转 sRGB); 放大超过适配时只解可见的 512 px 分块
-4. **字节 LRU**: 默认 512 MiB, 适配图占 3/4, 分块 1/4; 看图页只用 `image://miru/` 地址, 不让 Qt 再存一份
+4. **字节 LRU**: 默认 512 MiB, 适配图占 3/4, 分块 1/4; 看图页只用 `image://mitemite/` 地址, 不让 Qt 再存一份
 5. **播放**: `QQuickFramebufferObject` 加 mpv OpenGL 渲染 API, `sub-ass-override=no` 保证 ASS 样式和卡拉 OK 原样; 画质增强, 音效, 补帧都是 mpv 选项与滤镜, 切换不重开播放
 
 接口与设计细节见 [docs/core.md](docs/core.md), 音效滤镜链见 [docs/audio-presets.md](docs/audio-presets.md)
 
 ## 特性
 
-<p align="center"><img src="docs/assets/features.svg" width="100%" alt="HX-Miru 四项特性: 大图秒开连翻不卡, B 站式播放器, 画质补帧音效, 番剧记进度与一键整理"></p>
+<p align="center"><img src="docs/assets/features.svg" width="100%" alt="HX-MiteMite 四项特性: 大图秒开连翻不卡, B 站式播放器, 画质补帧音效, 番剧记进度与一键整理"></p>
 
 ## 截图
 
@@ -91,14 +91,14 @@
   </tr>
 </table>
 
-<sub>截图由 `scripts/shot-data.sh` 生成的测试数据跑 `hx-miru --screenshot-all` 得到</sub>
+<sub>截图由 `scripts/shot-data.sh` 生成的测试数据跑 `hx-mitemite --screenshot-all` 得到</sub>
 
 ## 快速开始
 
-AppImage (CI 的 appimage 产物, 或 `packaging/build-appimage.sh` 打出的 `dist/HX-Miru-*.AppImage`):
+AppImage (CI 的 appimage 产物, 或 `packaging/build-appimage.sh` 打出的 `dist/HX-MiteMite-*.AppImage`):
 
 ```sh
-packaging/install-appimage.sh HX-Miru-0.1.0-x86_64.AppImage  # 放到 ~/Apps/HX-Miru.AppImage, 加开始菜单项和图标
+packaging/install-appimage.sh HX-MiteMite-0.1.0-x86_64.AppImage  # 放到 ~/Apps/HX-MiteMite.AppImage, 加开始菜单项和图标
 ```
 
 从源码构建:
@@ -112,7 +112,7 @@ packaging/install.sh --default  # 同时设为图片和视频的默认打开方�
 
 ## 用法
 
-`hx-miru <文件|目录>`: 打开图片进入看图, 打开视频直接播放, 打开目录进入网格; 不带参数打开番剧列表
+`hx-mitemite <文件|目录>`: 打开图片进入看图, 打开视频直接播放, 打开目录进入网格; 不带参数打开番剧列表
 
 | 看图 | |
 |---|---|
@@ -128,9 +128,9 @@ packaging/install.sh --default  # 同时设为图片和视频的默认打开方�
 
 播放器为 B 站式: 画面铺满, 鼠标一动底部控制栏 (进度条, 播放, 下一集, 时间, 画质, 音效, 选集, 倍速, 字幕, 音量, 设置, 全屏) 和顶部标题淡入, 静止 2 秒连同光标淡出; 控制栏出现时底部字幕自动上移, ASS 样式不变. 进度条悬停显示时间和预览帧, 片尾右下角出现 "即将播放"
 
-画质增强 (控制栏「画质」): 番剧增强 (Anime4K, 1080p 及以上片源用模式 A, 更低用模式 B), 真人增强 (FSRCNNX 放大亮度 + 去色带), 原画; 只在画面放大 1.2 倍以上时启用着色器, 4K 屏上 1080p 片源每帧约多 3.5 ms GPU. 番剧目录 (番剧根目录下, 或文件夹名含 番剧 / 001-番 / アニメ / anime 等) 默认番剧增强, 其他视频默认真人增强, 选择按这两类分别记住. 着色器随包装在 `share/hx-miru/shaders` (许可证见 `third_party/shaders`)
+画质增强 (控制栏「画质」): 番剧增强 (Anime4K, 1080p 及以上片源用模式 A, 更低用模式 B), 真人增强 (FSRCNNX 放大亮度 + 去色带), 原画; 只在画面放大 1.2 倍以上时启用着色器, 4K 屏上 1080p 片源每帧约多 3.5 ms GPU. 番剧目录 (番剧根目录下, 或文件夹名含 番剧 / 001-番 / アニメ / anime 等) 默认番剧增强, 其他视频默认真人增强, 选择按这两类分别记住. 着色器随包装在 `share/hx-mitemite/shaders` (许可证见 `third_party/shaders`)
 
-强度 (番剧增强时出现): 标准, 高 (Anime4K VL, GPU 约为标准的 3 倍). 补帧 (AppImage 才有): 关, 2x, 满帧 (按屏幕刷新率取最大整数倍, 最多 8 倍); 用 RIFE (番剧 rife-v4.6, 其他 rife-v4.25-lite, ncnn Vulkan) 经 mpv 的 vapoursynth 滤镜实时插帧, 镜头切换处不插. 档位按 `bench/rife_bench.py` 在 RTX 4080 Laptop 上的实测 (`docs/rife-bench.md`) 先筛掉跟不上的倍数: 23.976 fps 的番剧 1080p 只开 2x, 720p 最多 3x, 1440p 与 4K 不开 (显示「此分辨率显卡跟不上」); 其他视频的 rife-v4.25-lite 在 1080p 跟不上 2x, 改用 rife-v4.6. 掉帧超过一成或音画差 0.2 秒以上连续 4 秒, 自动降一档 (满帧 → 减半 → 2x → 关), 重新选择或换分辨率后再试. 这套依赖 (带 VapourSynth 的 libmpv v0.41.0, VapourSynth R73, RIFE 插件与模型, Python 标准库) 由 `packaging/build-deps.sh` 从钉死的提交构建并随 AppImage 打包, 许可证在 `share/hx-miru/licenses`. 强度和补帧同样按番剧 / 其他视频分别记住
+强度 (番剧增强时出现): 标准, 高 (Anime4K VL, GPU 约为标准的 3 倍). 补帧 (AppImage 才有): 关, 2x, 满帧 (按屏幕刷新率取最大整数倍, 最多 8 倍); 用 RIFE (番剧 rife-v4.6, 其他 rife-v4.25-lite, ncnn Vulkan) 经 mpv 的 vapoursynth 滤镜实时插帧, 镜头切换处不插. 档位按 `bench/rife_bench.py` 在 RTX 4080 Laptop 上的实测 (`docs/rife-bench.md`) 先筛掉跟不上的倍数: 23.976 fps 的番剧 1080p 只开 2x, 720p 最多 3x, 1440p 与 4K 不开 (显示「此分辨率显卡跟不上」); 其他视频的 rife-v4.25-lite 在 1080p 跟不上 2x, 改用 rife-v4.6. 掉帧超过一成或音画差 0.2 秒以上连续 4 秒, 自动降一档 (满帧 → 减半 → 2x → 关), 重新选择或换分辨率后再试. 这套依赖 (带 VapourSynth 的 libmpv v0.41.0, VapourSynth R73, RIFE 插件与模型, Python 标准库) 由 `packaging/build-deps.sh` 从钉死的提交构建并随 AppImage 打包, 许可证在 `share/hx-mitemite/licenses`. 强度和补帧同样按番剧 / 其他视频分别记住
 
 音效 (控制栏「音效」): 番剧音效 (对白提亮, 响度缓慢拉平, 保留音乐动态), 真人音效 (人声增强, 响度拉平), 环绕 (5.1 / 7.1 经随包 HRIR 渲成耳机虚拟环绕), 原声; 切换不重开播放, 每档以限幅收尾 (true peak <= -1 dBTP), 按番剧 / 其他分别记住. 滤镜链与实测见 `docs/audio-presets.md`, HRIR 许可证见 `third_party/sofa`
 
@@ -142,14 +142,14 @@ packaging/install.sh --default  # 同时设为图片和视频的默认打开方�
 | [ ] / Backspace | 减速 加速 / 恢复 1× |
 | j / J | 下一个 / 上一个字幕 |
 | a | 切换音轨 |
-| s | 截图到 ~/Pictures/HX-Miru |
+| s | 截图到 ~/Pictures/HX-MiteMite |
 | n / p | 下一集 / 上一集 |
 | 双击 | 全屏 |
 | Esc | 关闭弹出菜单 / 退出全屏 / 返回 |
 
 ## 项目进展
 
-<p align="center"><img src="https://raw.githubusercontent.com/HengXin666/HX-Miru/readme-stats/stats.svg" width="100%" alt="HX-Miru 进展卡: 提交数, 合入的 PR, 净增代码行, 活跃天数, 净代码行折线与每日提交柱, 右下角看板娘抱着爆米花按遥控器"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/HengXin666/HX-MiteMite/readme-stats/stats.svg" width="100%" alt="HX-MiteMite 进展卡: 提交数, 合入的 PR, 净增代码行, 活跃天数, 净代码行折线与每日提交柱, 右下角看板娘抱着爆米花按遥控器"></p>
 
 <sub>由 `.github/workflows/readme-stats.yml` 在每次合入和每周一从 git 历史重画, 发到孤儿分支 `readme-stats`, 不往 main 加提交</sub>
 
@@ -170,14 +170,14 @@ packaging/install.sh --default  # 同时设为图片和视频的默认打开方�
 ```sh
 cmake -S . -B build -G Ninja -DFETCHCONTENT_SOURCE_DIR_HXUIQT=<HX-UI-Qt 检出>
 cmake --build build && ctest --test-dir build
-scripts/shot-data.sh && build/src/ui/hx-miru --screenshot-dir /tmp/shots --screenshot-all
+scripts/shot-data.sh && build/src/ui/hx-mitemite --screenshot-dir /tmp/shots --screenshot-all
 ```
 
 核心库的接口和设计见 `docs/core.md`
 
 | 目录 | 内容 |
 |---|---|
-| `src/core` | `mirucore` 静态库: 目录模型, 图片管线, 缩略图, libmpv 播放项, 画质与音效, 补帧, 分类整理, 番剧进度 |
+| `src/core` | `mitemitecore` 静态库: 目录模型, 图片管线, 缩略图, libmpv 播放项, 画质与音效, 补帧, 分类整理, 番剧进度 |
 | `src/ui`, `qml` | 看图, 网格, 播放器, 番剧列表 |
 | `vs` | 补帧用的 VapourSynth 脚本 (`interpolate.vpy`) |
 | `bench` | `decode_bench` 解码基准, `rife_bench.py` 补帧基准 |
@@ -194,7 +194,7 @@ scripts/shot-data.sh && build/src/ui/hx-miru --screenshot-dir /tmp/shots --scree
 
 ## 许可
 
-[MIT](LICENSE). 随包分发的第三方着色器与 HRIR 的许可证在 `third_party/shaders`, `third_party/sofa`, AppImage 里的依赖许可证在 `share/hx-miru/licenses`.
+[MIT](LICENSE). 随包分发的第三方着色器与 HRIR 的许可证在 `third_party/shaders`, `third_party/sofa`, AppImage 里的依赖许可证在 `share/hx-mitemite/licenses`.
 
 ---
 

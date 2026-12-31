@@ -6,7 +6,7 @@
 #include <QTemporaryDir>
 #include <QtTest>
 
-using miru::parseEpisode;
+using mitemite::parseEpisode;
 
 class TstEpisodes : public QObject
 {
@@ -54,7 +54,7 @@ private slots:
         QFETCH(double, episode);
         QFETCH(int, season);
         QFETCH(bool, special);
-        const miru::EpisodeInfo info = parseEpisode(name);
+        const mitemite::EpisodeInfo info = parseEpisode(name);
         QCOMPARE(info.episode, episode);
         QCOMPARE(info.season, season);
         QCOMPARE(info.special, special);
@@ -62,12 +62,12 @@ private slots:
 
     void chineseNumerals()
     {
-        QCOMPARE(miru::chineseNumber(u"十"), 10);
-        QCOMPARE(miru::chineseNumber(u"十二"), 12);
-        QCOMPARE(miru::chineseNumber(u"二十五"), 25);
-        QCOMPARE(miru::chineseNumber(u"一百零八"), 108);
-        QCOMPARE(miru::chineseNumber(u"两"), 2);
-        QCOMPARE(miru::chineseNumber(u"abc"), -1);
+        QCOMPARE(mitemite::chineseNumber(u"十"), 10);
+        QCOMPARE(mitemite::chineseNumber(u"十二"), 12);
+        QCOMPARE(mitemite::chineseNumber(u"二十五"), 25);
+        QCOMPARE(mitemite::chineseNumber(u"一百零八"), 108);
+        QCOMPARE(mitemite::chineseNumber(u"两"), 2);
+        QCOMPARE(mitemite::chineseNumber(u"abc"), -1);
     }
 
     void ordering()
@@ -76,7 +76,7 @@ private slots:
                              "readme-cut.mkv",         "[G] T - 01 [1080p].mkv",   "[G] T - 07.5 [1080p].mkv"};
         const QStringList want{"[G] T - 01 [1080p].mkv", "[G] T - 02 [1080p].mkv",   "[G] T - 07.5 [1080p].mkv",
                                "[G] T - 10 [1080p].mkv", "[G] T - SP01 [1080p].mkv", "readme-cut.mkv"};
-        QCOMPARE(miru::orderEpisodes(in), want);
+        QCOMPARE(mitemite::orderEpisodes(in), want);
     }
 
     void libraryProgress()
@@ -86,7 +86,7 @@ private slots:
         const QDir d(media.path());
         for (const char *n : {"[G] T - 03.mkv", "[G] T - 01.mkv", "[G] T - 02.mkv", "cover.jpg"})
             QVERIFY(testutil::touch(d.filePath(n)));
-        miru::AnimeLibrary lib(nullptr, state.path());
+        mitemite::AnimeLibrary lib(nullptr, state.path());
         lib.setFolder(media.path());
         QCOMPARE(lib.episodes().size(), 3);
         QCOMPARE(lib.continuePath(), d.filePath("[G] T - 01.mkv"));
@@ -96,7 +96,7 @@ private slots:
         QCOMPARE(lib.resumePosition(d.filePath("[G] T - 02.mkv")), 300.0);
         QCOMPARE(lib.nextEpisode(d.filePath("[G] T - 02.mkv")), d.filePath("[G] T - 03.mkv"));
 
-        miru::AnimeLibrary again(nullptr, state.path()); // reads progress.json back
+        mitemite::AnimeLibrary again(nullptr, state.path()); // reads progress.json back
         again.setFolder(media.path());
         QCOMPARE(again.continuePath(), d.filePath("[G] T - 02.mkv"));
         QVERIFY(QFile::exists(state.path() + "/progress.json"));

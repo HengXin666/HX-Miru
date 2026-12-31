@@ -12,7 +12,7 @@
 #include <clocale>
 #include <cmath>
 
-namespace miru {
+namespace mitemite {
 namespace {
 
 enum Prop : quint64 {
@@ -127,7 +127,7 @@ void MpvCore::initHandle(const MpvOptions &o)
     }
     // mpv_terminate_destroy writes watch_later when save-position-on-quit is on
     std::shared_ptr<mpv_handle> h(raw, [](mpv_handle *p) { mpv_terminate_destroy(p); });
-    const QString state = o.stateDir.isEmpty() ? miruStateDir() : o.stateDir;
+    const QString state = o.stateDir.isEmpty() ? mitemiteStateDir() : o.stateDir;
     QDir().mkpath(state + QStringLiteral("/watch_later"));
     // Defaults before init, so the user's mpv.conf can override them
     setOpt(raw, "config", o.loadUserConfig && !o.headless ? QStringLiteral("yes") : QStringLiteral("no"));
@@ -148,7 +148,7 @@ void MpvCore::initHandle(const MpvOptions &o)
         return;
     }
     if (!o.headless) {
-        QFile extra(o.extraConfig.isEmpty() ? miruConfigDir() + QStringLiteral("/mpv.conf") : o.extraConfig);
+        QFile extra(o.extraConfig.isEmpty() ? mitemiteConfigDir() + QStringLiteral("/mpv.conf") : o.extraConfig);
         if (extra.open(QIODevice::ReadOnly | QIODevice::Text)) {
             for (const auto &[name, value] : parseMpvConf(QString::fromUtf8(extra.readAll())))
                 if (mpv_set_property_string(raw, name.constData(), value.constData()) < 0)
@@ -466,4 +466,4 @@ QImage MpvCore::screenshot(bool withSubtitles)
     return screenshotNodeToImage(&result.node);
 }
 
-} // namespace miru
+} // namespace mitemite

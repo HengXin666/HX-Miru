@@ -2,7 +2,7 @@
 #include "ByteLruCache.h"
 #include "ImageMeta.h"
 #include "ImagePipeline.h"
-#include "MiruImageProvider.h"
+#include "MiteMiteImageProvider.h"
 #include "testutil.h"
 
 #include <QBuffer>
@@ -13,7 +13,7 @@
 
 #include "VipsInclude.h"
 
-using miru::ImagePipeline;
+using mitemite::ImagePipeline;
 
 class TstPipeline : public QObject
 {
@@ -39,7 +39,7 @@ private:
         return out;
     }
 
-    // JPEG whose EXIF block has Make "Miru" and a 160x120 thumbnail in IFD1
+    // JPEG whose EXIF block has Make "MiteMite" and a 160x120 thumbnail in IFD1
     static QByteArray jpegWithExifThumb()
     {
         auto encode = [](const QImage &img) {
@@ -61,7 +61,7 @@ private:
         u16(1); // IFD0 at 8: Make -> 26, next IFD -> 32
         entry(0x010F, 2, 5, 26);
         u32(32);
-        t.append("Miru\0\0", 6);
+        t.append("MiteMite\0\0", 6);
         u16(3); // IFD1 at 32: compression JPEG, thumbnail at 74
         entry(0x0103, 3, 1, 6);
         entry(0x0201, 4, 1, 74);
@@ -85,7 +85,7 @@ private slots:
 
     void lruEvictsByBytes()
     {
-        miru::ByteLruCache<int, QByteArray> c(100);
+        mitemite::ByteLruCache<int, QByteArray> c(100);
         c.insert(1, "a", 40);
         c.insert(2, "b", 40);
         QVERIFY(c.find(1)); // 1 is now most recent
@@ -200,32 +200,32 @@ private slots:
     void providerIds()
     {
         const QString path = QStringLiteral("/tmp/a b/100% 测试#?.png");
-        QCOMPARE(miru::decodePathId(miru::encodePathId(path)), path);
+        QCOMPARE(mitemite::decodePathId(mitemite::encodePathId(path)), path);
         ImagePipeline p;
-        const QString fit = p.fitUrl(path).mid(QStringLiteral("image://miru/").size());
-        auto req = miru::parseProviderId(fit);
-        QCOMPARE(req.kind, miru::ProviderRequest::Fit);
+        const QString fit = p.fitUrl(path).mid(QStringLiteral("image://mitemite/").size());
+        auto req = mitemite::parseProviderId(fit);
+        QCOMPARE(req.kind, mitemite::ProviderRequest::Fit);
         QCOMPARE(req.path, path);
-        req = miru::parseProviderId(p.tileUrl(path, 2, 3, 4).mid(13));
-        QCOMPARE(req.kind, miru::ProviderRequest::Tile);
+        req = mitemite::parseProviderId(p.tileUrl(path, 2, 3, 4).mid(13));
+        QCOMPARE(req.kind, mitemite::ProviderRequest::Tile);
         QCOMPARE(req.level, 2);
         QCOMPARE(req.tx, 3);
         QCOMPARE(req.ty, 4);
-        QCOMPARE(miru::parseProviderId("fit/!!!").kind, miru::ProviderRequest::Invalid);
-        req = miru::parseProviderId(p.exifUrl(path).mid(13));
-        QCOMPARE(req.kind, miru::ProviderRequest::Exif);
+        QCOMPARE(mitemite::parseProviderId("fit/!!!").kind, mitemite::ProviderRequest::Invalid);
+        req = mitemite::parseProviderId(p.exifUrl(path).mid(13));
+        QCOMPARE(req.kind, mitemite::ProviderRequest::Exif);
         QCOMPARE(req.path, path);
-        req = miru::parseProviderId(p.frameUrl(path, 12.3456, 176).mid(13));
-        QCOMPARE(req.kind, miru::ProviderRequest::Frame);
+        req = mitemite::parseProviderId(p.frameUrl(path, 12.3456, 176).mid(13));
+        QCOMPARE(req.kind, mitemite::ProviderRequest::Frame);
         QCOMPARE(req.path, path);
         QCOMPARE(req.width, 176);
         QCOMPARE(req.seconds, 12.346);
-        QCOMPARE(miru::parseProviderId("frame/-5/176/" + miru::encodePathId(path)).kind, miru::ProviderRequest::Invalid);
-        req = miru::parseProviderId(p.thumbUrl(path).mid(13));
-        QCOMPARE(req.kind, miru::ProviderRequest::Thumb);
+        QCOMPARE(mitemite::parseProviderId("frame/-5/176/" + mitemite::encodePathId(path)).kind, mitemite::ProviderRequest::Invalid);
+        req = mitemite::parseProviderId(p.thumbUrl(path).mid(13));
+        QCOMPARE(req.kind, mitemite::ProviderRequest::Thumb);
         QVERIFY(!req.urgent);
-        req = miru::parseProviderId(p.previewUrl(path).mid(13));
-        QCOMPARE(req.kind, miru::ProviderRequest::Thumb);
+        req = mitemite::parseProviderId(p.previewUrl(path).mid(13));
+        QCOMPARE(req.kind, mitemite::ProviderRequest::Thumb);
         QVERIFY(req.urgent);
         QCOMPARE(req.path, path);
     }
@@ -234,14 +234,14 @@ private slots:
     {
         const QString jpg = m_tmp.filePath(QStringLiteral("exif.jpg"));
         QVERIFY(testutil::touch(jpg, jpegWithExifThumb()));
-        const QImage thumb = miru::decoder::exifThumbnail(jpg);
+        const QImage thumb = mitemite::decoder::exifThumbnail(jpg);
         QCOMPARE(thumb.size(), QSize(160, 120));
-        QVERIFY(miru::decoder::exifThumbnail(img(1)).isNull()); // PNG without EXIF
-        const QVariantMap m = miru::decoder::metadata(jpg);
+        QVERIFY(mitemite::decoder::exifThumbnail(img(1)).isNull()); // PNG without EXIF
+        const QVariantMap m = mitemite::decoder::metadata(jpg);
         QCOMPARE(m.value("width").toInt(), 600);
         QCOMPARE(m.value("height").toInt(), 400);
         QCOMPARE(m.value("format").toString(), QStringLiteral("JPEG"));
-        QCOMPARE(m.value("camera").toString(), QStringLiteral("Miru"));
+        QCOMPARE(m.value("camera").toString(), QStringLiteral("MiteMite"));
         ImagePipeline p;
         QVERIFY(p.hasExifThumbnail(jpg));
         QVERIFY(!p.hasExifThumbnail(img(1)));
@@ -253,7 +253,7 @@ private slots:
     void providerResponse()
     {
         ImagePipeline p;
-        miru::MiruImageProvider provider(&p, nullptr);
+        mitemite::MiteMiteImageProvider provider(&p, nullptr);
         QQuickImageResponse *r = provider.requestImageResponse(p.fitUrl(img(5)).mid(13), QSize(400, 400));
         QSignalSpy finished(r, &QQuickImageResponse::finished);
         QVERIFY(finished.wait(10000));
@@ -267,7 +267,7 @@ private slots:
     void cancelledResponseFinishes()
     {
         ImagePipeline p;
-        miru::MiruImageProvider provider(&p, nullptr);
+        mitemite::MiteMiteImageProvider provider(&p, nullptr);
         QQuickImageResponse *r = provider.requestImageResponse(p.fitUrl(img(6)).mid(13), QSize(400, 400));
         QSignalSpy finished(r, &QQuickImageResponse::finished);
         r->cancel();

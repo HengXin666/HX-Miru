@@ -5,7 +5,7 @@
 
 #include "VipsInclude.h"
 
-namespace miru::decoder {
+namespace mitemite::decoder {
 namespace {
 
 // Header-only open; the pixels are never read
@@ -125,4 +125,4 @@ QVariantMap metadata(const QString &path)
     return m;
 }
 
-} // namespace miru::decoder
+} // namespace mitemite::decoder

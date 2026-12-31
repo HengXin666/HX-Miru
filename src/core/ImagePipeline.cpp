@@ -4,7 +4,7 @@
 
 #include "DirModel.h"
 #include "MediaTypes.h"
-#include "MiruImageProvider.h"
+#include "MiteMiteImageProvider.h"
 
 #include <QRunnable>
 #include <QSet>
@@ -13,7 +13,7 @@
 #include <cmath>
 #include <condition_variable>
 
-namespace miru {
+namespace mitemite {
 namespace {
 
 std::condition_variable g_idle;
@@ -76,7 +76,7 @@ ImagePipeline::ImagePipeline(QObject *parent)
     decoder::init();
     // libvips threads each decode itself, so a few jobs at once keep the cores busy without thrashing
     m_pool.setMaxThreadCount(std::clamp(QThread::idealThreadCount() / 2, 2, 4));
-    m_pool.setObjectName(QStringLiteral("miru-decode"));
+    m_pool.setObjectName(QStringLiteral("mitemite-decode"));
 }
 
 ImagePipeline::~ImagePipeline()
@@ -388,33 +388,33 @@ QVariantMap ImagePipeline::levelInfo(const QString &path, int level)
 
 QString ImagePipeline::fitUrl(const QString &path) const
 {
-    return QStringLiteral("image://miru/fit/") + encodePathId(path);
+    return QStringLiteral("image://mitemite/fit/") + encodePathId(path);
 }
 
 QString ImagePipeline::tileUrl(const QString &path, int level, int tx, int ty) const
 {
-    return QStringLiteral("image://miru/tile/%1/%2/%3/").arg(level).arg(tx).arg(ty) + encodePathId(path);
+    return QStringLiteral("image://mitemite/tile/%1/%2/%3/").arg(level).arg(tx).arg(ty) + encodePathId(path);
 }
 
 QString ImagePipeline::thumbUrl(const QString &path) const
 {
-    return QStringLiteral("image://miru/thumb/") + encodePathId(path);
+    return QStringLiteral("image://mitemite/thumb/") + encodePathId(path);
 }
 
 QString ImagePipeline::previewUrl(const QString &path) const
 {
-    return QStringLiteral("image://miru/preview/") + encodePathId(path);
+    return QStringLiteral("image://mitemite/preview/") + encodePathId(path);
 }
 
 QString ImagePipeline::frameUrl(const QString &path, double seconds, int width) const
 {
-    return QStringLiteral("image://miru/frame/") + QString::number(qRound64(std::max(0.0, seconds) * 1000)) + u'/' +
+    return QStringLiteral("image://mitemite/frame/") + QString::number(qRound64(std::max(0.0, seconds) * 1000)) + u'/' +
            QString::number(width) + u'/' + encodePathId(path);
 }
 
 QString ImagePipeline::exifUrl(const QString &path) const
 {
-    return QStringLiteral("image://miru/exif/") + encodePathId(path);
+    return QStringLiteral("image://mitemite/exif/") + encodePathId(path);
 }
 
 bool ImagePipeline::hasExifThumbnail(const QString &path)
@@ -460,4 +460,4 @@ bool ImagePipeline::waitIdle(int msecs)
     return g_idle.wait_for(lock, std::chrono::milliseconds(msecs), [this] { return m_jobs.isEmpty(); });
 }
 
-} // namespace miru
+} // namespace mitemite

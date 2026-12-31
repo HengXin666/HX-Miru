@@ -4,7 +4,7 @@
 #include <QCollator>
 #include <QString>
 
-namespace miru {
+namespace mitemite {
 
 class NaturalSort
 {
@@ -24,4 +24,4 @@ private:
 // Locale Dolphin would collate with: LC_ALL, then LC_COLLATE, then LANG
 QLocale collationLocaleFromEnv();
 
-} // namespace miru
+} // namespace mitemite

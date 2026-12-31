@@ -1,4 +1,4 @@
-#include "MiruImageProvider.h"
+#include "MiteMiteImageProvider.h"
 
 #include "ImageMeta.h"
 #include "ImagePipeline.h"
@@ -10,7 +10,7 @@
 
 #include <atomic>
 
-namespace miru {
+namespace mitemite {
 
 QString encodePathId(const QString &path)
 {
@@ -118,12 +118,12 @@ private:
 
 } // namespace
 
-MiruImageProvider::MiruImageProvider(ImagePipeline *pipeline, Thumbnailer *thumbnailer, SeekPreview *preview)
+MiteMiteImageProvider::MiteMiteImageProvider(ImagePipeline *pipeline, Thumbnailer *thumbnailer, SeekPreview *preview)
     : m_pipeline(pipeline), m_thumbnailer(thumbnailer), m_preview(preview)
 {
 }
 
-QQuickImageResponse *MiruImageProvider::requestImageResponse(const QString &id, const QSize &requestedSize)
+QQuickImageResponse *MiteMiteImageProvider::requestImageResponse(const QString &id, const QSize &requestedSize)
 {
     auto *response = new Response;
     const ProviderRequest req = parseProviderId(id);
@@ -158,4 +158,4 @@ QQuickImageResponse *MiruImageProvider::requestImageResponse(const QString &id, 
     return response;
 }
 
-} // namespace miru
+} // namespace mitemite

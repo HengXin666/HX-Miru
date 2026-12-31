@@ -7,7 +7,7 @@
 #include <QList>
 #include <QString>
 
-namespace miru {
+namespace mitemite {
 
 struct DirEntry
 {
@@ -34,4 +34,4 @@ bool entryLess(const DirEntry &a, const DirEntry &b);
 // Lists media files (and subdirectories when asked) of dir, sorted by entryLess
 QList<DirEntry> scanDirectory(const QString &dir, const ScanOptions &options);
 
-} // namespace miru
+} // namespace mitemite

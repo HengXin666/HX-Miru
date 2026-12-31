@@ -12,7 +12,7 @@
 
 #include <atomic>
 
-namespace miru {
+namespace mitemite {
 namespace {
 
 void *getProcAddress(void *, const char *name)
@@ -241,4 +241,4 @@ void MpvItem::forwardSignals()
     connect(m_core, &MpvCore::errorOccurred, this, &MpvItem::errorOccurred);
 }
 
-} // namespace miru
+} // namespace mitemite

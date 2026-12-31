@@ -10,7 +10,7 @@
 #include <clocale>
 #include <memory>
 
-namespace miru {
+namespace mitemite {
 namespace {
 
 constexpr int kCacheFrames = 96;
@@ -164,4 +164,4 @@ void SeekPreview::run()
     }
 }
 
-} // namespace miru
+} // namespace mitemite

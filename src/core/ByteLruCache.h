@@ -6,7 +6,7 @@
 #include <list>
 #include <utility>
 
-namespace miru {
+namespace mitemite {
 
 template <typename Key, typename Value>
 class ByteLruCache
@@ -97,4 +97,4 @@ private:
     QHash<Key, typename Order::iterator> m_map;
 };
 
-} // namespace miru
+} // namespace mitemite

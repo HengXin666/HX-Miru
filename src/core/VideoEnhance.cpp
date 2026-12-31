@@ -6,7 +6,7 @@
 
 #include <algorithm>
 
-namespace miru::enhance {
+namespace mitemite::enhance {
 namespace {
 
 // A shader chain and its menu line. Anime4K's mode A (sharp sources) and B (soft, low-res sources) in their fast
@@ -128,10 +128,10 @@ QString describe(Preset preset, Level level, const Target &target)
 
 QString bundledShaderDir()
 {
-    const QString installed = QCoreApplication::applicationDirPath() + QStringLiteral("/../share/hx-miru/shaders");
+    const QString installed = QCoreApplication::applicationDirPath() + QStringLiteral("/../share/hx-mitemite/shaders");
     if (QFileInfo(installed).isDir())
         return QDir::cleanPath(installed);
-    return QStringLiteral(MIRU_SOURCE_SHADER_DIR);
+    return QStringLiteral(MITEMITE_SOURCE_SHADER_DIR);
 }
 
-} // namespace miru::enhance
+} // namespace mitemite::enhance

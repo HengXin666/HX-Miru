@@ -4,7 +4,7 @@
 #include <QLocalSocket>
 #include <QStandardPaths>
 
-namespace miru {
+namespace mitemite {
 namespace {
 
 constexpr int kConnectMs = 300;
@@ -26,7 +26,7 @@ SingleInstance::SingleInstance(const QString &socketPath, QObject *parent) : QOb
 
 QString SingleInstance::defaultSocketPath()
 {
-    return QDir(QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation)).filePath(QStringLiteral("hx-miru.sock"));
+    return QDir(QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation)).filePath(QStringLiteral("hx-mitemite.sock"));
 }
 
 bool SingleInstance::handOff(const QString &path, const QString &activationToken) const
@@ -77,4 +77,4 @@ void SingleInstance::onConnection()
     }
 }
 
-} // namespace miru
+} // namespace mitemite

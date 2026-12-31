@@ -4,7 +4,7 @@
 #include <QString>
 #include <QStringList>
 
-namespace miru {
+namespace mitemite {
 
 struct EpisodeInfo
 {
@@ -22,4 +22,4 @@ int chineseNumber(QStringView text);
 // Season, then regular before specials, then episode; names that do not parse follow in natural order
 QStringList orderEpisodes(const QStringList &fileNames);
 
-} // namespace miru
+} // namespace mitemite

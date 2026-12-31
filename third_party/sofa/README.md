@@ -1,6 +1,6 @@
 # Bundled HRIRs
 
-Used by the player's 环绕 音效 preset (`src/core/AudioEffect.cpp`, ffmpeg `sofalizer`), installed to `share/hx-miru/sofa`
+Used by the player's 环绕 音效 preset (`src/core/AudioEffect.cpp`, ffmpeg `sofalizer`), installed to `share/hx-mitemite/sofa`
 
 | File | Upstream | Version | License |
 |---|---|---|---|

@@ -10,8 +10,8 @@
 #include <QtTest>
 #include <mpv/client.h>
 
-using namespace miru;
-using namespace miru::enhance;
+using namespace mitemite;
+using namespace mitemite::enhance;
 
 namespace {
 
@@ -144,7 +144,7 @@ private slots:
         const interp::Bundle b{QStringLiteral("/a b/vs/interpolate.vpy"), QStringLiteral("/a b/lib/librife.so"),
                                QStringLiteral("/a b/models")};
         const QByteArray vf = interp::filter(b, interp::Model::Anime, 3, {3840, 2160});
-        QVERIFY(vf.startsWith("@miru-rife:vapoursynth=file=%23%/a b/vs/interpolate.vpy:"));
+        QVERIFY(vf.startsWith("@mitemite-rife:vapoursynth=file=%23%/a b/vs/interpolate.vpy:"));
         const qsizetype at = vf.indexOf(":user-data=%");
         QVERIFY(at > 0);
         const QByteArray rest = vf.mid(at + 12);

@@ -16,7 +16,7 @@ for k in src.ncattrs():
     v = src.getncattr(k)
     if k == 'Comment':
         v = ('Horizontal-plane subset (0 deg elevation, every 5 deg azimuth, %d positions) of the SADIE II D1 '
-             '(Neumann KU100) 48 kHz 256-tap HRIRs, made for HX-Miru by reducing the original file. Original comment: ' % len(keep)) + v
+             '(Neumann KU100) 48 kHz 256-tap HRIRs, made for HX-MiteMite by reducing the original file. Original comment: ' % len(keep)) + v
     if k == 'DateModified': v = '2026-12-28 00:00:00'
     if k == 'NCProperties': continue
     dst.setncattr(k, v)

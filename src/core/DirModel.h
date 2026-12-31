@@ -8,7 +8,7 @@
 #include <QHash>
 #include <QTimer>
 
-namespace miru {
+namespace mitemite {
 
 class DirModel : public QAbstractListModel
 {
@@ -82,4 +82,4 @@ private:
     QTimer m_debounce;
 };
 
-} // namespace miru
+} // namespace mitemite

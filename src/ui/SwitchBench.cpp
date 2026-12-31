@@ -7,7 +7,7 @@
 #include <algorithm>
 #include <cstdio>
 
-namespace miru {
+namespace mitemite {
 namespace {
 
 constexpr int kSettleBeforeMs = 3000; // the first image and its prefetch land, as when a user starts holding
@@ -117,4 +117,4 @@ void SwitchBench::report()
     emit finished();
 }
 
-} // namespace miru
+} // namespace mitemite

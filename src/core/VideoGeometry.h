@@ -6,7 +6,7 @@
 #include <QSize>
 #include <QSizeF>
 
-namespace miru::video {
+namespace mitemite::video {
 
 // Content size for a video of display size `video`: 100% when it fits in `fraction` of `available`, else scaled
 // down with its aspect. A video smaller than `minimum` on both edges is scaled up until both edges reach it,
@@ -35,4 +35,4 @@ ZoomPan zoomAt(ZoomPan s, double deltaZoom, QPointF cursor, QSizeF video, QSizeF
 // Moves the picture by `delta` view pixels (a drag), clamped
 ZoomPan panBy(ZoomPan s, QPointF delta, QSizeF video, QSizeF view);
 
-} // namespace miru::video
+} // namespace mitemite::video

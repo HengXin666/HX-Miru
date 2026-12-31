@@ -1,20 +1,20 @@
 #!/usr/bin/env bash
-# Builds dist/HX-Miru-<version>-<arch>.AppImage and dist/SHA256SUMS: hx-miru (Release) with its Qt deployed by
+# Builds dist/HX-MiteMite-<version>-<arch>.AppImage and dist/SHA256SUMS: hx-mitemite (Release) with its Qt deployed by
 # linuxdeploy + linuxdeploy-plugin-qt (Quick, Dialogs, wayland/xcb/offscreen platforms), the wayland shell and EGL
 # integrations copied by hand, libmpv and libvips with their runtime libraries, the libvips loader modules (HEIF,
-# JPEG XL) and the libheif decoder plugins they need, packed by appimagetool. With MIRU_DEPS_PREFIX (the output of
-# packaging/build-deps.sh) hx-miru is built against that libmpv instead of the system's, and the 补帧 stack comes
+# JPEG XL) and the libheif decoder plugins they need, packed by appimagetool. With MITEMITE_DEPS_PREFIX (the output of
+# packaging/build-deps.sh) hx-mitemite is built against that libmpv instead of the system's, and the 补帧 stack comes
 # along: VapourSynth, its Python module and the Python stdlib it runs on, the RIFE plugin and its models.
 # Tools are pinned and sha256-checked (same releases as HX-Hako's gui/packaging/build-appimage.sh and HX-Island).
 #
 # Environment:
-#   MIRU_APPIMAGE_ARCH   x86_64 (default, the released asset) or aarch64 (local experiments only)
-#   MIRU_EXPECT_VERSION  fail unless project(VERSION) in CMakeLists.txt equals this (CI: from the tag)
+#   MITEMITE_APPIMAGE_ARCH   x86_64 (default, the released asset) or aarch64 (local experiments only)
+#   MITEMITE_EXPECT_VERSION  fail unless project(VERSION) in CMakeLists.txt equals this (CI: from the tag)
 #   BUILD_DIR, DIST_DIR  default build/appimage and dist
-#   MIRU_APPIMAGE_TOOLS  cache dir for the downloaded tools (default $BUILD_DIR/tools)
+#   MITEMITE_APPIMAGE_TOOLS  cache dir for the downloaded tools (default $BUILD_DIR/tools)
 #   QMAKE                qmake of the Qt to deploy (default: $QT_ROOT_DIR/bin/qmake, qmake6 or qmake)
-#   MIRU_APPDIR_ONLY=1   stop after the AppDir is deployed and checked (no appimagetool)
-#   MIRU_DEPS_PREFIX     prefix from packaging/build-deps.sh: libmpv with VapourSynth, VapourSynth, RIFE (CI sets it;
+#   MITEMITE_APPDIR_ONLY=1   stop after the AppDir is deployed and checked (no appimagetool)
+#   MITEMITE_DEPS_PREFIX     prefix from packaging/build-deps.sh: libmpv with VapourSynth, VapourSynth, RIFE (CI sets it;
 #                        without it the AppImage has the system libmpv and no 补帧)
 #   HXUI_GIT             HX-UI-Qt git URL (default: derived from origin by CMake)
 #   FETCHCONTENT_SOURCE_DIR_HXUIQT  build against a local HX-UI-Qt checkout
@@ -46,23 +46,23 @@ SKIP_VIPS_MODULES='vips-(magick|openslide|poppler)'
 # libheif plugins that decode (HEVC, AV1); encoders are not needed by a viewer
 HEIF_DECODER_PLUGINS='libheif-(libde265|dav1d|aomdec)\.so'
 
-ARCH="${MIRU_APPIMAGE_ARCH:-x86_64}"
-case "${ARCH}" in x86_64 | aarch64) ;; *) echo "unsupported MIRU_APPIMAGE_ARCH=${ARCH}" >&2; exit 2 ;; esac
+ARCH="${MITEMITE_APPIMAGE_ARCH:-x86_64}"
+case "${ARCH}" in x86_64 | aarch64) ;; *) echo "unsupported MITEMITE_APPIMAGE_ARCH=${ARCH}" >&2; exit 2 ;; esac
 BUILD_DIR="${BUILD_DIR:-${ROOT}/build/appimage}"
 DIST_DIR="${DIST_DIR:-${ROOT}/dist}"
-TOOLS="${MIRU_APPIMAGE_TOOLS:-${BUILD_DIR}/tools}"
+TOOLS="${MITEMITE_APPIMAGE_TOOLS:-${BUILD_DIR}/tools}"
 APPDIR="${BUILD_DIR}/AppDir"
 
 log() { printf '\033[1m==> %s\033[0m\n' "$*"; }
 die() { echo "error: $*" >&2; exit 1; }
 pick() { local name="$1_${ARCH}"; printf '%s' "${!name}"; }
 
-VERSION="$(sed -nE 's/^project\(hx-miru VERSION ([0-9]+\.[0-9]+\.[0-9]+[^ )]*).*/\1/p' "${ROOT}/CMakeLists.txt")"
+VERSION="$(sed -nE 's/^project\(hx-mitemite VERSION ([0-9]+\.[0-9]+\.[0-9]+[^ )]*).*/\1/p' "${ROOT}/CMakeLists.txt")"
 [[ -n "${VERSION}" ]] || die "could not read project(VERSION) from CMakeLists.txt"
-if [[ -n "${MIRU_EXPECT_VERSION:-}" && "${MIRU_EXPECT_VERSION}" != "${VERSION}" ]]; then
-    die "version mismatch: expected ${MIRU_EXPECT_VERSION}, CMakeLists.txt says ${VERSION}"
+if [[ -n "${MITEMITE_EXPECT_VERSION:-}" && "${MITEMITE_EXPECT_VERSION}" != "${VERSION}" ]]; then
+    die "version mismatch: expected ${MITEMITE_EXPECT_VERSION}, CMakeLists.txt says ${VERSION}"
 fi
-OUTPUT_NAME="HX-Miru-${VERSION}-${ARCH}.AppImage"
+OUTPUT_NAME="HX-MiteMite-${VERSION}-${ARCH}.AppImage"
 
 # fetch <url> <sha256> <dest>: download once into the tools cache, always verify
 fetch() {
@@ -110,7 +110,7 @@ stage_loader_modules() {
 }
 
 # 补帧: the RIFE plugin and its models, VapourSynth's Python module and the stdlib of the Python libvsscript links
-# (hx-miru points Python at usr/ itself, see src/core/Interpolation.cpp). The module goes to lib-dynload, which is
+# (hx-mitemite points Python at usr/ itself, see src/core/Interpolation.cpp). The module goes to lib-dynload, which is
 # on sys.path without site; linuxdeploy deploys what the plugin and the stdlib's extension modules link
 stage_interpolation() {
     local deps="$1" pyver pylib d m
@@ -118,19 +118,19 @@ stage_interpolation() {
     pylib="/usr/lib/python${pyver}"
     compgen -G "${deps}/lib/python${pyver}/site-packages/vapoursynth*.so" >/dev/null \
         || die "VapourSynth in ${deps} was not built for Python ${pyver}"
-    mkdir -p "${APPDIR}/usr/lib/vapoursynth" "${APPDIR}/usr/share/hx-miru/vs/models" "${APPDIR}/usr/share/hx-miru/licenses"
+    mkdir -p "${APPDIR}/usr/lib/vapoursynth" "${APPDIR}/usr/share/hx-mitemite/vs/models" "${APPDIR}/usr/share/hx-mitemite/licenses"
     cp -L "${deps}/lib/vapoursynth/librife.so" "${APPDIR}/usr/lib/vapoursynth/"
-    for m in "${deps}"/lib/vapoursynth/models/*/; do cp -r "${m}" "${APPDIR}/usr/share/hx-miru/vs/models/"; done
+    for m in "${deps}"/lib/vapoursynth/models/*/; do cp -r "${m}" "${APPDIR}/usr/share/hx-mitemite/vs/models/"; done
     (cd /usr/lib && find "python${pyver}" \( -type f -o -type l \) -print) \
         | grep -Ev "^python${pyver}/(${SKIP_PYTHON})(/|$)|/__pycache__/|/_tkinter|^python${pyver}/sitecustomize\.py$" \
         | tar -C /usr/lib -cf - -T - | tar -C "${APPDIR}/usr/lib" -xf -
     [[ -f "${APPDIR}/usr/lib/python${pyver}/os.py" ]] || die "the Python stdlib was not copied from ${pylib}"
     cp -L "${deps}"/lib/python"${pyver}"/site-packages/vapoursynth*.so "${APPDIR}/usr/lib/python${pyver}/lib-dynload/"
-    cp -r "${deps}/share/licenses/." "${APPDIR}/usr/share/hx-miru/licenses/"
+    cp -r "${deps}/share/licenses/." "${APPDIR}/usr/share/hx-mitemite/licenses/"
     for d in "/usr/share/doc/libpython${pyver}-stdlib" "/usr/share/doc/libpython${pyver}-minimal"; do
-        if [[ -f "${d}/copyright" ]]; then mkdir -p "${APPDIR}/usr/share/hx-miru/licenses/python"; cp "${d}/copyright" "${APPDIR}/usr/share/hx-miru/licenses/python/"; break; fi
+        if [[ -f "${d}/copyright" ]]; then mkdir -p "${APPDIR}/usr/share/hx-mitemite/licenses/python"; cp "${d}/copyright" "${APPDIR}/usr/share/hx-mitemite/licenses/python/"; break; fi
     done
-    cp "${deps}/share/miru-deps.txt" "${APPDIR}/usr/share/hx-miru/"
+    cp "${deps}/share/mitemite-deps.txt" "${APPDIR}/usr/share/hx-mitemite/"
 }
 
 # Wayland needs xdg-shell and the EGL client integration (mpv renders through OpenGL), which linuxdeploy-plugin-qt
@@ -156,19 +156,19 @@ deploy_wayland_integrations() {
 verify_appdir() {
     local f missing=0 out bad
     log "check AppDir"
-    for f in usr/bin/hx-miru usr/bin/qt.conf usr/lib/libmpv.so.2 usr/lib/libvips.so.42 usr/lib/libQt6Quick.so.6 \
+    for f in usr/bin/hx-mitemite usr/bin/qt.conf usr/lib/libmpv.so.2 usr/lib/libvips.so.42 usr/lib/libQt6Quick.so.6 \
         usr/lib/libQt6WaylandClient.so.6 usr/plugins/platforms/libqoffscreen.so usr/plugins/platforms/libqxcb.so \
         usr/plugins/wayland-shell-integration/libxdg-shell.so usr/plugins/wayland-graphics-integration-client \
-        usr/qml/QtQuick/Dialogs usr/qml/QtQuick/Layouts usr/share/applications/hx-miru.desktop \
-        usr/share/icons/hicolor/scalable/apps/hx-miru.svg usr/share/hx-miru/shaders/Anime4K_Upscale_CNN_x2_M.glsl \
-        usr/share/hx-miru/shaders/FSRCNNX_x2_8-0-4-1.glsl usr/share/hx-miru/shaders/Anime4K_Restore_CNN_VL.glsl \
-        usr/share/hx-miru/vs/interpolate.vpy usr/share/hx-miru/sofa/sadie2-d1-horizontal.sofa; do
+        usr/qml/QtQuick/Dialogs usr/qml/QtQuick/Layouts usr/share/applications/hx-mitemite.desktop \
+        usr/share/icons/hicolor/scalable/apps/hx-mitemite.svg usr/share/hx-mitemite/shaders/Anime4K_Upscale_CNN_x2_M.glsl \
+        usr/share/hx-mitemite/shaders/FSRCNNX_x2_8-0-4-1.glsl usr/share/hx-mitemite/shaders/Anime4K_Restore_CNN_VL.glsl \
+        usr/share/hx-mitemite/vs/interpolate.vpy usr/share/hx-mitemite/sofa/sadie2-d1-horizontal.sofa; do
         if [[ ! -e "${APPDIR}/${f}" ]]; then echo "missing: ${f}" >&2; missing=1; fi
     done
-    if [[ -n "${MIRU_DEPS_PREFIX:-}" ]]; then
+    if [[ -n "${MITEMITE_DEPS_PREFIX:-}" ]]; then
         for f in usr/lib/libvapoursynth-script.so.0 usr/lib/libvapoursynth.so usr/lib/vapoursynth/librife.so \
-            usr/share/hx-miru/vs/models/rife-v4.6_ensembleFalse/flownet.bin \
-            usr/share/hx-miru/vs/models/rife-v4.25-lite_ensembleFalse/flownet.bin usr/share/hx-miru/licenses/mpv; do
+            usr/share/hx-mitemite/vs/models/rife-v4.6_ensembleFalse/flownet.bin \
+            usr/share/hx-mitemite/vs/models/rife-v4.25-lite_ensembleFalse/flownet.bin usr/share/hx-mitemite/licenses/mpv; do
             if [[ ! -e "${APPDIR}/${f}" ]]; then echo "missing: ${f}" >&2; missing=1; fi
         done
         compgen -G "${APPDIR}/usr/lib/libpython3*.so*" >/dev/null || { echo "missing: usr/lib/libpython3*.so" >&2; missing=1; }
@@ -183,7 +183,7 @@ verify_appdir() {
     bad="$(grep -cE '^(Plugins|Qml2Imports|QmlImports)' "${APPDIR}/usr/bin/qt.conf" || true)"
     [[ "${bad}" -ge 2 ]] || { echo "qt.conf does not name Plugins and QML imports:" >&2; cat "${APPDIR}/usr/bin/qt.conf" >&2; missing=1; }
     if grep -nE 'LD_LIBRARY_PATH|QT_PLUGIN_PATH|QML2?_IMPORT_PATH|QT_QPA_PLATFORM' "${APPDIR}/AppRun" >&2; then
-        echo "AppRun must not export library or Qt paths: the processes hx-miru starts inherit them" >&2; missing=1
+        echo "AppRun must not export library or Qt paths: the processes hx-mitemite starts inherit them" >&2; missing=1
     fi
     while IFS= read -r -d '' f; do
         file -b "${f}" | grep -q '^ELF' || continue
@@ -219,17 +219,17 @@ main() {
     qt_libs="$("${qmake}" -query QT_INSTALL_LIBS)"
     plugdir="$("${qmake}" -query QT_INSTALL_PLUGINS)"
 
-    local deps="${MIRU_DEPS_PREFIX:-}"
+    local deps="${MITEMITE_DEPS_PREFIX:-}"
     if [[ -n "${deps}" ]]; then
-        [[ -f "${deps}/lib/pkgconfig/mpv.pc" ]] || die "MIRU_DEPS_PREFIX=${deps} has no libmpv; run packaging/build-deps.sh"
+        [[ -f "${deps}/lib/pkgconfig/mpv.pc" ]] || die "MITEMITE_DEPS_PREFIX=${deps} has no libmpv; run packaging/build-deps.sh"
         # pkg-config finds that libmpv first; the linker and linuxdeploy find VSScript and libvapoursynth beside it
         export PKG_CONFIG_PATH="${deps}/lib/pkgconfig${PKG_CONFIG_PATH:+:${PKG_CONFIG_PATH}}"
         export LD_LIBRARY_PATH="${deps}/lib${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}"
     fi
 
-    log "hx-miru ${VERSION} (Release) against Qt $("${qmake}" -query QT_VERSION), libmpv $(pkg-config --modversion mpv)"
+    log "hx-mitemite ${VERSION} (Release) against Qt $("${qmake}" -query QT_VERSION), libmpv $(pkg-config --modversion mpv)"
     cmake -S "${ROOT}" -B "${BUILD_DIR}/qt" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr \
-        -DCMAKE_PREFIX_PATH="${qt_prefix}" -DMIRU_BUILD_TESTS=OFF -DMIRU_BUILD_BENCH=OFF \
+        -DCMAKE_PREFIX_PATH="${qt_prefix}" -DMITEMITE_BUILD_TESTS=OFF -DMITEMITE_BUILD_BENCH=OFF \
         ${HXUI_GIT:+-DHXUI_GIT="${HXUI_GIT}"} \
         ${FETCHCONTENT_SOURCE_DIR_HXUIQT:+-DFETCHCONTENT_SOURCE_DIR_HXUIQT="${FETCHCONTENT_SOURCE_DIR_HXUIQT}"}
     cmake --build "${BUILD_DIR}/qt"
@@ -260,9 +260,9 @@ main() {
         export PATH="${TOOLS}:${PATH}"
         ln -sf "${ldqt}" "${TOOLS}/linuxdeploy-plugin-qt"
         "${ld}" --appdir "${APPDIR}" \
-            --executable "${APPDIR}/usr/bin/hx-miru" \
-            --desktop-file "${APPDIR}/usr/share/applications/hx-miru.desktop" \
-            --icon-file "${ROOT}/packaging/hx-miru.svg" \
+            --executable "${APPDIR}/usr/bin/hx-mitemite" \
+            --desktop-file "${APPDIR}/usr/share/applications/hx-mitemite.desktop" \
+            --icon-file "${ROOT}/packaging/hx-mitemite.svg" \
             --custom-apprun "${HERE}/AppRun" \
             "${args[@]}" \
             --plugin qt
@@ -281,15 +281,15 @@ main() {
     if command -v rsvg-convert >/dev/null; then
         # AppImage thumbnails (.DirIcon) and some launchers want a PNG
         mkdir -p "${APPDIR}/usr/share/icons/hicolor/256x256/apps"
-        rsvg-convert -w 256 -h 256 "${ROOT}/packaging/hx-miru.svg" -o "${APPDIR}/usr/share/icons/hicolor/256x256/apps/hx-miru.png"
+        rsvg-convert -w 256 -h 256 "${ROOT}/packaging/hx-mitemite.svg" -o "${APPDIR}/usr/share/icons/hicolor/256x256/apps/hx-mitemite.png"
         rm -f "${APPDIR}/.DirIcon"
-        cp "${APPDIR}/usr/share/icons/hicolor/256x256/apps/hx-miru.png" "${APPDIR}/.DirIcon"
+        cp "${APPDIR}/usr/share/icons/hicolor/256x256/apps/hx-mitemite.png" "${APPDIR}/.DirIcon"
     fi
-    echo "hx-miru ${VERSION} $(git -C "${ROOT}" describe --always --dirty 2>/dev/null || echo unknown)" \
-        > "${APPDIR}/usr/share/hx-miru-bundle.txt"
+    echo "hx-mitemite ${VERSION} $(git -C "${ROOT}" describe --always --dirty 2>/dev/null || echo unknown)" \
+        > "${APPDIR}/usr/share/hx-mitemite-bundle.txt"
     verify_appdir
 
-    if [[ "${MIRU_APPDIR_ONLY:-0}" == 1 ]]; then
+    if [[ "${MITEMITE_APPDIR_ONLY:-0}" == 1 ]]; then
         log "done (AppDir only): ${APPDIR}"
         return
     fi

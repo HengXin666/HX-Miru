@@ -5,7 +5,7 @@
 #include <QHash>
 #include <QString>
 
-namespace miru {
+namespace mitemite {
 
 struct WatchProgress
 {
@@ -22,7 +22,7 @@ public:
     static constexpr double kFinishedTailSeconds = 120.0;
     static constexpr double kFinishedFraction = 0.92;
 
-    // Empty stateDir: miruStateDir()
+    // Empty stateDir: mitemiteStateDir()
     explicit ProgressStore(const QString &stateDir = {});
 
     QString filePath() const { return m_file; }
@@ -40,4 +40,4 @@ private:
     QHash<QString, WatchProgress> m_items;
 };
 
-} // namespace miru
+} // namespace mitemite

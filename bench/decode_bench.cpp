@@ -20,7 +20,7 @@ namespace {
 
 struct Options
 {
-    QString dir = QStringLiteral("/tmp/miru-bench");
+    QString dir = QStringLiteral("/tmp/mitemite-bench");
     int count = 30;
     int pngEvery = 5; // every fifth image is a PNG, the rest JPEG
     QSize image{8000, 6000};
@@ -66,7 +66,7 @@ QStringList ensureImages(const Options &o)
     return paths;
 }
 
-double waitFit(miru::ImagePipeline &p, const QString &path, QSize target)
+double waitFit(mitemite::ImagePipeline &p, const QString &path, QSize target)
 {
     QSemaphore done;
     QElapsedTimer t;
@@ -109,7 +109,7 @@ int main(int argc, char **argv)
     Options o;
     if (argc > 1)
         o.count = std::max(5, atoi(argv[1]));
-    miru::decoder::init();
+    mitemite::decoder::init();
     const QStringList paths = ensureImages(o);
     qint64 totalBytes = 0;
     for (const QString &p : paths)
@@ -118,10 +118,10 @@ int main(int argc, char **argv)
     // (a) cold: every image decoded once straight to screen size, nothing cached
     QList<double> coldJpg, coldPng;
     for (const QString &p : paths)
-        (p.endsWith(u"png") ? coldPng : coldJpg) << miru::decoder::decodeFit(p, o.target).ms;
+        (p.endsWith(u"png") ? coldPng : coldJpg) << mitemite::decoder::decodeFit(p, o.target).ms;
 
     // (b) viewer stepping forward with the ±2 prefetch done before each key press
-    miru::ImagePipeline pipe;
+    mitemite::ImagePipeline pipe;
     pipe.setTargetSize(o.target);
     const double first = waitFit(pipe, paths[0], o.target);
     QList<double> warm;

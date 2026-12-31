@@ -6,7 +6,7 @@
 #include <QString>
 #include <QVariantList>
 
-namespace miru {
+namespace mitemite {
 
 struct MoveOp
 {
@@ -21,7 +21,9 @@ class Classifier : public QObject
     Q_PROPERTY(QString videoFolder READ videoFolder WRITE setVideoFolder NOTIFY foldersChanged)
 
 public:
-    static constexpr const char *kJournalName = ".hx-miru-undo.json";
+    static constexpr const char *kJournalName = ".hx-mitemite-undo.json";
+    // Written by the app under its earlier name HX-Miru; still undone, never written
+    static constexpr const char *kLegacyJournalName = ".hx-miru-undo.json";
 
     explicit Classifier(QObject *parent = nullptr);
 
@@ -57,4 +59,4 @@ private:
     QString m_videoFolder;
 };
 
-} // namespace miru
+} // namespace mitemite

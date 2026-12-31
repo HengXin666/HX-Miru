@@ -3,7 +3,7 @@
 #include <QCoreApplication>
 #include <QFileInfo>
 
-namespace miru::audiofx {
+namespace mitemite::audiofx {
 namespace {
 
 // Filters and options are the ones FFmpeg 6.1 has (the libavfilter in the AppImage, from Ubuntu 24.04); they work
@@ -122,10 +122,10 @@ QString describe(Preset preset, int channels)
 QString bundledSofa()
 {
     static const QString file = QStringLiteral("sadie2-d1-horizontal.sofa");
-    const QString installed = QCoreApplication::applicationDirPath() + QStringLiteral("/../share/hx-miru/sofa/") + file;
+    const QString installed = QCoreApplication::applicationDirPath() + QStringLiteral("/../share/hx-mitemite/sofa/") + file;
     if (QFileInfo::exists(installed))
         return QFileInfo(installed).canonicalFilePath();
-    return QStringLiteral(MIRU_SOURCE_SOFA_DIR "/") + file;
+    return QStringLiteral(MITEMITE_SOURCE_SOFA_DIR "/") + file;
 }
 
-} // namespace miru::audiofx
+} // namespace mitemite::audiofx

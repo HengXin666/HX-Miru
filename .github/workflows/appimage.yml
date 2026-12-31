@@ -34,7 +34,7 @@ jobs:
 
       - name: Version
         run: |
-          VERSION="$(sed -nE 's/^project\(hx-miru VERSION ([0-9]+\.[0-9]+\.[0-9]+).*/\1/p' CMakeLists.txt)"
+          VERSION="$(sed -nE 's/^project\(hx-mitemite VERSION ([0-9]+\.[0-9]+\.[0-9]+).*/\1/p' CMakeLists.txt)"
           if [ "${GITHUB_REF_TYPE}" = "tag" ] && [ "${GITHUB_REF_NAME#v}" != "${VERSION}" ]; then
             echo "::error::tag ${GITHUB_REF_NAME} does not match CMakeLists.txt ${VERSION}"; exit 1
           fi
@@ -68,26 +68,26 @@ jobs:
         id: deps
         uses: actions/cache@v4
         with:
-          path: ${{ runner.temp }}/miru-deps
-          key: miru-deps-ubuntu24.04-${{ hashFiles('packaging/build-deps.sh') }}
+          path: ${{ runner.temp }}/mitemite-deps
+          key: mitemite-deps-ubuntu24.04-${{ hashFiles('packaging/build-deps.sh') }}
 
       - name: Build the 补帧 stack from pinned sources
         if: steps.deps.outputs.cache-hit != 'true'
         env:
-          MIRU_DEPS_PREFIX: ${{ runner.temp }}/miru-deps
-          MIRU_DEPS_SRC: ${{ runner.temp }}/miru-deps-src
+          MITEMITE_DEPS_PREFIX: ${{ runner.temp }}/mitemite-deps
+          MITEMITE_DEPS_SRC: ${{ runner.temp }}/mitemite-deps-src
         run: packaging/build-deps.sh
 
       - name: Build AppImage
         env:
-          MIRU_DEPS_PREFIX: ${{ runner.temp }}/miru-deps
-          MIRU_EXPECT_VERSION: ${{ env.VERSION }}
-          MIRU_APPIMAGE_TOOLS: ${{ runner.temp }}/appimage-tools
+          MITEMITE_DEPS_PREFIX: ${{ runner.temp }}/mitemite-deps
+          MITEMITE_EXPECT_VERSION: ${{ env.VERSION }}
+          MITEMITE_APPIMAGE_TOOLS: ${{ runner.temp }}/appimage-tools
         run: packaging/build-appimage.sh
 
       - name: Smoke test (version, desktop entry, QML, libvips with its HEIF module, headless mpv, RIFE on lavapipe)
         run: |
-          app="dist/HX-Miru-${VERSION}-x86_64.AppImage"
+          app="dist/HX-MiteMite-${VERSION}-x86_64.AppImage"
           # install-qt-action exports QT_PLUGIN_PATH / QML2_IMPORT_PATH (and maybe LD_LIBRARY_PATH) for its Qt: drop
           # them so only what the AppImage bundles is used
           unset QT_PLUGIN_PATH QML2_IMPORT_PATH QML_IMPORT_PATH LD_LIBRARY_PATH
@@ -95,7 +95,7 @@ jobs:
           out="$("${app}" --version)"
           echo "${out}"
           case "${out}" in *"${VERSION}"*) ;; *) echo "::error::--version did not print ${VERSION}"; exit 1 ;; esac
-          desktop-file-validate packaging/hx-miru.desktop
+          desktop-file-validate packaging/hx-mitemite.desktop
           mkdir -p fixtures
           ffmpeg -v error -f lavfi -i testsrc2=size=1280x720 -frames:v 1 fixtures/photo.jpg
           ffmpeg -v error -f lavfi -i mandelbrot=size=640x400 -frames:v 1 fixtures/fractal.png
@@ -110,9 +110,9 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: HX-Miru-${{ env.VERSION }}-x86_64.AppImage
+          name: HX-MiteMite-${{ env.VERSION }}-x86_64.AppImage
           path: |
-            dist/HX-Miru-*.AppImage
+            dist/HX-MiteMite-*.AppImage
             dist/SHA256SUMS
 
       - name: Publish release v${{ env.VERSION }}
@@ -121,9 +121,9 @@ jobs:
         with:
           tag_name: v${{ env.VERSION }}
           target_commitish: ${{ github.sha }}
-          name: HX-Miru ${{ env.VERSION }}
+          name: HX-MiteMite ${{ env.VERSION }}
           generate_release_notes: true
           fail_on_unmatched_files: true
           files: |
-            dist/HX-Miru-${{ env.VERSION }}-x86_64.AppImage
+            dist/HX-MiteMite-${{ env.VERSION }}-x86_64.AppImage
             dist/SHA256SUMS

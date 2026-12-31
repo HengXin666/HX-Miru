@@ -22,17 +22,17 @@
 struct mpv_handle;
 struct mpv_event;
 
-namespace miru {
+namespace mitemite {
 
 struct MpvOptions
 {
     bool headless = false;      // vo=null, ao=null, no user config: tests and frame grabs
     bool loadUserConfig = true; // config=yes, so ~/.config/mpv/mpv.conf applies
     QString configDir;          // empty keeps mpv's default
-    QString stateDir;           // empty: $XDG_STATE_HOME/hx-miru, watch_later lives below it
+    QString stateDir;           // empty: $XDG_STATE_HOME/hx-mitemite, watch_later lives below it
     QString hwdec = QStringLiteral("auto-safe");
     // key=value file applied after mpv.conf and before the enforced options: the place for extra filters and
-    // shaders (vf, glsl-shaders, scale, ...). Empty: miruConfigDir()/mpv.conf; headless players skip it
+    // shaders (vf, glsl-shaders, scale, ...). Empty: mitemiteConfigDir()/mpv.conf; headless players skip it
     QString extraConfig;
 };
 
@@ -193,4 +193,4 @@ private:
     QElapsedTimer m_clock;
 };
 
-} // namespace miru
+} // namespace mitemite

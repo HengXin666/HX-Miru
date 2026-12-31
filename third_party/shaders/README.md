@@ -1,6 +1,6 @@
 # Bundled mpv shaders
 
-Used by the player's 画质增强 presets (`src/core/VideoEnhance.cpp`), installed to `share/hx-miru/shaders`. Files are unmodified upstream copies
+Used by the player's 画质增强 presets (`src/core/VideoEnhance.cpp`), installed to `share/hx-mitemite/shaders`. Files are unmodified upstream copies
 
 | Files | Upstream | Version | License |
 |---|---|---|---|

@@ -2,8 +2,8 @@
 // image a held key passes (ImageStage shows thumbnails until stepping pauses)
 import QtQuick
 import HxUi
-import HxMiru.Core
-import HxMiru.App
+import HxMiteMite.Core
+import HxMiteMite.App
 
 FocusScope {
     id: pane
@@ -99,7 +99,7 @@ FocusScope {
         onDoubleClicked: pane.fullscreenRequested()
         onSettled: p => {
             pane.settledPath = p;
-            MiruImages.prefetchAround(pane.dirModel, pane.row);
+            MiteMiteImages.prefetchAround(pane.dirModel, pane.row);
             strip.follow(p);
         }
     }

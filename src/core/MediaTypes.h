@@ -3,7 +3,7 @@
 
 #include <QString>
 
-namespace miru {
+namespace mitemite {
 
 enum class MediaKind { Other, Image, Video };
 
@@ -19,4 +19,4 @@ bool mayBeAnimated(const QString &fileName);
 // Subtitle files mpv can load as external tracks
 bool isSubtitleFile(const QString &fileName);
 
-} // namespace miru
+} // namespace mitemite

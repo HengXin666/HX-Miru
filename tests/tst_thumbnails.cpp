@@ -6,7 +6,7 @@
 #include <QTemporaryDir>
 #include <QtTest>
 
-namespace thumbs = miru::thumbs;
+namespace thumbs = mitemite::thumbs;
 
 class TstThumbnails : public QObject
 {
@@ -51,9 +51,9 @@ private slots:
         QTemporaryDir media;
         const QString src = media.filePath("big.png");
         QVERIFY(testutil::writeImage(src, 1000, 500, Qt::blue));
-        miru::Thumbnailer t;
+        mitemite::Thumbnailer t;
         QImage got;
-        QSignalSpy ready(&t, &miru::Thumbnailer::thumbnailReady);
+        QSignalSpy ready(&t, &mitemite::Thumbnailer::thumbnailReady);
         t.request(src, QSize(256, 256), [&](const QImage &img, const QString &) { got = img; });
         QVERIFY(ready.wait(10000));
         QCOMPARE(got.size(), QSize(256, 128));
@@ -83,15 +83,15 @@ private slots:
         const QString src = media.filePath("clip.mp4");
         if (!testutil::makeVideo(src, 2.0))
             QSKIP("ffmpeg not available");
-        for (auto tool : {miru::Thumbnailer::VideoTool::Ffmpeg, miru::Thumbnailer::VideoTool::Mpv}) {
+        for (auto tool : {mitemite::Thumbnailer::VideoTool::Ffmpeg, mitemite::Thumbnailer::VideoTool::Mpv}) {
             QString error;
-            const QImage img = miru::Thumbnailer::videoFrame(src, 128, tool, &error);
+            const QImage img = mitemite::Thumbnailer::videoFrame(src, 128, tool, &error);
             QVERIFY2(!img.isNull(), qPrintable(error));
             QVERIFY(img.width() <= 128 && img.height() <= 128);
         }
         QString error;
         const QImage viaCache =
-            miru::Thumbnailer::loadOrCreate(src, thumbs::Flavor::Normal, miru::Thumbnailer::VideoTool::Auto, &error);
+            mitemite::Thumbnailer::loadOrCreate(src, thumbs::Flavor::Normal, mitemite::Thumbnailer::VideoTool::Auto, &error);
         QVERIFY2(!viaCache.isNull(), qPrintable(error));
         QVERIFY(QFile::exists(thumbs::thumbnailPath(src, thumbs::Flavor::Normal)));
     }

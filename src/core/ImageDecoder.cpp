@@ -13,7 +13,7 @@
 #include <list>
 #include <mutex>
 
-namespace miru::decoder {
+namespace mitemite::decoder {
 namespace {
 
 struct VipsRef
@@ -214,7 +214,7 @@ void init()
 {
     static std::once_flag once;
     std::call_once(once, [] {
-        if (VIPS_INIT("hx-miru") != 0)
+        if (VIPS_INIT("hx-mitemite") != 0)
             qWarning("libvips init failed: %s", qPrintable(takeVipsError()));
         // Decoded results live in our own caches; vips keeps only a small operation cache
         vips_cache_set_max(64);
@@ -326,4 +326,4 @@ void releaseRegionSources()
     g_regionSources.clear();
 }
 
-} // namespace miru::decoder
+} // namespace mitemite::decoder

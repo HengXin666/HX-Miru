@@ -10,7 +10,7 @@
 
 #include <algorithm>
 
-namespace miru {
+namespace mitemite {
 
 Shooter::Shooter(QQuickWindow *window, QString dir, QObject *parent)
     : QObject(parent), m_window(window), m_dir(std::move(dir))
@@ -23,8 +23,8 @@ void Shooter::start()
     QVariant list;
     QMetaObject::invokeMethod(m_window, "shotList", Q_RETURN_ARG(QVariant, list));
     m_shots = list.toList();
-    // MIRU_SHOT_ONLY=player,anime: only the shots whose file name contains one of the words
-    const QStringList only = qEnvironmentVariable("MIRU_SHOT_ONLY").split(u',', Qt::SkipEmptyParts);
+    // MITEMITE_SHOT_ONLY=player,anime: only the shots whose file name contains one of the words
+    const QStringList only = qEnvironmentVariable("MITEMITE_SHOT_ONLY").split(u',', Qt::SkipEmptyParts);
     if (!only.isEmpty())
         m_shots.removeIf([&only](const QVariant &v) {
             const QString f = v.toMap().value(QStringLiteral("file")).toString();
@@ -75,4 +75,4 @@ void Shooter::next()
     });
 }
 
-} // namespace miru
+} // namespace mitemite

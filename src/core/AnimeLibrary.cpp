@@ -6,7 +6,7 @@
 #include <QDir>
 #include <QFileInfo>
 
-namespace miru {
+namespace mitemite {
 
 AnimeLibrary::AnimeLibrary(QObject *parent, const QString &stateDir) : QObject(parent), m_store(stateDir)
 {
@@ -91,4 +91,4 @@ QString AnimeLibrary::nextEpisode(const QString &path) const
     return i >= 0 && i + 1 < m_paths.size() ? m_paths.at(i + 1) : QString();
 }
 
-} // namespace miru
+} // namespace mitemite

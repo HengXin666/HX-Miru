@@ -13,7 +13,7 @@
 #include <optional>
 #include <thread>
 
-namespace miru {
+namespace mitemite {
 
 class SeekPreview
 {
@@ -50,4 +50,4 @@ private:
     std::thread m_thread;
 };
 
-} // namespace miru
+} // namespace mitemite

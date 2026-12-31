@@ -10,7 +10,7 @@
 class QQuickWindow;
 class QQuickItem;
 
-namespace miru {
+namespace mitemite {
 
 class LoadBench : public QObject
 {
@@ -53,4 +53,4 @@ private:
     int m_stuck = 0;
 };
 
-} // namespace miru
+} // namespace mitemite

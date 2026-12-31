@@ -7,7 +7,7 @@
 
 #include <algorithm>
 
-namespace miru {
+namespace mitemite {
 namespace {
 
 using RE = QRegularExpression;
@@ -182,4 +182,4 @@ QStringList orderEpisodes(const QStringList &fileNames)
     return out;
 }
 
-} // namespace miru
+} // namespace mitemite

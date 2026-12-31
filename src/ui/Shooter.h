@@ -6,7 +6,7 @@
 
 class QQuickWindow;
 
-namespace miru {
+namespace mitemite {
 
 class Shooter : public QObject
 {
@@ -29,4 +29,4 @@ private:
     int m_failures = 0;
 };
 
-} // namespace miru
+} // namespace mitemite
