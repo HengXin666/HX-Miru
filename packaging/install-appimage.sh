@@ -6,9 +6,9 @@
 #   ~/.local/share/icons/hicolor/256x256/apps/hx-mitemite.png         when the AppImage carries one
 #   ~/.local/share/applications/hx-mitemite.desktop                   the AppImage's entry, Exec= the AppImage
 # Then refreshes the desktop database and KDE's menu cache, and makes HX-MiteMite the default app for every image and
-# video type its entry lists (never inode/directory, which stays with the file manager). Before the first change it
-# records the previous defaults from mimeapps.list in ~/.config/hx-mitemite/default-apps.before. What an install
-# under the earlier name HX-Miru left (AppImage, hx-miru.desktop, icons, its defaults and their backup) moves over
+# video type its entry lists through default-apps.sh, which records the previous defaults for --restore-default-apps.
+# What an install under the earlier name HX-Miru left (AppImage, hx-miru.desktop, icons, its defaults and their backup)
+# moves over
 # Usage: packaging/install-appimage.sh [--no-default-apps] [HX-MiteMite-<ver>-x86_64.AppImage]
 #          (default: newest HX-MiteMite-*.AppImage in the current directory, then in dist/)
 #        packaging/install-appimage.sh --restore-default-apps   puts the recorded defaults back and exits
@@ -47,28 +47,6 @@ put() {
     mv -f "$2.new" "$2"
 }
 
-# the value of <type>= in [Default Applications] of mimeapps.list, or nothing
-current_default() {
-    [[ -f "${MIMEAPPS}" ]] || return 0
-    awk -v key="$1" -F= '
-        /^\[/ { in_defaults = ($0 == "[Default Applications]"); next }
-        in_defaults && $1 == key { print substr($0, length(key) + 2); exit }' "${MIMEAPPS}"
-}
-
-# KDE reads ~/.config/mimeapps.list, which xdg-mime's generic writer updates; without KDE_SESSION_VERSION its KDE
-# writer finds no KDE tools and stays quiet (on Plasma 6 it calls qtpaths, which Arch's Qt 6 keeps off PATH)
-set_default() { env -u KDE_SESSION_VERSION XDG_CURRENT_DESKTOP=KDE xdg-mime default "$1" "$2"; }
-
-# drop <type>= from [Default Applications] when it still names hx-mitemite.desktop
-drop_default() {
-    [[ -f "${MIMEAPPS}" ]] || return 0
-    awk -v key="$1" -F= '
-        /^\[/ { in_defaults = ($0 == "[Default Applications]") }
-        in_defaults && $1 == key && $2 ~ /^hx-mitemite\.desktop;?$/ { next }
-        { print }' "${MIMEAPPS}" > "${MIMEAPPS}.new"
-    mv -f "${MIMEAPPS}.new" "${MIMEAPPS}"
-}
-
 # HX-Miru's defaults backup moves to the new config dir; mimeapps.list entries naming hx-miru.desktop name
 # hx-mitemite.desktop instead. Idempotent
 migrate_legacy_defaults() {
@@ -83,24 +61,12 @@ migrate_legacy_defaults() {
     fi
 }
 
-restore_defaults() {
-    migrate_legacy_defaults
-    [[ -f "${DEFAULTS_BACKUP}" ]] || die "nothing recorded in ${DEFAULTS_BACKUP}; defaults were never changed"
-    local type prev
-    while IFS='=' read -r type prev; do
-        [[ -n "${type}" ]] || continue
-        if [[ -n "${prev}" ]]; then set_default "${prev%;}" "${type}"; else drop_default "${type}"; fi
-    done < "${DEFAULTS_BACKUP}"
-    rm -f "${DEFAULTS_BACKUP}"
-    echo "restored the default apps recorded before HX-MiteMite took them"
-}
-
 default_apps=1
 src=""
 for arg in "$@"; do
     case "${arg}" in
         --no-default-apps) default_apps=0 ;;
-        --restore-default-apps) restore_defaults; exit 0 ;;
+        --restore-default-apps) migrate_legacy_defaults; exec "${HERE}/default-apps.sh" restore "${DESKTOP_DEST}" ;;
         -h|--help) sed -n '2,15p' "${BASH_SOURCE[0]}"; exit 0 ;;
         -*) die "unknown option ${arg}" ;;
         *) src="${arg}" ;;
@@ -172,14 +138,7 @@ for k in kbuildsycoca6 kbuildsycoca5; do
     fi
 done
 if [[ ${default_apps} == 1 ]]; then
-    command -v xdg-mime >/dev/null || die "xdg-mime not found; install xdg-utils or pass --no-default-apps"
-    types="$(sed -n 's/^MimeType=//p' "${DESKTOP_DEST}" | tr ';' '\n' | grep -v '^inode/' | grep -v '^$' || true)"
-    if [[ ! -f "${DEFAULTS_BACKUP}" ]]; then
-        mkdir -p "$(dirname -- "${DEFAULTS_BACKUP}")"
-        for t in ${types}; do prev="$(current_default "${t}")"; [[ "${prev}" == hx-mitemite.desktop* ]] && prev=""; printf '%s=%s\n' "${t}" "${prev}"; done > "${DEFAULTS_BACKUP}.new"
-        mv -f "${DEFAULTS_BACKUP}.new" "${DEFAULTS_BACKUP}"
-    fi
-    for t in ${types}; do set_default hx-mitemite.desktop "${t}"; done
-    log "default app for $(echo "${types}" | wc -l) image and video types; undo: $0 --restore-default-apps"
+    log "default app for images and videos"
+    "${HERE}/default-apps.sh" set "${DESKTOP_DEST}"
 fi
 echo "installed ${DEST} ($(cat "${ext}/hx-mitemite-bundle.txt" 2>/dev/null || echo 'version unknown'))"

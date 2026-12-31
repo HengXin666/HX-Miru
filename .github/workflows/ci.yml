@@ -34,3 +34,20 @@ jobs:
         run: ctest --test-dir build --output-on-failure
         env:
           QT_QPA_PLATFORM: offscreen
+
+  # packaging/default-apps.sh against KDE's own resolver (KApplicationTrader over a fresh ksycoca); Ubuntu 24.04 has
+  # no KF6, Debian trixie does
+  default-apps:
+    runs-on: ubuntu-24.04
+    container: debian:trixie
+    steps:
+      - uses: actions/checkout@v4
+      - name: Packages
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends cmake ninja-build g++ qt6-base-dev libkf6service-dev \
+            libkf6service-bin shared-mime-info desktop-file-utils
+      - name: Desktop entry validates
+        run: desktop-file-validate packaging/hx-mitemite.desktop
+      - name: Default apps
+        run: CMAKE_GENERATOR=Ninja packaging/tests/default-apps-test.sh
