@@ -28,6 +28,7 @@ if(NOT MITEMITE_BUILD_APP)
     set(HXUI_UPDATE_CORE_ONLY ON)
 endif()
 include(cmake/HxUiQt.cmake)
+include(cmake/BuildInfo.cmake)
 add_subdirectory(src/core)
 
 if(MITEMITE_BUILD_APP)
