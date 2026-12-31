@@ -12,7 +12,8 @@ int main(int argc, char **argv)
     QCoreApplication app(argc, argv);
     const QMimeDatabase db;
     for (const QString &arg : app.arguments().mid(1)) {
-        QString mime = db.mimeTypeForName(arg).name();
+        // a type this shared-mime-info does not know prints as application/octet-stream
+        QString mime = db.mimeTypeForName(arg).isValid() ? db.mimeTypeForName(arg).name() : QStringLiteral("application/octet-stream");
         if (arg.contains(u'.')) {
             const QList<QMimeType> candidates = db.mimeTypesForFileName(arg);
             mime = candidates.isEmpty() ? QStringLiteral("application/octet-stream") : candidates.first().name();

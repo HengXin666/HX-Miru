@@ -114,6 +114,8 @@ packaging/install.sh            # 构建并装到 ~/.local
 packaging/install.sh --default  # 同时设为图片和视频的默认打开方式
 ```
 
+两种装法都经 `packaging/default-apps.sh` 设默认程序: 每个类型连同它的别名一起写进 `~/.config/mimeapps.list` (KDE 双击按规范类型排名, 别名键留着别的程序就可能被抢走), 原值记在 `~/.config/hx-miru/default-apps.before`; 撤销用 `packaging/default-apps.sh restore ~/.local/share/applications/hx-miru.desktop` (或 `install-appimage.sh --restore-default-apps`). Krita, GIMP, Photoshop 的工程文件仍归各自的编辑器
+
 依赖: Qt 6.8+, libmpv, libvips, ffmpeg (视频缩略图); 界面组件来自 HX-UI-Qt (CMake 按 tag 拉取)
 
 ## 用法
