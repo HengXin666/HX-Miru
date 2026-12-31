@@ -70,8 +70,13 @@ Shader mixShader(Preset preset, double split, bool originalLeft);
 // A bundled shader rewritten to size itself by what the view shows: its WHEN and WIDTH/HEIGHT lines measure the
 // visible part (mpv's NATIVE_CROPPED) instead of the whole plane. Unzoomed the two are the same; zoomed, the
 // stock lines see the whole frame against a window-sized OUTPUT, so Anime4K's AutoDownscalePre squeezes its x2
-// result back to the window before mpv blows the visible part up again with its plain scaler
-QByteArray followView(const QByteArray &glsl);
+// result back to the window before mpv blows the visible part up again with its plain scaler. pixelAspect is the
+// video's (display over storage aspect, 1 for square pixels): AutoDownscalePre's two-axis test only fits mpv's
+// 32-term limit as a test on the width's scale, with the height's bounds moved over by it
+QByteArray followView(const QByteArray &glsl, double pixelAspect = 1);
+// Terms in a //!WHEN, //!WIDTH or //!HEIGHT line's expression; mpv 0.40 takes at most kMaxExpression
+int expressionSize(const QByteArray &line);
+inline constexpr int kMaxExpression = 32;
 // split as written into the shader: steps of 1/512, so a drag reuses compiled programs
 double quantizeSplit(double split);
 

@@ -170,7 +170,49 @@ Shader saveOriginal(Preset preset)
     return {QStringLiteral("orig-%1.glsl").arg(QString::fromLatin1(hook).toLower()), text};
 }
 
-QByteArray followView(const QByteArray &glsl)
+namespace {
+
+// "OUTPUT.w NATIVE.w / 2.0 <": one axis of the stock scale test, as Anime4K's AutoDownscalePre writes it
+struct AxisTest
+{
+    bool height = false;
+    double threshold = 0;
+    bool below = false; // "<" (else ">")
+};
+
+// The stock AutoDownscalePre condition: tests of OUTPUT over NATIVE on both axes, joined by "*". Empty when the
+// line is anything else
+std::optional<QList<AxisTest>> axisTests(const QList<QByteArray> &t)
+{
+    QList<AxisTest> tests;
+    int joins = 0;
+    for (qsizetype i = 0; i < t.size();) {
+        if (t[i] == "*") {
+            ++joins;
+            ++i;
+            continue;
+        }
+        if (i + 5 > t.size())
+            return std::nullopt;
+        const bool w = t[i] == "OUTPUT.w" && t[i + 1] == "NATIVE.w";
+        const bool h = t[i] == "OUTPUT.h" && t[i + 1] == "NATIVE.h";
+        bool number = false;
+        const double threshold = t[i + 3].toDouble(&number);
+        if ((!w && !h) || t[i + 2] != "/" || !number || (t[i + 4] != "<" && t[i + 4] != ">"))
+            return std::nullopt;
+        tests.append({h, threshold, t[i + 4] == "<"});
+        i += 5;
+    }
+    if (tests.isEmpty() || joins != tests.size() - 1)
+        return std::nullopt;
+    return tests;
+}
+
+QByteArray number(double v) { return QByteArray::number(v, 'g', 6); }
+
+} // namespace
+
+QByteArray followView(const QByteArray &glsl, double pixelAspect)
 {
     // NATIVE_CROPPED is mpv's source rectangle in the units of the texture being hooked: the visible part of MAIN
     // (or LUMA) wherever the chain stands. The visible part in NATIVE's units is NATIVE_CROPPED * NATIVE / MAIN,
@@ -180,13 +222,13 @@ QByteArray followView(const QByteArray &glsl)
         {"MAIN.h", "NATIVE_CROPPED.h"},
         {"LUMA.w", "NATIVE_CROPPED.w"},
         {"LUMA.h", "NATIVE_CROPPED.h"},
-        {"NATIVE.w", "NATIVE_CROPPED.w NATIVE.w * MAIN.w /"},
-        {"NATIVE.h", "NATIVE_CROPPED.h NATIVE.h * MAIN.h /"},
     };
     static const QList<std::pair<QByteArray, QByteArray>> size = {
         {"OUTPUT.w", "MAIN.w OUTPUT.w * NATIVE_CROPPED.w /"},
         {"OUTPUT.h", "MAIN.h OUTPUT.h * NATIVE_CROPPED.h /"},
     };
+    if (!(pixelAspect > 0))
+        pixelAspect = 1;
     QList<QByteArray> lines = glsl.split('\n');
     for (QByteArray &line : lines) {
         const bool isWhen = line.startsWith("//!WHEN ");
@@ -196,6 +238,31 @@ QByteArray followView(const QByteArray &glsl)
         const bool cr = line.endsWith('\r'); // the Anime4K files have CRLF line ends
         const int head = line.indexOf(' ') + 1;
         QList<QByteArray> tokens = line.mid(head, line.size() - head - (cr ? 1 : 0)).split(' ');
+        tokens.removeAll(QByteArray());
+        if (const auto tests = isWhen ? axisTests(tokens) : std::nullopt) {
+            // The scale on each axis written out is 7 tokens: four tests come to 39, over mpv's limit of 32
+            // (MAX_SZEXP_SIZE, "Error while parsing WHEN!" and the shader is dropped). The picture keeps its
+            // aspect, so the height's scale is the width's over the pixel aspect: every test becomes a bound on
+            // the width's scale, and the tightest bound each way is all that is left
+            const QByteArray scale = "OUTPUT.w MAIN.w * NATIVE_CROPPED.w NATIVE.w * /";
+            std::optional<double> below, above;
+            for (const AxisTest &a : *tests) {
+                const double bound = a.height ? a.threshold * pixelAspect : a.threshold;
+                if (a.below)
+                    below = below ? std::min(*below, bound) : bound;
+                else
+                    above = above ? std::max(*above, bound) : bound;
+            }
+            QList<QByteArray> out;
+            if (below)
+                out << scale << number(*below) << "<";
+            if (above)
+                out << scale << number(*above) << ">";
+            if (below && above)
+                out << "*";
+            line = line.left(head) + out.join(' ') + (cr ? "\r" : "");
+            continue;
+        }
         for (QByteArray &t : tokens)
             for (const auto &[from, to] : isWhen ? when : size)
                 if (t == from)
@@ -203,6 +270,17 @@ QByteArray followView(const QByteArray &glsl)
         line = line.left(head) + tokens.join(' ') + (cr ? "\r" : "");
     }
     return lines.join('\n');
+}
+
+int expressionSize(const QByteArray &line)
+{
+    const int head = line.indexOf(' ');
+    if (head < 0)
+        return 0;
+    int n = 0;
+    for (const QByteArray &t : line.mid(head + 1).trimmed().split(' '))
+        n += !t.isEmpty();
+    return n;
 }
 
 double quantizeSplit(double split)

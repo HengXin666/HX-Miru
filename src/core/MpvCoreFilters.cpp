@@ -110,14 +110,22 @@ QString MpvCore::shaderFile(const enhance::Shader &shader)
 
 QString MpvCore::followingCopy(const QString &bundled)
 {
-    if (const auto it = m_following.constFind(bundled); it != m_following.cend())
+    // the pixel aspect goes into the rewritten WHEN lines (and so into the name): anamorphic video gets its own copy
+    double aspect = 1;
+    if (!m_signal.size.isEmpty() && !m_videoSize.isEmpty())
+        aspect = (double(m_videoSize.width()) / m_videoSize.height()) /
+                 (double(m_signal.size.width()) / m_signal.size.height());
+    aspect = std::abs(aspect - 1) < 0.002 ? 1 : std::round(aspect * 10000) / 10000;
+    const QString key = bundled + QLatin1Char('|') + QString::number(aspect);
+    if (const auto it = m_following.constFind(key); it != m_following.cend())
         return *it;
     QFile in(bundled);
     if (!in.open(QIODevice::ReadOnly))
         return {};
-    const QString copy = shaderFile({QStringLiteral("view-") + QFileInfo(bundled).fileName(), enhance::followView(in.readAll())});
+    const QString prefix = aspect == 1 ? QStringLiteral("view-") : QStringLiteral("view-p%1-").arg(aspect);
+    const QString copy = shaderFile({prefix + QFileInfo(bundled).fileName(), enhance::followView(in.readAll(), aspect)});
     if (!copy.isEmpty())
-        m_following.insert(bundled, copy);
+        m_following.insert(key, copy);
     return copy;
 }
 
