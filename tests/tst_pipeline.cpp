@@ -15,6 +15,9 @@
 
 using mitemite::ImagePipeline;
 
+// what the pipeline URLs start with; the provider gets the rest
+static const QString kPrefix = QStringLiteral("image://mitemite/");
+
 class TstPipeline : public QObject
 {
     Q_OBJECT
@@ -39,7 +42,7 @@ private:
         return out;
     }
 
-    // JPEG whose EXIF block has Make "MiteMite" and a 160x120 thumbnail in IFD1
+    // JPEG whose EXIF block has Make "Mite" and a 160x120 thumbnail in IFD1
     static QByteArray jpegWithExifThumb()
     {
         auto encode = [](const QImage &img) {
@@ -61,7 +64,7 @@ private:
         u16(1); // IFD0 at 8: Make -> 26, next IFD -> 32
         entry(0x010F, 2, 5, 26);
         u32(32);
-        t.append("MiteMite\0\0", 6);
+        t.append("Mite\0\0", 6);
         u16(3); // IFD1 at 32: compression JPEG, thumbnail at 74
         entry(0x0103, 3, 1, 6);
         entry(0x0201, 4, 1, 74);
@@ -202,29 +205,30 @@ private slots:
         const QString path = QStringLiteral("/tmp/a b/100% 测试#?.png");
         QCOMPARE(mitemite::decodePathId(mitemite::encodePathId(path)), path);
         ImagePipeline p;
-        const QString fit = p.fitUrl(path).mid(QStringLiteral("image://mitemite/").size());
+        QVERIFY(p.fitUrl(path).startsWith(kPrefix));
+        const QString fit = p.fitUrl(path).mid(kPrefix.size());
         auto req = mitemite::parseProviderId(fit);
         QCOMPARE(req.kind, mitemite::ProviderRequest::Fit);
         QCOMPARE(req.path, path);
-        req = mitemite::parseProviderId(p.tileUrl(path, 2, 3, 4).mid(13));
+        req = mitemite::parseProviderId(p.tileUrl(path, 2, 3, 4).mid(kPrefix.size()));
         QCOMPARE(req.kind, mitemite::ProviderRequest::Tile);
         QCOMPARE(req.level, 2);
         QCOMPARE(req.tx, 3);
         QCOMPARE(req.ty, 4);
         QCOMPARE(mitemite::parseProviderId("fit/!!!").kind, mitemite::ProviderRequest::Invalid);
-        req = mitemite::parseProviderId(p.exifUrl(path).mid(13));
+        req = mitemite::parseProviderId(p.exifUrl(path).mid(kPrefix.size()));
         QCOMPARE(req.kind, mitemite::ProviderRequest::Exif);
         QCOMPARE(req.path, path);
-        req = mitemite::parseProviderId(p.frameUrl(path, 12.3456, 176).mid(13));
+        req = mitemite::parseProviderId(p.frameUrl(path, 12.3456, 176).mid(kPrefix.size()));
         QCOMPARE(req.kind, mitemite::ProviderRequest::Frame);
         QCOMPARE(req.path, path);
         QCOMPARE(req.width, 176);
         QCOMPARE(req.seconds, 12.346);
         QCOMPARE(mitemite::parseProviderId("frame/-5/176/" + mitemite::encodePathId(path)).kind, mitemite::ProviderRequest::Invalid);
-        req = mitemite::parseProviderId(p.thumbUrl(path).mid(13));
+        req = mitemite::parseProviderId(p.thumbUrl(path).mid(kPrefix.size()));
         QCOMPARE(req.kind, mitemite::ProviderRequest::Thumb);
         QVERIFY(!req.urgent);
-        req = mitemite::parseProviderId(p.previewUrl(path).mid(13));
+        req = mitemite::parseProviderId(p.previewUrl(path).mid(kPrefix.size()));
         QCOMPARE(req.kind, mitemite::ProviderRequest::Thumb);
         QVERIFY(req.urgent);
         QCOMPARE(req.path, path);
@@ -241,7 +245,7 @@ private slots:
         QCOMPARE(m.value("width").toInt(), 600);
         QCOMPARE(m.value("height").toInt(), 400);
         QCOMPARE(m.value("format").toString(), QStringLiteral("JPEG"));
-        QCOMPARE(m.value("camera").toString(), QStringLiteral("MiteMite"));
+        QCOMPARE(m.value("camera").toString(), QStringLiteral("Mite"));
         ImagePipeline p;
         QVERIFY(p.hasExifThumbnail(jpg));
         QVERIFY(!p.hasExifThumbnail(img(1)));
@@ -254,7 +258,7 @@ private slots:
     {
         ImagePipeline p;
         mitemite::MiteMiteImageProvider provider(&p, nullptr);
-        QQuickImageResponse *r = provider.requestImageResponse(p.fitUrl(img(5)).mid(13), QSize(400, 400));
+        QQuickImageResponse *r = provider.requestImageResponse(p.fitUrl(img(5)).mid(kPrefix.size()), QSize(400, 400));
         QSignalSpy finished(r, &QQuickImageResponse::finished);
         QVERIFY(finished.wait(10000));
         std::unique_ptr<QQuickTextureFactory> f(r->textureFactory());
@@ -268,7 +272,7 @@ private slots:
     {
         ImagePipeline p;
         mitemite::MiteMiteImageProvider provider(&p, nullptr);
-        QQuickImageResponse *r = provider.requestImageResponse(p.fitUrl(img(6)).mid(13), QSize(400, 400));
+        QQuickImageResponse *r = provider.requestImageResponse(p.fitUrl(img(6)).mid(kPrefix.size()), QSize(400, 400));
         QSignalSpy finished(r, &QQuickImageResponse::finished);
         r->cancel();
         QVERIFY(finished.wait(5000));
