@@ -101,6 +101,12 @@ AppImage (CI 的 appimage 产物, 或 `packaging/build-appimage.sh` 打出的 `d
 packaging/install-appimage.sh HX-MiteMite-0.1.0-x86_64.AppImage  # 放到 ~/Apps/HX-MiteMite.AppImage, 加开始菜单项和图标
 ```
 
+更新到最新 main (CI 每次合入 main 都发 Release `v<版本>-r<提交数>`, 本机只下载不构建; 校验 SHA256 后切换 `~/Apps/HX-MiteMite.AppImage` 软链, 旧版留在 `~/Apps/.old`):
+
+```sh
+curl -fsSL https://github.com/HengXin666/HX-MiteMite/releases/latest/download/update.sh | bash   # --check 只看版本
+```
+
 从源码构建:
 
 ```sh
