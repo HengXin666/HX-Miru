@@ -9,7 +9,7 @@ AppWindow {
     id: win
     property string mode: "grid" // viewer | grid | player | anime | recent | settings
     property string backMode: "grid" // where the player returns: grid | anime | recent
-    property string settingsReturn: "grid" // the mode the settings page was opened from
+    property string settingsReturn: "grid" // the mode the settings page was opened from (player included)
     readonly property bool fullscreen: visibility === Window.FullScreen
     readonly property string viewerPath: viewer.path
     property alias viewer: viewer
@@ -91,16 +91,24 @@ AppWindow {
         else
             openFolder(App.homeDir());
     }
+    // from the player too: the video pauses and stays loaded, back returns to it
     function openSettings(group) {
-        if (mode === "player" || mode === "settings")
+        if (mode === "settings")
             return;
+        if (mode === "player" && player) {
+            player.saveProgress();
+            player.mpv.pause();
+        }
         settingsReturn = mode;
         settings.show(group);
         mode = "settings";
         settings.forceActiveFocus();
     }
     function closeSettings() {
-        if (settingsReturn === "anime" && !App.animeEnabled)
+        if (settingsReturn === "player" && player && player.path) {
+            mode = "player";
+            player.forceActiveFocus();
+        } else if (settingsReturn === "anime" && !App.animeEnabled)
             goHome();
         else if (settingsReturn === "anime")
             showAnime();
@@ -321,7 +329,7 @@ AppWindow {
     Shortcut { sequences: ["F", "F11"]; enabled: !classify.opened && win.mode !== "anime" && win.mode !== "recent" && win.mode !== "settings"; onActivated: win.toggleFullscreen() }
     Shortcut { sequence: "Esc"; enabled: win.fullscreen && win.mode !== "player" && win.mode !== "settings"; onActivated: win.showNormal() }
     Shortcut { sequence: "Esc"; enabled: win.mode === "settings"; onActivated: win.closeSettings() }
-    Shortcut { sequence: "Ctrl+,"; enabled: !classify.opened && win.mode !== "player"; onActivated: win.mode === "settings" ? win.closeSettings() : win.openSettings() }
+    Shortcut { sequence: "Ctrl+,"; enabled: !classify.opened; onActivated: win.mode === "settings" ? win.closeSettings() : win.openSettings() }
     Shortcut { sequence: "Alt+Home"; enabled: !classify.opened && win.mode !== "player"; onActivated: win.goHome() }
     Shortcut { sequences: [StandardKey.Quit]; onActivated: win.close() }
 }

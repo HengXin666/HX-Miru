@@ -1,6 +1,6 @@
 # 设置页
 
-标题栏齿轮或 `Ctrl+,` 打开, `Esc` 返回原来的页面. 设置存 `~/.config/hx-mitemite/hx-mitemite.ini` (XDG, `MiteMiteApp` 的 `QSettings`).
+标题栏齿轮或 `Ctrl+,` 打开, `Esc` 返回原来的页面. 播放中也能打开 (`Ctrl+,` 或播放弹层的「更多设置…」): 视频暂停, 返回时回到播放页. 设置存 `~/.config/hx-mitemite/hx-mitemite.ini` (XDG, `MiteMiteApp` 的 `QSettings`).
 
 ## 分组怎么来的
 
@@ -38,7 +38,7 @@
    }
    ```
 
-2. 值放在 `MiteMiteApp` (Q_PROPERTY + `settingsChanged`, 键名用 `<组>/<项>`), 或已有的 `enhanceFor` / `audioFxFor` / `pictureFor` 这类按视频种类记的接口.
+2. 值放在 `MiteMiteApp` (Q_PROPERTY + `settingsChanged`, 键名用 `<组>/<项>`), 画质增强 / 补帧 / 音效这类按视频种类记的值用 `effectFor(kind, setting)` / `setEffectFor(kind, setting, value)` / `effectLastOn(kind, setting)` (变更发 `effectChanged`; 旧的 `enhanceFor` / `audioFxFor` / `pictureFor` 已并进这三个并删掉), 硬解用全局 `hwdec`.
 3. 想从别处直接跳到这一组: `win.openSettings("补帧")`.
 4. 截图: `qml/Shots.qml` 的 `list()` 加 `{ name: "settings-xxx" }`, `prepare` 里 `win.openSettings("<title>")`.
 
