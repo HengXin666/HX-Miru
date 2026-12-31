@@ -1,19 +1,24 @@
 #include "ProgressStore.h"
 
-#include "MpvCore.h"
+#include "MpvConfig.h"
 
-#include <QDir>
 #include <QFileInfo>
-#include <QJsonDocument>
-#include <QJsonObject>
-#include <QSaveFile>
 
 #include <algorithm>
 
 namespace mitemite {
 
+using hxui::update::StateFile;
+
+namespace {
+
+constexpr int kSchema = 1;
+
+} // namespace
+
 ProgressStore::ProgressStore(const QString &stateDir)
-    : m_file((stateDir.isEmpty() ? mitemiteStateDir() : stateDir) + QStringLiteral("/progress.json"))
+    : m_state((stateDir.isEmpty() ? mitemiteStateDir() : stateDir) + QStringLiteral("/progress.json"), kSchema,
+              {QStringLiteral("files")}, QStringLiteral("version"))
 {
     reload();
 }
@@ -21,11 +26,14 @@ ProgressStore::ProgressStore(const QString &stateDir)
 void ProgressStore::reload()
 {
     m_items.clear();
-    QFile file(m_file);
-    if (!file.open(QIODevice::ReadOnly))
-        return;
-    const QJsonObject root = QJsonDocument::fromJson(file.readAll()).object().value(QStringLiteral("files")).toObject();
-    for (auto it = root.begin(); it != root.end(); ++it) {
+    // a broken file is moved aside by load(), so the next save starts over without overwriting it
+    const StateFile::Loaded loaded = m_state.load();
+    m_readOnly = loaded.status == StateFile::Status::Newer;
+    if (m_readOnly)
+        qWarning("[progress] %s has version %d, newer than this build's %d; read-only", qPrintable(filePath()),
+                 loaded.version, kSchema);
+    m_files = loaded.data.value(QStringLiteral("files")).toObject();
+    for (auto it = m_files.constBegin(); it != m_files.constEnd(); ++it) {
         const QJsonObject o = it.value().toObject();
         m_items.insert(
             it.key(),
@@ -35,21 +43,25 @@ void ProgressStore::reload()
     }
 }
 
-bool ProgressStore::save() const
+bool ProgressStore::save()
 {
-    QJsonObject files;
-    for (auto it = m_items.begin(); it != m_items.end(); ++it)
-        files.insert(it.key(), QJsonObject{{QStringLiteral("position"), it->position},
-                                           {QStringLiteral("duration"), it->duration},
-                                           {QStringLiteral("finished"), it->finished},
-                                           {QStringLiteral("updated"), it->updated.toString(Qt::ISODate)}});
-    QDir().mkpath(QFileInfo(m_file).absolutePath());
-    QSaveFile file(m_file);
-    if (!file.open(QIODevice::WriteOnly))
+    if (m_readOnly)
         return false;
-    file.write(QJsonDocument(QJsonObject{{QStringLiteral("version"), 1}, {QStringLiteral("files"), files}})
-                   .toJson(QJsonDocument::Compact));
-    return file.commit();
+    QJsonObject files;
+    for (auto it = m_items.cbegin(); it != m_items.cend(); ++it) {
+        QJsonObject o = m_files.value(it.key()).toObject();
+        o.insert(QStringLiteral("position"), it->position);
+        o.insert(QStringLiteral("duration"), it->duration);
+        o.insert(QStringLiteral("finished"), it->finished);
+        o.insert(QStringLiteral("updated"), it->updated.toString(Qt::ISODate));
+        files.insert(it.key(), o);
+    }
+    m_files = files;
+    if (!m_state.save(QJsonObject{{QStringLiteral("files"), files}})) {
+        qWarning("[progress] %s", qPrintable(m_state.error()));
+        return false;
+    }
+    return true;
 }
 
 WatchProgress ProgressStore::get(const QString &path) const

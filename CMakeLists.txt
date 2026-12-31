@@ -23,10 +23,14 @@ if(MITEMITE_BUILD_TESTS)
     enable_testing()
 endif()
 
+# mitemitecore links HxUi::UpdateCore (versioned state files); without the app only that library is built
+if(NOT MITEMITE_BUILD_APP)
+    set(HXUI_UPDATE_CORE_ONLY ON)
+endif()
+include(cmake/HxUiQt.cmake)
 add_subdirectory(src/core)
 
 if(MITEMITE_BUILD_APP)
-    include(cmake/HxUiQt.cmake)
     add_subdirectory(src/ui)
 endif()
 

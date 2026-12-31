@@ -2,16 +2,27 @@
 
 #include "DirScan.h"
 
+#include "update/state_file.h"
+
 #include <QDateTime>
 #include <QDir>
 #include <QFileInfo>
 #include <QJsonArray>
-#include <QJsonDocument>
 #include <QJsonObject>
-#include <QSaveFile>
 
 namespace mitemite {
 namespace {
+
+using hxui::update::StateFile;
+
+constexpr int kJournalSchema = 1;
+
+StateFile journalFile(const QString &path)
+{
+    return StateFile(path, kJournalSchema,
+                     {QStringLiteral("created"), QStringLiteral("createdDirs"), QStringLiteral("moves")},
+                     QStringLiteral("version"));
+}
 
 QString journalPath(const QString &dir)
 {
@@ -31,22 +42,28 @@ QString readableJournalPath(const QString &dir)
                                                                                    : legacyJournalPath(dir);
 }
 
-bool writeJournal(const QString &dir, const QList<MoveOp> &ops, const QStringList &createdDirs)
+// A journal of a newer build is kept and not replaced; a broken one is moved aside first
+bool writeJournal(const QString &dir, const QList<MoveOp> &ops, const QStringList &createdDirs, QString *error)
 {
+    StateFile file = journalFile(journalPath(dir));
+    if (file.load().status == StateFile::Status::Newer) {
+        if (error)
+            *error = QStringLiteral("%1 was written by a newer HX-MiteMite; undo it there first").arg(file.path());
+        return false;
+    }
     QJsonArray moves;
     const QDir base(dir);
     for (const MoveOp &op : ops)
         moves.append(QJsonObject{{QStringLiteral("from"), base.relativeFilePath(op.from)},
                                  {QStringLiteral("to"), base.relativeFilePath(op.to)}});
-    const QJsonObject root{{QStringLiteral("version"), 1},
-                           {QStringLiteral("created"), QDateTime::currentDateTimeUtc().toString(Qt::ISODate)},
+    const QJsonObject root{{QStringLiteral("created"), QDateTime::currentDateTimeUtc().toString(Qt::ISODate)},
                            {QStringLiteral("createdDirs"), QJsonArray::fromStringList(createdDirs)},
                            {QStringLiteral("moves"), moves}};
-    QSaveFile file(journalPath(dir));
-    if (!file.open(QIODevice::WriteOnly))
-        return false;
-    file.write(QJsonDocument(root).toJson(QJsonDocument::Indented));
-    return file.commit();
+    if (file.save(root))
+        return true;
+    if (error)
+        *error = file.error();
+    return false;
 }
 
 } // namespace
@@ -116,11 +133,8 @@ int Classifier::apply(const QString &dir, const QList<MoveOp> &ops, QString *err
         }
     }
     // The journal is written first so an interrupted run can still be undone
-    if (!writeJournal(dir, ops, createdDirs)) {
-        if (error)
-            *error = QStringLiteral("cannot write ") + journalPath(dir);
+    if (!writeJournal(dir, ops, createdDirs, error))
         return 0;
-    }
     QList<MoveOp> done;
     for (const MoveOp &op : ops) {
         // rename() replaces on POSIX, so check again right before moving
@@ -131,21 +145,37 @@ int Classifier::apply(const QString &dir, const QList<MoveOp> &ops, QString *err
         }
         done.push_back(op);
     }
-    writeJournal(dir, done, createdDirs);
+    writeJournal(dir, done, createdDirs, nullptr);
     return int(done.size());
 }
 
 int Classifier::undo(const QString &dir, QString *error)
 {
     const QString journal = readableJournalPath(dir);
-    QFile file(journal);
-    if (!file.open(QIODevice::ReadOnly)) {
+    StateFile file = journalFile(journal);
+    const StateFile::Loaded loaded = file.load();
+    // only a journal this build understands is acted on and removed; a broken one stays as .corrupt-<time>
+    QString refused;
+    switch (loaded.status) {
+    case StateFile::Status::Missing:
+        refused = QStringLiteral("nothing to undo");
+        break;
+    case StateFile::Status::Corrupt:
+        refused = QStringLiteral("%1 is unreadable (%2); kept as %3").arg(journal, loaded.error, loaded.backupPath);
+        break;
+    case StateFile::Status::Newer:
+        refused = QStringLiteral("%1 was written by a newer HX-MiteMite; undo it there").arg(journal);
+        break;
+    case StateFile::Status::Ok:
+    case StateFile::Status::Older:
+        break;
+    }
+    if (!refused.isEmpty()) {
         if (error)
-            *error = QStringLiteral("nothing to undo");
+            *error = refused;
         return 0;
     }
-    const QJsonObject root = QJsonDocument::fromJson(file.readAll()).object();
-    file.close();
+    const QJsonObject &root = loaded.data;
     const QDir base(dir);
     int restored = 0;
     const QJsonArray moves = root.value(QStringLiteral("moves")).toArray();

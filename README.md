@@ -95,26 +95,18 @@
 
 ## 快速开始
 
-AppImage (CI 的 appimage 产物, 或 `packaging/build-appimage.sh` 打出的 `dist/HX-MiteMite-*.AppImage`):
+安装和更新都只装 CI 产物, 本机不编译. CI 每次合入 main 都发 Release `v<版本>-r<提交数>`; 安装由 HX-UI-Qt 的共享脚本 `hx-appimage-install.sh` (随 Release 一起发) 做: 校验 SHA256, 先跑 `--self-test`, 切换 `~/Apps/HX-MiteMite.AppImage` 软链, 本应用换下的版本在 `~/Apps/.old` 留最新 3 份 (别的应用的不动); 新版两次启动都没出窗口, 下一次启动就自动回到上一版. 细节见 `docs/UPGRADE.md`
 
 ```sh
-packaging/install-appimage.sh HX-MiteMite-0.1.0-x86_64.AppImage  # 放到 ~/Apps/HX-MiteMite.AppImage, 加开始菜单项和图标
+packaging/install-appimage.sh            # 首次: 装最新 Release, 加开始菜单项和图标, 设为图片和视频的默认打开方式
+packaging/install-appimage.sh dist/      # 或装本地的 release 目录 (build-appimage.sh 的 dist/, 或解压的 CI appimage 产物)
+curl -fsSL https://github.com/HengXin666/HX-MiteMite/releases/latest/download/update.sh | bash   # 更新; --check 只看版本
+packaging/update.sh rollback             # 回到上一版
 ```
 
-更新到最新 main (CI 每次合入 main 都发 Release `v<版本>-r<提交数>`, 本机只下载不构建; 校验 SHA256 后切换 `~/Apps/HX-MiteMite.AppImage` 软链, 旧版留在 `~/Apps/.old`):
+开发构建 (只在开发机或 CI): `cmake -S . -B build -G Ninja && cmake --build build && ctest --test-dir build`
 
-```sh
-curl -fsSL https://github.com/HengXin666/HX-MiteMite/releases/latest/download/update.sh | bash   # --check 只看版本
-```
-
-从源码构建:
-
-```sh
-packaging/install.sh            # 构建并装到 ~/.local
-packaging/install.sh --default  # 同时设为图片和视频的默认打开方式
-```
-
-两种装法都经 `packaging/default-apps.sh` 设默认程序: 每个类型连同它的别名一起写进 `~/.config/mimeapps.list` (KDE 双击按规范类型排名, 别名键留着别的程序就可能被抢走), 原值记在 `~/.config/hx-mitemite/default-apps.before` (旧名 HX-Miru 留下的 `~/.config/hx-miru/default-apps.before` 和指向 hx-miru.desktop 的键会一并接管); 撤销用 `packaging/default-apps.sh restore ~/.local/share/applications/hx-mitemite.desktop` (或 `install-appimage.sh --restore-default-apps`). Krita, GIMP, Photoshop 的工程文件仍归各自的编辑器
+`install-appimage.sh` 经 `packaging/default-apps.sh` 设默认程序: 每个类型连同它的别名一起写进 `~/.config/mimeapps.list` (KDE 双击按规范类型排名, 别名键留着别的程序就可能被抢走), 原值记在 `~/.config/hx-mitemite/default-apps.before` (旧名 HX-Miru 留下的 `~/.config/hx-miru/default-apps.before` 和指向 hx-miru.desktop 的键会一并接管); 撤销用 `packaging/default-apps.sh restore ~/.local/share/applications/hx-mitemite.desktop` (或 `install-appimage.sh --restore-default-apps`). Krita, GIMP, Photoshop 的工程文件仍归各自的编辑器
 
 依赖: Qt 6.8+, libmpv, libvips, ffmpeg (视频缩略图); 界面组件来自 HX-UI-Qt (CMake 按 tag 拉取)
 

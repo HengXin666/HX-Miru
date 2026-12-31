@@ -34,6 +34,8 @@ hxui_link(hx-mitemite)
 
 include(GNUInstallDirs)
 install(TARGETS hx-mitemite RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+# the shared AppImage installer of the pinned HX-UI-Qt; build-appimage.sh puts it beside the AppImage for the Release
+install(PROGRAMS ${HXUI_APPIMAGE_INSTALL_SCRIPT} DESTINATION ${CMAKE_INSTALL_DATADIR}/hx)
 install(DIRECTORY ${PROJECT_SOURCE_DIR}/third_party/shaders/ DESTINATION ${CMAKE_INSTALL_DATADIR}/hx-mitemite/shaders)
 install(DIRECTORY ${PROJECT_SOURCE_DIR}/third_party/sofa/ DESTINATION ${CMAKE_INSTALL_DATADIR}/hx-mitemite/sofa)
 install(FILES ${PROJECT_SOURCE_DIR}/vs/interpolate.vpy DESTINATION ${CMAKE_INSTALL_DATADIR}/hx-mitemite/vs)

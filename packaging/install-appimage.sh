@@ -1,24 +1,18 @@
 #!/usr/bin/env bash
-# Installs a HX-MiteMite AppImage for the current user. Idempotent; each file is written beside its target and renamed
-# over it, so a crash never leaves a half-written one.
-#   ~/Apps/HX-MiteMite.AppImage                                       the AppImage
-#   ~/.local/share/icons/hicolor/scalable/apps/hx-mitemite.svg        icon, from the AppImage (fallback: packaging/)
-#   ~/.local/share/icons/hicolor/256x256/apps/hx-mitemite.png         when the AppImage carries one
-#   ~/.local/share/applications/hx-mitemite.desktop                   the AppImage's entry, Exec= the AppImage
-# Then refreshes the desktop database and KDE's menu cache, and makes HX-MiteMite the default app for every image and
-# video type its entry lists through default-apps.sh, which records the previous defaults for --restore-default-apps.
-# What an install under the earlier name HX-Miru left (AppImage, hx-miru.desktop, icons, its defaults and their backup)
-# moves over
-# Usage: packaging/install-appimage.sh [--no-default-apps] [HX-MiteMite-<ver>-x86_64.AppImage]
-#          (default: newest HX-MiteMite-*.AppImage in the current directory, then in dist/)
+# Installs HX-MiteMite for the current user from a CI build; nothing is compiled here. The AppImage goes in through
+# packaging/update.sh (HX-UI-Qt's hx-appimage-install.sh: checksum, self test, ~/Apps/HX-MiteMite.AppImage symlink,
+# previous builds in ~/Apps/.old, swap record, menu entry and icons). Then what an install under the earlier name
+# HX-Miru left (hx-miru.desktop, icons, its defaults and their backup) moves over, and HX-MiteMite becomes the default
+# app for every image and video type its entry lists through default-apps.sh, which records the previous defaults for
+# --restore-default-apps. Idempotent
+# Usage: packaging/install-appimage.sh [--no-default-apps] [--tag v<version> | DIR]
+#          DIR: a release directory with HX-MiteMite-<ver>-x86_64.AppImage, hx-appimage-install.sh and SHA256SUMS
+#          (dist/ after packaging/build-appimage.sh, or the unpacked CI appimage artifact); default the newest Release
 #        packaging/install-appimage.sh --restore-default-apps   puts the recorded defaults back and exits
 # Environment: APPS_DIR (default ~/Apps)
 set -euo pipefail
 
 HERE="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-ROOT="$(cd -- "${HERE}/.." && pwd)"
-APPS_DIR="${APPS_DIR:-${HOME}/Apps}"
-DEST="${APPS_DIR}/HX-MiteMite.AppImage"
 DATA_HOME="${XDG_DATA_HOME:-${HOME}/.local/share}"
 ICONS="${DATA_HOME}/icons/hicolor"
 DESKTOP_DEST="${DATA_HOME}/applications/hx-mitemite.desktop"
@@ -27,25 +21,11 @@ MIMEAPPS="${CONFIG_HOME}/mimeapps.list"
 DEFAULTS_BACKUP="${CONFIG_HOME}/hx-mitemite/default-apps.before"
 
 # what the app was installed as before it was renamed to HX-MiteMite
-LEGACY_DEST="${APPS_DIR}/HX-Miru.AppImage"
 LEGACY_DESKTOP="${DATA_HOME}/applications/hx-miru.desktop"
 LEGACY_BACKUP="${CONFIG_HOME}/hx-miru/default-apps.before"
 
 log() { printf '\033[1m==> %s\033[0m\n' "$*"; }
 die() { echo "error: $*" >&2; exit 1; }
-
-newest() { # newest existing file among the arguments, or nothing
-    local f best=""
-    for f in "$@"; do [[ -f "${f}" && ( -z "${best}" || "${f}" -nt "${best}" ) ]] && best="${f}"; done
-    printf '%s' "${best}"
-}
-
-# put <src> <dest> <mode>: copy beside dest, then rename over it
-put() {
-    mkdir -p "$(dirname -- "$2")"
-    install -m "$3" "$1" "$2.new"
-    mv -f "$2.new" "$2"
-}
 
 # HX-Miru's defaults backup moves to the new config dir; mimeapps.list entries naming hx-miru.desktop name
 # hx-mitemite.desktop instead. Idempotent
@@ -62,83 +42,31 @@ migrate_legacy_defaults() {
 }
 
 default_apps=1
-src=""
-for arg in "$@"; do
-    case "${arg}" in
+update_args=()
+while (($#)); do
+    case "$1" in
         --no-default-apps) default_apps=0 ;;
         --restore-default-apps) migrate_legacy_defaults; exec "${HERE}/default-apps.sh" restore "${DESKTOP_DEST}" ;;
-        -h|--help) sed -n '2,15p' "${BASH_SOURCE[0]}"; exit 0 ;;
-        -*) die "unknown option ${arg}" ;;
-        *) src="${arg}" ;;
+        --tag) update_args+=(--tag "${2:?--tag needs a tag}"); shift ;;
+        -h | --help) sed -n '2,13p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        -*) die "unknown option $1" ;;
+        *) [[ -d "$1" ]] || die "$1 is not a release directory"
+           MITEMITE_RELEASE_BASE="file://$(cd -- "$1" && pwd)"; export MITEMITE_RELEASE_BASE ;;
     esac
+    shift
 done
-if [[ -z "${src}" ]]; then
-    src="$(newest ./HX-MiteMite-*.AppImage)"
-    [[ -n "${src}" ]] || src="$(newest "${ROOT}"/dist/HX-MiteMite-*.AppImage)"
-    [[ -n "${src}" ]] || die "no HX-MiteMite-*.AppImage here or in dist/; pass its path"
-fi
-[[ -f "${src}" ]] || die "${src}: no such file"
-# type 2 AppImages carry "AI\x02" at offset 8
-[[ "$(od -An -c -j8 -N3 "${src}" | tr -d ' ')" == 'AI002' ]] || die "${src} is not a type 2 AppImage"
-src="$(readlink -f "${src}")"
 
-log "AppImage -> ${DEST}"
-if [[ "${src}" != "$(readlink -f "${DEST}" 2>/dev/null || true)" ]]; then
-    put "${src}" "${DEST}" 0755
-fi
-chmod 0755 "${DEST}"
-
-# pull files out of the AppImage without FUSE (the runtime's --appimage-extract takes a glob)
-tmp="$(mktemp -d)"
-trap 'rm -rf "${tmp}"' EXIT
-(cd "${tmp}" && "${DEST}" --appimage-extract 'usr/share/*' >/dev/null 2>&1) || true
-ext="${tmp}/squashfs-root/usr/share"
-
-log "icons -> ${ICONS}"
-icon="${ext}/icons/hicolor/scalable/apps/hx-mitemite.svg"
-[[ -f "${icon}" ]] || icon="${ROOT}/packaging/hx-mitemite.svg"
-[[ -f "${icon}" ]] || die "no icon in the AppImage and no packaging/hx-mitemite.svg next to this script"
-put "${icon}" "${ICONS}/scalable/apps/hx-mitemite.svg" 0644
-if [[ -f "${ext}/icons/hicolor/256x256/apps/hx-mitemite.png" ]]; then
-    put "${ext}/icons/hicolor/256x256/apps/hx-mitemite.png" "${ICONS}/256x256/apps/hx-mitemite.png" 0644
-fi
-
-log "desktop entry -> ${DESKTOP_DEST}"
-entry="${ext}/applications/hx-mitemite.desktop"
-[[ -f "${entry}" ]] || entry="${ROOT}/packaging/hx-mitemite.desktop"
-[[ -f "${entry}" ]] || die "no hx-mitemite.desktop in the AppImage and none next to this script"
-# the entry keeps its MimeType, so Open With lists HX-MiteMite for images and videos
-awk -v dest="${DEST}" '
-    /^Exec=/ { print "Exec=" dest " %f"; next }
-    /^TryExec=/ { print "TryExec=" dest; next }
-    /^X-AppImage-/ { next }
-    { print }' "${entry}" > "${tmp}/hx-mitemite.desktop"
-grep -qx "Exec=${DEST} %f" "${tmp}/hx-mitemite.desktop" || die "could not set Exec in ${entry}"
-put "${tmp}/hx-mitemite.desktop" "${DESKTOP_DEST}" 0644
-
-log "removing what HX-Miru left"
-rm -f "${LEGACY_DESKTOP}" "${ICONS}/scalable/apps/hx-miru.svg" "${ICONS}/256x256/apps/hx-miru.png"
-[[ "$(readlink -f "${LEGACY_DEST}" 2>/dev/null || true)" == "$(readlink -f "${DEST}")" ]] || rm -f "${LEGACY_DEST}"
-migrate_legacy_defaults
-
+"${HERE}/update.sh" "${update_args[@]}"
+[[ -f "${DESKTOP_DEST}" ]] || die "the AppImage brought no ${DESKTOP_DEST##*/}"
 if command -v desktop-file-validate >/dev/null; then
     desktop-file-validate "${DESKTOP_DEST}" || die "${DESKTOP_DEST} does not validate"
 fi
-if command -v update-desktop-database >/dev/null; then
-    update-desktop-database -q "$(dirname -- "${DESKTOP_DEST}")" || true
-fi
-if command -v gtk-update-icon-cache >/dev/null && [[ -f "${ICONS}/index.theme" ]]; then
-    gtk-update-icon-cache -q -t "${ICONS}" || true
-fi
-for k in kbuildsycoca6 kbuildsycoca5; do
-    if command -v "${k}" >/dev/null; then
-        log "${k}"
-        "${k}" >/dev/null 2>&1 || echo "warning: ${k} failed; the menu updates at the next login" >&2
-        break
-    fi
-done
+
+log "removing what HX-Miru left"
+rm -f "${LEGACY_DESKTOP}" "${ICONS}/scalable/apps/hx-miru.svg" "${ICONS}/256x256/apps/hx-miru.png"
+migrate_legacy_defaults
+
 if [[ ${default_apps} == 1 ]]; then
     log "default app for images and videos"
     "${HERE}/default-apps.sh" set "${DESKTOP_DEST}"
 fi
-echo "installed ${DEST} ($(cat "${ext}/hx-mitemite-bundle.txt" 2>/dev/null || echo 'version unknown'))"

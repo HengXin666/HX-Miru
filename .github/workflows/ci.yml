@@ -35,6 +35,9 @@ jobs:
         env:
           QT_QPA_PLATFORM: offscreen
 
+      - name: update.sh with the pinned HX-UI-Qt installer
+        run: packaging/tests/update-test.sh build/_deps/hxuiqt-src/packaging/hx-appimage-install.sh
+
   # packaging/default-apps.sh against KDE's own resolver (KApplicationTrader over a fresh ksycoca); Ubuntu 24.04 has
   # no KF6, Debian trixie does
   default-apps:

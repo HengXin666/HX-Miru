@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Builds dist/HX-MiteMite-<version>-<arch>.AppImage and dist/SHA256SUMS: hx-mitemite (Release) with its Qt deployed by
+# Builds dist/HX-MiteMite-<version>-<arch>.AppImage, dist/SHA256SUMS and dist/hx-appimage-install.sh (HX-UI-Qt's
+# installer; dist/ is then a release directory): hx-mitemite (Release) with its Qt deployed by
 # linuxdeploy + linuxdeploy-plugin-qt (Quick, Dialogs, wayland/xcb/offscreen platforms), the wayland shell and EGL
 # integrations copied by hand, libmpv and libvips with their runtime libraries, the libvips loader modules (HEIF,
 # JPEG XL) and the libheif decoder plugins they need, packed by appimagetool. With MITEMITE_DEPS_PREFIX (the output of
@@ -162,7 +163,8 @@ verify_appdir() {
         usr/qml/QtQuick/Dialogs usr/qml/QtQuick/Layouts usr/share/applications/hx-mitemite.desktop \
         usr/share/icons/hicolor/scalable/apps/hx-mitemite.svg usr/share/hx-mitemite/shaders/Anime4K_Upscale_CNN_x2_M.glsl \
         usr/share/hx-mitemite/shaders/FSRCNNX_x2_8-0-4-1.glsl usr/share/hx-mitemite/shaders/Anime4K_Restore_CNN_VL.glsl \
-        usr/share/hx-mitemite/vs/interpolate.vpy usr/share/hx-mitemite/sofa/sadie2-d1-horizontal.sofa; do
+        usr/share/hx-mitemite/vs/interpolate.vpy usr/share/hx-mitemite/sofa/sadie2-d1-horizontal.sofa \
+        usr/share/hx/hx-appimage-install.sh; do
         if [[ ! -e "${APPDIR}/${f}" ]]; then echo "missing: ${f}" >&2; missing=1; fi
     done
     if [[ -n "${MITEMITE_DEPS_PREFIX:-}" ]]; then
@@ -296,7 +298,9 @@ main() {
     log "appimagetool -> ${OUTPUT_NAME}"
     APPIMAGE_EXTRACT_AND_RUN=1 ARCH="${ARCH}" "${ait}" --no-appstream "${APPDIR}" "${BUILD_DIR}/${OUTPUT_NAME}"
     mv -f "${BUILD_DIR}/${OUTPUT_NAME}" "${DIST_DIR}/${OUTPUT_NAME}"
-    (cd "${DIST_DIR}" && sha256sum "${OUTPUT_NAME}" > SHA256SUMS)
+    # dist/ is then a release directory packaging/update.sh installs from (MITEMITE_RELEASE_BASE=file://...)
+    install -m 0755 "${APPDIR}/usr/share/hx/hx-appimage-install.sh" "${DIST_DIR}/hx-appimage-install.sh"
+    (cd "${DIST_DIR}" && sha256sum "${OUTPUT_NAME}" hx-appimage-install.sh > SHA256SUMS)
     log "done: ${DIST_DIR}/${OUTPUT_NAME}"
     cat "${DIST_DIR}/SHA256SUMS"
 }
