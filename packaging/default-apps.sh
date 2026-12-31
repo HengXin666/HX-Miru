@@ -11,6 +11,8 @@
 #   [Added Associations]    the listed name and its canonical name                                   <entry> first
 #   [Removed Associations]  <entry> taken out of every key of that type
 # then refreshes KDE's ksycoca. Aliases come from shared-mime-info's mime/aliases in the XDG data dirs.
+# HX-MiteMite was called HX-Miru: for hx-mitemite.desktop both actions first take over what hx-miru.desktop left, its
+# record in ~/.config/hx-miru/default-apps.before and the keys of mimeapps.list naming it.
 set -euo pipefail
 
 die() { echo "error: $*" >&2; exit 1; }
@@ -24,6 +26,8 @@ backup="${config_home}/${id%.desktop}/default-apps.before"
 DEF='Default Applications'
 ADD='Added Associations'
 REM='Removed Associations'
+legacy_id=""
+[[ ${id} == hx-mitemite.desktop ]] && legacy_id=hx-miru.desktop
 
 # rewrite <ops-file>: applies ops to mimeapps.list in one pass, keeping every other line as it is.
 # Each op is "<section>\t<key>\t<op>\t<value>", op one of
@@ -115,12 +119,49 @@ rewrite() {
     if cmp -s "${tmp}" "${list}"; then rm -f "${tmp}"; else mv -f "${tmp}" "${list}"; fi
 }
 
+# the record under the old name becomes this one's (when both exist, the old record's keys win: it saw the values
+# first); mimeapps.list keys naming the old id name this one instead
+take_over_legacy() {
+    [[ -n "${legacy_id}" ]] || return 0
+    local old="${config_home}/${legacy_id%.desktop}/default-apps.before"
+    if [[ -f "${old}" ]]; then
+        mkdir -p "$(dirname -- "${backup}")"
+        if [[ -f "${backup}" ]]; then
+            awk 'function k(l) { return index(l, "=") ? substr(l, 1, index(l, "=")) : l }
+                 FILENAME == ARGV[1] { seen[k($0)] = 1; print; next }
+                 !(k($0) in seen) { print }' "${old}" "${backup}" > "${backup}.new"
+            mv -f "${backup}.new" "${backup}"
+            rm -f "${old}"
+        else
+            mv -f "${old}" "${backup}"
+        fi
+        rmdir "$(dirname -- "${old}")" 2>/dev/null || true
+    fi
+    [[ -f "${list}" ]] && grep -qF "${legacy_id}" "${list}" || return 0
+    awk -v old="${legacy_id}" -v id="${id}" '
+        /^\[.*\]$/ || index($0, "=") <= 1 { print; next }
+        {
+            k = substr($0, 1, index($0, "=")); v = substr($0, length(k) + 1)
+            n = split(v, parts, ";"); out = ""; delete had
+            for (i = 1; i <= n; i++) {
+                p = parts[i] == old ? id : parts[i]
+                if (p == "" || (p in had)) continue
+                had[p] = 1; out = out (out == "" ? "" : ";") p
+            }
+            if (v ~ /;$/) out = out ";"
+            print k out
+        }' "${list}" > "${list}.new"
+    mv -f "${list}.new" "${list}"
+}
+
 refresh_ksycoca() {
     local k
     for k in kbuildsycoca6 kbuildsycoca5; do
         if command -v "${k}" >/dev/null; then "${k}" >/dev/null 2>&1 || echo "warning: ${k} failed" >&2; return; fi
     done
 }
+
+take_over_legacy
 
 if [[ ${action} == restore ]]; then
     [[ -f "${backup}" ]] || die "nothing recorded in ${backup}; defaults were never changed"
