@@ -5,6 +5,7 @@
 #include "EffectStatus.h"
 #include "Interpolation.h"
 #include "MpvConfig.h"
+#include "PlaybackBadges.h"
 #include "VideoEnhance.h"
 
 #include <QHash>
@@ -112,6 +113,9 @@ public:
     QString interpolationInfo() const { return m_interpInfo; } // what runs, or why it does not
     // 补帧, 画质增强, 硬解, 音效 as mpv runs them now (vf, glsl-shaders, hwdec-current, af read back)
     QList<effects::Status> effects() const { return m_effects; }
+    // 画质横幅: what this file brings (杜比视界, HDR, 4K, high frame rate) and what the player adds right now
+    badges::Signal playbackSignal() const { return m_effective; }
+    QVariantMap qualityBanner() const { return m_banner; }
 
 signals:
     void pathChanged();
@@ -134,6 +138,7 @@ signals:
     void effectsChanged();
     // the governor stepped 补帧 down (or turned it off) by itself; message is for the OSD
     void interpolationFellBack(const QString &message);
+    void qualityBannerChanged();
     void fileLoaded();
     void endFile(const QString &reason);
     void errorOccurred(const QString &message);
@@ -153,6 +158,7 @@ private:
     void sampleInterpolation();
     void stepDownInterpolation(const QString &reason);
     void updateEffects();
+    void updateBanner();
 
     std::shared_ptr<mpv_handle> m_handle;
     std::atomic_bool m_wakeupQueued{false};
@@ -199,6 +205,10 @@ private:
     QString m_interpModel; // label of the model the running rung uses
     effects::Readback m_readback;
     QList<effects::Status> m_effects;
+    bool m_headless = false;
+    badges::Signal m_signal;    // as mpv reported it
+    badges::Signal m_effective; // with what the player adds and what the screen gets
+    QVariantMap m_banner;
 };
 
 } // namespace mitemite

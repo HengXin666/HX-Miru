@@ -42,6 +42,8 @@ class MiteMiteApp : public QObject
     Q_PROPERTY(QString hwdec READ hwdec WRITE setHwdec NOTIFY settingsChanged)
     // the build carries the RIFE filter (libmpv with VapourSynth and the bundled script)
     Q_PROPERTY(bool interpolationBuilt READ interpolationBuilt CONSTANT)
+    // 画质横幅 (杜比视界 / HDR / 4K / 高帧率 ...) when a video opens
+    Q_PROPERTY(bool qualityBanner READ qualityBanner WRITE setQualityBanner NOTIFY settingsChanged)
 
 public:
     explicit MiteMiteApp(const StartOptions &options, QObject *parent = nullptr);
@@ -87,6 +89,8 @@ public:
     // The settings page's groups: every SettingsGroup*.qml of this QML module, as qrc URLs, sorted by name.
     // Adding a group is adding such a file; it carries its own title, icon and order (see SettingsSection.qml)
     Q_INVOKABLE QStringList settingsGroupFiles() const;
+    bool qualityBanner() const;
+    void setQualityBanner(bool on);
 
     // {name, dir, size, sizeText, modified, exists, isDir, isVideo, isImage}
     Q_INVOKABLE QVariantMap fileInfo(const QString &path) const;

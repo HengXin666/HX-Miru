@@ -104,6 +104,32 @@ private slots:
         QCOMPARE(core.path(), m_video);
     }
 
+    // 画质横幅 reads what mpv decodes: an HDR10-tagged 4K 60 fps clip announces itself, a tiny SDR one does not
+    void qualityBannerFromVideoParams()
+    {
+        if (m_video.isEmpty())
+            QSKIP("ffmpeg not available to make a test video");
+        const QString hdr = m_tmp.filePath("hdr10-4k60.mkv");
+        QProcess ff;
+        ff.start("ffmpeg", {"-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=size=3840x2160:rate=60:duration=0.5",
+                            "-vf", "setparams=color_trc=smpte2084:color_primaries=bt2020:colorspace=bt2020nc",
+                            "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p10le", hdr});
+        QVERIFY(ff.waitForFinished(60000) && ff.exitCode() == 0);
+
+        mitemite::MpvCore core(headless());
+        QSignalSpy changed(&core, &mitemite::MpvCore::qualityBannerChanged);
+        core.load(hdr);
+        QTRY_COMPARE_WITH_TIMEOUT(core.qualityBanner().value("headline").toString(), QString("HDR10"), 10000);
+        QCOMPARE(core.qualityBanner().value("tier").toString(), QString("hdr"));
+        QCOMPARE(core.qualityBanner().value("tags").toStringList(), (QStringList{"4K", "60 帧"}));
+        QCOMPARE(core.playbackSignal().primaries, QString("bt.2020"));
+        QVERIFY(changed.count() >= 1);
+
+        core.load(m_video);
+        QTRY_COMPARE_WITH_TIMEOUT(core.playbackSignal().size, QSize(64, 48), 10000);
+        QVERIFY(core.qualityBanner().isEmpty());
+    }
+
     void externalAssTrack()
     {
         if (m_video.isEmpty())

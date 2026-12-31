@@ -22,6 +22,7 @@ add_library(mitemitecore STATIC
     MpvItem.cpp MpvItem.h
     MpvNode.cpp MpvNode.h
     NaturalSort.cpp NaturalSort.h
+    PlaybackBadges.cpp PlaybackBadges.h
     ProgressStore.cpp ProgressStore.h
     SeekPreview.cpp SeekPreview.h
     Thumbnailer.cpp Thumbnailer.h

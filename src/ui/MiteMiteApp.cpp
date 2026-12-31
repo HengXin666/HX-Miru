@@ -303,6 +303,17 @@ QStringList MiteMiteApp::settingsGroupFiles() const
     return urls;
 }
 
+bool MiteMiteApp::qualityBanner() const
+{
+    return m_settings.value(QStringLiteral("player/qualityBanner"), true).toBool();
+}
+
+void MiteMiteApp::setQualityBanner(bool on)
+{
+    m_settings.setValue(QStringLiteral("player/qualityBanner"), on);
+    emit settingsChanged();
+}
+
 QVariantMap MiteMiteApp::fileInfo(const QString &path) const
 {
     const QFileInfo fi(path);
