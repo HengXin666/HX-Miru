@@ -25,11 +25,6 @@ command -v update-desktop-database >/dev/null && update-desktop-database "$apps"
 command -v gtk-update-icon-cache >/dev/null && gtk-update-icon-cache -q -t "$prefix/share/icons/hicolor" || true
 
 if [[ $make_default == 1 ]]; then
-    # every MimeType the desktop file lists except directories, which stay with the file manager
-    types=$(sed -n 's/^MimeType=//p' "$apps/hx-mitemite.desktop" | tr ';' '\n' | grep -v '^inode/' | grep -v '^$')
-    for t in $types; do
-        xdg-mime default hx-mitemite.desktop "$t"
-    done
-    echo "hx-mitemite is now the default for $(echo "$types" | wc -l) types"
+    "$here/packaging/default-apps.sh" set "$apps/hx-mitemite.desktop"
 fi
 echo "installed: $prefix/bin/hx-mitemite"
