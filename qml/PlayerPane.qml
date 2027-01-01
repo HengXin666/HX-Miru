@@ -19,6 +19,7 @@
 import QtQuick
 import QtQuick.Dialogs
 import QtQuick.Window
+import QtCore
 import HxUi
 import HxMiteMite.Core
 import HxMiteMite.App
@@ -44,7 +45,7 @@ FocusScope {
     property alias tracks: playerTracks
     property bool holdWhilePaused: true // controls stay while paused; the clean-picture shot turns it off
     property bool shotHold: App.shooting
-    property bool autoNext: true
+    readonly property bool autoNext: App.autoNext // 播放完毕, remembered
     property bool upNextDismissed: false
     // until the file is in: what the user asked for meanwhile (Space while loading), applied once it loads
     property bool loading: false
@@ -164,7 +165,22 @@ FocusScope {
     function screenshot() {
         const file = App.newScreenshotPath(fileName);
         mpv.command(["screenshot-to-file", file, "subtitles"]);
-        host.toast("已截图: " + file.split("/").pop(), "success");
+        const dir = App.dirOf(file);
+        const home = StandardPaths.writableLocation(StandardPaths.HomeLocation).toString().replace(/^file:\/\//, "");
+        const shown = home && dir.startsWith(home + "/") ? "~" + dir.slice(home.length) : dir;
+        host.toast("已截图 " + file.split("/").pop() + "\n保存在 " + shown, "success", 6000, "打开文件夹",
+                   () => Qt.openUrlExternally(App.toUrl(dir)));
+    }
+    // the file playing now was opened again (file manager, a second launch): on from where it is, or from the start
+    function reopened() {
+        if (App.reopenFromStart && mpv.duration > 0) {
+            mpv.seek(0, false, true);
+            osd.show("从头播放", "");
+        } else if (mpv.duration > 0) {
+            osd.show("继续播放  " + clock(mpv.position), "");
+        }
+        if (loading) wantPlay = true; else mpv.play();
+        overlay.wake();
     }
     function clock(s) { return bar.clock(s, mpv.duration); }
     function jumpChapter(dir) {
@@ -510,7 +526,7 @@ FocusScope {
                     minWidth: 160
                     model: [{ text: "自动播放下一集", value: true }, { text: "暂停在结尾", value: false }]
                     current: pane.autoNext
-                    onPicked: v => pane.autoNext = v
+                    onPicked: v => App.autoNext = v
                 },
                 SkipMarkList { planner: skipChip.planner; pane: pane },
                 SubtitleTuner { tracks: playerTracks }

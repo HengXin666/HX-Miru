@@ -15,6 +15,11 @@ SettingsSection {
             ToggleSwitch { checked: App.fitWindowToVideo; onToggled: App.fitWindowToVideo = checked }
         }
         SettingRow {
+            title: "再次打开正在播放的视频时从头播放"
+            text: App.reopenFromStart ? "从文件管理器再打开它, 回到开头重新播放" : "从文件管理器再打开它, 窗口提到前面, 接着当前位置播放"
+            ToggleSwitch { checked: App.reopenFromStart; onToggled: App.reopenFromStart = checked }
+        }
+        SettingRow {
             title: "开播时显示画质横幅"
             text: "杜比视界, HDR, 4K, 高帧率或补帧时, 开播在左上角提示一次"
             ToggleSwitch { checked: App.qualityBanner; onToggled: App.qualityBanner = checked }

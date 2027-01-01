@@ -57,6 +57,12 @@ class MiteMiteApp : public QObject
     Q_PROPERTY(double subtitleScale READ subtitleScale WRITE setSubtitleScale NOTIFY settingsChanged)
     Q_PROPERTY(int subtitleOffset READ subtitleOffset WRITE setSubtitleOffset NOTIFY settingsChanged)
     Q_PROPERTY(bool rememberSeries READ rememberSeries WRITE setRememberSeries NOTIFY settingsChanged)
+    // 播放完毕: play on to the next episode (true) or stop at the end, as last picked in the player
+    Q_PROPERTY(bool autoNext READ autoNext WRITE setAutoNext NOTIFY settingsChanged)
+    // the file already playing opened again (file manager, command line): from the start instead of where it is
+    Q_PROPERTY(bool reopenFromStart READ reopenFromStart WRITE setReopenFromStart NOTIFY settingsChanged)
+    // nothing was ever opened: a bare launch shows the welcome page instead of a folder
+    Q_PROPERTY(bool firstRun READ firstRun NOTIFY settingsChanged)
 
 public:
     explicit MiteMiteApp(const StartOptions &options, QObject *parent = nullptr);
@@ -121,6 +127,11 @@ public:
     void setSubtitleOffset(int percent);
     bool rememberSeries() const;
     void setRememberSeries(bool on);
+    bool autoNext() const;
+    void setAutoNext(bool on);
+    bool reopenFromStart() const;
+    void setReopenFromStart(bool on);
+    bool firstRun() const;
 
     // {name, dir, size, sizeText, modified, exists, isDir, isVideo, isImage}
     Q_INVOKABLE QVariantMap fileInfo(const QString &path) const;

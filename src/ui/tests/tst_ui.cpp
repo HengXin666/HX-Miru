@@ -321,6 +321,58 @@ private slots:
         QFile::remove(file);
     }
 
+    // 播放完毕 and 再次打开 are remembered; a launch that never opened a folder is the first run (welcome page)
+    void playerChoicesPersist()
+    {
+        mitemite::StartOptions o;
+        o.shooting = true; // a scratch settings file
+        {
+            mitemite::MiteMiteApp app(o);
+            QVERIFY(app.autoNext());
+            QVERIFY(!app.reopenFromStart());
+            QVERIFY(app.firstRun());
+            QSignalSpy changed(&app, &mitemite::MiteMiteApp::settingsChanged);
+            app.setAutoNext(false);
+            app.setAutoNext(false);
+            app.setReopenFromStart(true);
+            QCOMPARE(changed.count(), 2);
+            app.rememberFolder(m_tmp.filePath("pics"));
+            QVERIFY(!app.firstRun());
+        }
+        const QSettings ini(QDir::temp().filePath(QStringLiteral("hx-mitemite-shooter.ini")), QSettings::IniFormat);
+        QCOMPARE(ini.value(QStringLiteral("player/autoNext")).toBool(), false);
+        QCOMPARE(ini.value(QStringLiteral("player/reopenFromStart")).toBool(), true);
+    }
+
+    // a video played before shows its length and how far it was watched; the grid makes room only then
+    void gridShowsProgress()
+    {
+        mitemite::ProgressStore store; // $XDG_STATE_HOME/hx-mitemite, as the player saves
+        store.forgetAll();
+        mitemite::DirModel dir;
+        QSignalSpy loaded(&dir, &mitemite::DirModel::loaded);
+        dir.setFolder(m_tmp.filePath("pics"));
+        QVERIFY(loaded.wait(5000));
+        mitemite::MediaListModel media;
+        media.setDirModel(&dir);
+        const auto roles = media.roleNames();
+        const int badge = roles.key("badge"), subtitle = roles.key("subtitle");
+        QVERIFY(!media.hasProgress());
+        QCOMPARE(media.data(media.index(2, 0), subtitle).toString(), QString());
+        store.update(m_tmp.filePath("pics/clip.mkv"), 754, 1440);
+        media.setActive(false);
+        media.setActive(true); // back from the player
+        QVERIFY(media.hasProgress());
+        QCOMPARE(media.data(media.index(2, 0), badge).toString(), QStringLiteral("24:00"));
+        QCOMPARE(media.data(media.index(2, 0), subtitle).toString(), QString::fromUtf8("看到 12:34"));
+        QCOMPARE(media.data(media.index(0, 0), subtitle).toString(), QString()); // images have none
+        store.update(m_tmp.filePath("pics/clip.mkv"), 1430, 1440); // same size as the save before
+        media.setActive(false);
+        media.setActive(true);
+        QCOMPARE(media.data(media.index(2, 0), subtitle).toString(), QString::fromUtf8("已看完"));
+        store.forgetAll();
+    }
+
     void gridRoles()
     {
         mitemite::DirModel dir;
