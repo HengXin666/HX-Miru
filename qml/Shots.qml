@@ -54,7 +54,9 @@ QtObject {
             { name: "settings-privacy", wait: 1200 },
             { name: "settings-skip", wait: 1200 },
             { name: "player-compare", wait: 9000 },
-            { name: "player-zoom-compare", wait: 14000 }
+            { name: "player-zoom-compare", wait: 14000 },
+            { name: "player-subtitles", wait: 8000 },
+            { name: "settings-subtitles", wait: 1200 }
         ];
         const out = [];
         ["dark", "light"].forEach((theme, t) => views.forEach((v, i) => {
@@ -103,6 +105,7 @@ QtObject {
         case "player-upnext":
         case "player-compare":
         case "player-zoom-compare":
+        case "player-subtitles":
             preparePlayer(s.view);
             break;
         case "recent":
@@ -138,6 +141,11 @@ QtObject {
             ReleaseNotes.releaseUrl = App.toUrl(data + "/releases.json");
             ReleaseNotes.currentVersion = Updater.currentVersion = "0.1.0-r18";
             win.showReleaseNotes(s.view === "settings-update" ? 0 : 1);
+            break;
+        case "settings-subtitles":
+            App.subtitleScale = 1.2;
+            App.subtitleOffset = 5;
+            win.openSettings("字幕与音轨");
             break;
         case "settings-privacy":
             seedRecent();
@@ -238,12 +246,22 @@ QtObject {
                                             Qt.size(p.width, p.height)));
             p.mpv.compareX = p.width * 0.5;
             p.mpv.compare = true;
+        } else if (view === "player-subtitles") {
+            // 字幕 rows of the settings popup with a tuned delay, size and position; the OSD shows the last step
+            p.bar.openPopup("settings");
+            p.tracks.adjustOffset(8);
+            p.tracks.adjustScale(0.2);
+            p.tracks.adjustDelay(-0.35);
         }
     }
     function finish(s) {
         win.shotUpdater = null;
         if (s.view.startsWith("settings"))
             win.closeSettings();
+        if (s.view.endsWith("subtitles")) {
+            App.subtitleScale = 1;
+            App.subtitleOffset = 0;
+        }
         if (s.view.startsWith("recent")) {
             win.recent.selecting = false;
             win.recent.closePopups();

@@ -11,6 +11,7 @@
 | `SettingsGroupGeneral.qml` | 通用 (主页, 主题) | 10 |
 | `SettingsGroupViewer.qml` | 看图 | 20 |
 | `SettingsGroupPlayer.qml` | 播放 | 30 |
+| `SettingsGroupSubtitles.qml` | 字幕与音轨 (字号, 位置, 按番剧记住) | 31 |
 | `SettingsGroupPicture.qml` | 画质与补帧 (补帧, 画质增强, 硬解) | 32 |
 | `SettingsGroupAudio.qml` | 音效 | 34 |
 | `SettingsGroupAnime.qml` | 番剧 | 40 |

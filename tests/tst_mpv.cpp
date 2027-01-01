@@ -1,6 +1,7 @@
 // libmpv loads, reports duration and tracks headless; enforced options hold; MpvItem compiles and constructs
 #include "MpvCore.h"
 #include "MpvItem.h"
+#include "SeriesMemory.h"
 #include "testutil.h"
 
 #include <QSignalSpy>
@@ -315,6 +316,90 @@ private slots:
         const QVariantMap t = core.subtitleTracks().first().toMap();
         QVERIFY(t.value("external").toBool());
         QCOMPARE(t.value("codec").toString(), QStringLiteral("ass"));
+    }
+
+    // 字幕与音轨: a 2-audio 2-subtitle episode with external .sc.ass / .tc.ass / .jp.mka beside it. The externals come
+    // in once each (no duplicate from sub-auto), named by language; the remembered track is found again by language and
+    // title; sub-delay is observed and starts over per file; the subtitle offset moves sub-pos
+    void multiTrackEpisode()
+    {
+        if (m_video.isEmpty())
+            QSKIP("ffmpeg not available to make a test video");
+        const QDir show(m_tmp.filePath("show"));
+        QVERIFY(show.mkpath("."));
+        const QByteArray ass = "[Script Info]\nScriptType: v4.00+\n\n[V4+ Styles]\n"
+                               "Format: Name, Fontname, Fontsize, PrimaryColour\nStyle: Default,Arial,20,&H00FFFFFF\n\n"
+                               "[Events]\nFormat: Layer, Start, End, Style, Text\n"
+                               "Dialogue: 0,0:00:00.00,0:00:01.00,Default,%1\n";
+        for (const auto &[name, text] : {std::pair{"in-sc.ass", "简体"}, std::pair{"in-tc.ass", "繁體"},
+                                         std::pair{"Show - 01.sc.ass", "外挂简体"}, std::pair{"Show - 01.tc.ass", "外挂繁體"}})
+            QVERIFY(testutil::touch(show.filePath(name), QString::fromUtf8(ass).arg(QString::fromUtf8(text)).toUtf8()));
+        const QString ep1 = show.filePath("Show - 01.mkv");
+        QProcess ff;
+        ff.start("ffmpeg", {"-v", "error", "-y", "-f", "lavfi", "-i", "testsrc=size=64x48:rate=25:duration=1",
+                            "-f", "lavfi", "-i", "sine=frequency=440:duration=1", "-f", "lavfi", "-i",
+                            "sine=frequency=880:duration=1", "-i", show.filePath("in-sc.ass"), "-i", show.filePath("in-tc.ass"),
+                            "-map", "0", "-map", "1", "-map", "2", "-map", "3", "-map", "4", "-c:v", "libx264", "-preset",
+                            "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "aac", "-c:s", "ass",
+                            "-metadata:s:a:0", "language=jpn", "-metadata:s:a:0", "title=日语",
+                            "-metadata:s:a:1", "language=chi", "-metadata:s:a:1", "title=国语",
+                            "-metadata:s:s:0", "language=chi", "-metadata:s:s:0", "title=简体中文",
+                            "-metadata:s:s:1", "language=chi", "-metadata:s:s:1", "title=繁體中文", ep1});
+        QVERIFY(ff.waitForFinished(60000) && ff.exitCode() == 0);
+        ff.start("ffmpeg", {"-v", "error", "-y", "-f", "lavfi", "-i", "sine=frequency=660:duration=1", "-c:a", "aac",
+                            show.filePath("Show - 01.jp.mka")});
+        QVERIFY(ff.waitForFinished(60000) && ff.exitCode() == 0);
+        QVERIFY(QFile::copy(m_video, show.filePath("Show - 02.mp4")));
+        QVERIFY(QFile::remove(show.filePath("in-sc.ass")) && QFile::remove(show.filePath("in-tc.ass")));
+
+        mitemite::MpvOptions o = headless();
+        o.externalTracks = true;
+        mitemite::MpvCore core(o);
+        QSignalSpy loaded(&core, &mitemite::MpvCore::fileLoaded);
+        QVariantList subsAtLoad;
+        connect(&core, &mitemite::MpvCore::fileLoaded, this, [&] { subsAtLoad = core.subtitleTracks(); });
+        core.load(ep1);
+        QVERIFY(loaded.wait(10000));
+        // the tracks are this file's when fileLoaded fires, so a handler can pick among them
+        QCOMPARE(subsAtLoad.size(), 4);
+        QStringList titles;
+        for (const QVariant &t : core.subtitleTracks())
+            titles << t.toMap().value("title").toString();
+        // externals by file name with their language in front; embedded language codes as Chinese names
+        QCOMPARE(titles, (QStringList{"简体中文", "繁體中文", "[简体] Show - 01.sc.ass", "[繁体] Show - 01.tc.ass"}));
+        QCOMPARE(core.subtitleTracks().at(2).toMap().value("langCode").toString(), QStringLiteral("zh-Hans"));
+        QCOMPARE(core.subtitleTracks().at(1).toMap().value("langCode").toString(), QStringLiteral("zh-Hant"));
+        QCOMPARE(core.audioTracks().size(), 3);
+        const QVariantMap ja = core.audioTracks().at(0).toMap(), zh = core.audioTracks().at(1).toMap();
+        QCOMPARE(ja.value("title").toString(), QStringLiteral("日语"));
+        QCOMPARE(ja.value("lang").toString(), QString()); // not 日语 · 日语
+        QCOMPARE(zh.value("lang").toString(), QStringLiteral("中文"));
+        QCOMPARE(core.audioTracks().last().toMap().value("title").toString(), QStringLiteral("[日文] Show - 01.jp.mka"));
+        QCOMPARE(core.audioTracks().last().toMap().value("langCode").toString(), QStringLiteral("ja"));
+
+        // the episode remembered 繁體中文 (embedded): the same one here, not the external 繁体
+        const int tc = mitemite::pickTrack(core.subtitleTracks(),
+                                           mitemite::trackPref({{"lang", "chi"}, {"title", "繁體中文"}}));
+        QCOMPARE(tc, core.subtitleTracks().at(1).toMap().value("id").toInt());
+        core.selectTrack("sub", tc);
+        QTRY_COMPARE_WITH_TIMEOUT(prop(core, "sid"), QString::number(tc), 5000);
+        const int jp = mitemite::pickTrack(core.audioTracks(), mitemite::trackPref({{"lang", "jpn"}, {"title", "日语"}}));
+        QCOMPARE(jp, core.audioTracks().first().toMap().value("id").toInt());
+
+        QSignalSpy delay(&core, &mitemite::MpvCore::subtitleDelayChanged);
+        core.setSubtitleDelay(-0.3);
+        QTRY_COMPARE_WITH_TIMEOUT(core.subtitleDelay(), -0.3, 5000);
+        QVERIFY(!delay.isEmpty());
+        core.setSubtitleOffset(10);
+        QTRY_COMPARE_WITH_TIMEOUT(prop(core, "sub-pos").toDouble(), 90.0, 5000);
+
+        // the next episode starts at 0 delay and without the last one's external files
+        loaded.clear();
+        core.load(show.filePath("Show - 02.mp4"));
+        QVERIFY(loaded.wait(10000));
+        QTRY_COMPARE_WITH_TIMEOUT(core.subtitleDelay(), 0.0, 5000);
+        QVERIFY(core.subtitleTracks().isEmpty());
+        QCOMPARE(core.audioTracks().size(), 0);
     }
 
     void itemConstructs()

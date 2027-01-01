@@ -11,6 +11,7 @@ add_library(mitemitecore STATIC
     DirScan.cpp DirScan.h
     EffectStatus.cpp EffectStatus.h
     EpisodeParser.cpp EpisodeParser.h
+    ExternalTracks.cpp ExternalTracks.h
     ImageDecoder.cpp ImageDecoder.h
     ImageMeta.cpp ImageMeta.h
     ImagePipeline.cpp ImagePipeline.h
@@ -32,6 +33,7 @@ add_library(mitemitecore STATIC
     SeekPreview.cpp SeekPreview.h
     SkipSegments.cpp SkipSegments.h
     SpeedHold.cpp SpeedHold.h
+    SeriesMemory.cpp SeriesMemory.h
     Thumbnailer.cpp Thumbnailer.h
     ThumbnailPaths.cpp ThumbnailPaths.h
     VideoEnhance.cpp VideoEnhance.h

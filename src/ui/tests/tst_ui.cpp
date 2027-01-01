@@ -231,6 +231,28 @@ private slots:
         QCOMPARE(ini.value(QStringLiteral("player/keepSpeed")).toBool(), true);
     }
 
+    // 字幕: size and position kept in range and rounded as the player steps them; 按番剧记住 on by default
+    void subtitleSettings()
+    {
+        mitemite::StartOptions o;
+        o.shooting = true;
+        mitemite::MiteMiteApp app(o);
+        QCOMPARE(app.subtitleScale(), 1.0);
+        QCOMPARE(app.subtitleOffset(), 0);
+        QVERIFY(app.rememberSeries());
+        QSignalSpy changed(&app, &mitemite::MiteMiteApp::settingsChanged);
+        app.setSubtitleScale(1.0 + 0.1 + 0.1); // floating steps land on 1.2
+        QCOMPARE(app.subtitleScale(), 1.2);
+        app.setSubtitleScale(9);
+        QCOMPARE(app.subtitleScale(), 3.0);
+        app.setSubtitleScale(3.0);
+        app.setSubtitleOffset(-99);
+        QCOMPARE(app.subtitleOffset(), -10);
+        app.setRememberSeries(false);
+        QVERIFY(!app.rememberSeries());
+        QCOMPARE(changed.count(), 4);
+    }
+
     void videoKindAndEnhance()
     {
         mitemite::StartOptions o;

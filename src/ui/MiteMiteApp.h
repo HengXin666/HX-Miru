@@ -52,6 +52,11 @@ class MiteMiteApp : public QObject
     Q_PROPERTY(double holdSpeed READ holdSpeed WRITE setHoldSpeed NOTIFY settingsChanged)
     // 倍速沿用到下一个文件: off (default) starts every file at 1x
     Q_PROPERTY(bool keepSpeed READ keepSpeed WRITE setKeepSpeed NOTIFY settingsChanged)
+    // 字幕: size (mpv sub-scale, 0.5 to 3) and how far up they sit (percent of the video height, -10 to 50) for every
+    // video, and 按番剧记住 (audio, subtitles, delay, volume, speed per folder, see SeriesMemory)
+    Q_PROPERTY(double subtitleScale READ subtitleScale WRITE setSubtitleScale NOTIFY settingsChanged)
+    Q_PROPERTY(int subtitleOffset READ subtitleOffset WRITE setSubtitleOffset NOTIFY settingsChanged)
+    Q_PROPERTY(bool rememberSeries READ rememberSeries WRITE setRememberSeries NOTIFY settingsChanged)
 
 public:
     explicit MiteMiteApp(const StartOptions &options, QObject *parent = nullptr);
@@ -110,6 +115,12 @@ public:
     void setHoldSpeed(double speed);
     bool keepSpeed() const;
     void setKeepSpeed(bool on);
+    double subtitleScale() const;
+    void setSubtitleScale(double scale);
+    int subtitleOffset() const;
+    void setSubtitleOffset(int percent);
+    bool rememberSeries() const;
+    void setRememberSeries(bool on);
 
     // {name, dir, size, sizeText, modified, exists, isDir, isVideo, isImage}
     Q_INVOKABLE QVariantMap fileInfo(const QString &path) const;

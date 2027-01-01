@@ -20,6 +20,9 @@
 #include <QStandardPaths>
 #include <QUrl>
 
+#include <algorithm>
+#include <cmath>
+
 namespace mitemite {
 namespace {
 
@@ -372,6 +375,47 @@ bool MiteMiteApp::keepSpeed() const
 void MiteMiteApp::setKeepSpeed(bool on)
 {
     m_settings.setValue(QStringLiteral("player/keepSpeed"), on);
+    emit settingsChanged();
+}
+
+double MiteMiteApp::subtitleScale() const
+{
+    return std::clamp(m_settings.value(QStringLiteral("subtitles/scale"), 1.0).toDouble(), 0.5, 3.0);
+}
+
+void MiteMiteApp::setSubtitleScale(double scale)
+{
+    const double v = std::round(std::clamp(scale, 0.5, 3.0) * 100) / 100;
+    if (std::abs(v - subtitleScale()) < 1e-9)
+        return;
+    m_settings.setValue(QStringLiteral("subtitles/scale"), v);
+    emit settingsChanged();
+}
+
+int MiteMiteApp::subtitleOffset() const
+{
+    return std::clamp(m_settings.value(QStringLiteral("subtitles/offset"), 0).toInt(), -10, 50);
+}
+
+void MiteMiteApp::setSubtitleOffset(int percent)
+{
+    const int v = std::clamp(percent, -10, 50);
+    if (v == subtitleOffset())
+        return;
+    m_settings.setValue(QStringLiteral("subtitles/offset"), v);
+    emit settingsChanged();
+}
+
+bool MiteMiteApp::rememberSeries() const
+{
+    return m_settings.value(QStringLiteral("subtitles/rememberSeries"), true).toBool();
+}
+
+void MiteMiteApp::setRememberSeries(bool on)
+{
+    if (on == rememberSeries())
+        return;
+    m_settings.setValue(QStringLiteral("subtitles/rememberSeries"), on);
     emit settingsChanged();
 }
 

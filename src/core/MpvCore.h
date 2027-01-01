@@ -38,6 +38,8 @@ struct MpvOptions
     // key=value file applied after mpv.conf and before the enforced options: the place for extra filters and
     // shaders (vf, glsl-shaders, scale, ...). Empty: mitemiteConfigDir()/mpv.conf; headless players skip it
     QString extraConfig;
+    // each load also opens the subtitle and audio files that belong to it (external::scan); the player's item sets it
+    bool externalTracks = false;
 };
 
 class MpvCore : public QObject
@@ -72,6 +74,8 @@ public:
     QSize videoSize() const { return m_videoSize; }
     // Subtitles can be raised without restyling ASS (see initHandle); false when the user set sub-scale
     bool subtitleLiftSupported() const { return m_subLift; }
+    // sub-delay in seconds, positive shows subtitles later
+    double subtitleDelay() const { return m_subDelay; }
 
     // Resume positions are the app's (ProgressStore); mpv's watch_later is never written or read
     void load(const QString &path);
@@ -86,6 +90,12 @@ public:
     // type is "audio", "sub" or "video"; id < 0 turns the track off
     void selectTrack(const QString &type, int id);
     void addSubtitle(const QString &file, bool select = true);
+    void addAudio(const QString &file, bool select = true);
+    void setSubtitleDelay(double seconds);
+    // sub-scale (1 = as authored; with the lift on it scales ASS too); the user's mpv.conf value stays until this is called
+    void setSubtitleScale(double scale);
+    // Moves subtitles up by percent of the video height (negative: down), on top of the lift above the bar
+    void setSubtitleOffset(double percent);
     void setPropertyString(const QString &name, const QString &value);
     void command(const QStringList &args);
     // Raise bottom-aligned subtitles by fraction of the video height (0 = as authored), e.g. above a player bar
@@ -152,6 +162,7 @@ signals:
     void hwdecCurrentChanged();
     void mediaTitleChanged();
     void eofReachedChanged();
+    void subtitleDelayChanged();
     void tracksChanged();
     void chaptersChanged();
     void bufferedRangesChanged();
@@ -189,6 +200,8 @@ private:
     void stepDownInterpolation(const QString &reason);
     void updateEffects();
     void updateBanner();
+    void writeSubtitlePos();
+    void setExternalFiles(const QString &path);
 
     std::shared_ptr<mpv_handle> m_handle;
     std::atomic_bool m_wakeupQueued{false};
@@ -211,6 +224,11 @@ private:
     QSize m_videoSize;
     bool m_subLift = false;
     int m_subPos = 100;
+    double m_liftFraction = 0;
+    double m_subOffset = 0;
+    double m_subDelay = 0;
+    double m_subDelayBase = 0; // sub-delay from mpv.conf, where each new file starts
+    bool m_externalTracks = false;
     enhance::Preset m_enhance = enhance::Preset::Off;
     enhance::Target m_enhanceTarget{{}, {}, enhance::bundledShaderDir()};
     QHash<QByteArray, QByteArray> m_enhanceBase;    // managed options as they were before the first preset
