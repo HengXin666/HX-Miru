@@ -51,6 +51,15 @@ jobs:
           elif [ "${GITHUB_REF}" = "refs/heads/main" ]; then RELEASE="${VERSION}-r$(git rev-list --count HEAD)"
           else RELEASE="${VERSION}-r$(git rev-list --count HEAD)-g$(git rev-parse --short=7 HEAD)"; fi
           echo "RELEASE=${RELEASE}" >> "${GITHUB_ENV}"
+          # what the build reports (cmake/BuildInfo.cmake): --version, 设置 → 更新, the updater's compare
+          echo "COMMIT=$(git rev-parse --short=7 HEAD)" >> "${GITHUB_ENV}"
+          echo "BUILD_DATE=$(git log -1 --format=%cs HEAD)" >> "${GITHUB_ENV}"
+
+      # the Release body: merged PR titles since the previous tag, grouped by type, each linked (the app's 更新日志)
+      - name: Release notes
+        run: |
+          python3 packaging/release_notes.py --repo "${GITHUB_REPOSITORY}" --tag "v${RELEASE}" --commit "${COMMIT}" \
+            --date "${BUILD_DATE}" | tee "${RUNNER_TEMP}/release-notes.md"
 
       # libheif's decoder plugins are only Recommends of libheif1; the x265 encoder and heif-enc make the HEIC fixture.
       # mpv's own build dependencies come from Ubuntu's source package; VapourSynth wants autotools, Cython, zimg and
@@ -94,6 +103,9 @@ jobs:
         env:
           MITEMITE_DEPS_PREFIX: ${{ runner.temp }}/mitemite-deps
           MITEMITE_EXPECT_VERSION: ${{ env.VERSION }}
+          MITEMITE_RELEASE: ${{ env.RELEASE }}
+          MITEMITE_COMMIT: ${{ env.COMMIT }}
+          MITEMITE_BUILD_DATE: ${{ env.BUILD_DATE }}
           MITEMITE_APPIMAGE_TOOLS: ${{ runner.temp }}/appimage-tools
         run: packaging/build-appimage.sh
 
@@ -106,7 +118,7 @@ jobs:
           export APPIMAGE_EXTRACT_AND_RUN=1 QT_QPA_PLATFORM=offscreen
           out="$("${app}" --version)"
           echo "${out}"
-          case "${out}" in *"${VERSION}"*) ;; *) echo "::error::--version did not print ${VERSION}"; exit 1 ;; esac
+          case "${out}" in *" ${RELEASE}"*) ;; *) echo "::error::--version did not print ${RELEASE}"; exit 1 ;; esac
           desktop-file-validate packaging/hx-mitemite.desktop
           mkdir -p fixtures
           ffmpeg -v error -f lavfi -i testsrc2=size=1280x720 -frames:v 1 fixtures/photo.jpg
@@ -169,7 +181,7 @@ jobs:
           name: HX-MiteMite ${{ env.RELEASE }}
           prerelease: ${{ github.ref_type != 'tag' && github.ref != 'refs/heads/main' }}
           make_latest: ${{ github.ref_type == 'tag' || github.ref == 'refs/heads/main' }}
-          generate_release_notes: true
+          body_path: ${{ runner.temp }}/release-notes.md
           fail_on_unmatched_files: true
           files: |
             release/HX-MiteMite-${{ env.RELEASE }}-x86_64.AppImage

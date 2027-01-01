@@ -27,7 +27,9 @@ qt_add_qml_module(hx-mitemite
 )
 
 target_include_directories(hx-mitemite PRIVATE ${PROJECT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR})
-target_compile_definitions(hx-mitemite PRIVATE MITEMITE_VERSION="${PROJECT_VERSION}")
+target_compile_definitions(hx-mitemite PRIVATE MITEMITE_VERSION="${MITEMITE_BUILD_RELEASE}"
+    MITEMITE_COMMIT="${MITEMITE_BUILD_COMMIT}" MITEMITE_BUILD_DATE="${MITEMITE_BUILD_DAY}"
+    MITEMITE_REPO="${MITEMITE_BUILD_REPO}")
 target_compile_options(hx-mitemite PRIVATE $<$<CXX_COMPILER_ID:GNU,Clang>:-Wall -Wextra>)
 target_link_libraries(hx-mitemite PRIVATE MiteMite::Core PkgConfig::MPV Qt6::Network Qt6::Quick Qt6::QuickControls2)
 hxui_link(hx-mitemite)

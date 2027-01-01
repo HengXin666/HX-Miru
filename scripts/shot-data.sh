@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Fixtures for `hx-mitemite --screenshot-all`: photos, a mixed folder for 分类, an anime root with a styled .ass track
+# Fixtures for `hx-mitemite --screenshot-all`: photos, a mixed folder for 分类, an anime root with a styled .ass track,
+# releases.json (the Releases r15 to r21 as packaging/release_notes.py writes them) for 设置 → 更新
 # Usage: scripts/shot-data.sh [dir]   (default /tmp/mitemite-shot; needs ffmpeg with libx264)
 set -euo pipefail
 d="${1:-/tmp/mitemite-shot}"
@@ -89,4 +90,5 @@ for ep in 1 2 3 10 11 12; do
     ff -f lavfi -i "smptehdbars=size=640x360:rate=24:duration=3" -c:v libx264 -pix_fmt yuv420p "$show3/日常の記録 第${ep}話.mp4"
 done
 rm -f "$d/subs.ass" "$d/chapters.txt"
+cp "$(dirname -- "${BASH_SOURCE[0]}")/shot-releases.json" "$d/releases.json"
 echo "fixtures in $d"

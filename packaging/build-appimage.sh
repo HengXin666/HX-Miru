@@ -11,6 +11,8 @@
 # Environment:
 #   MITEMITE_APPIMAGE_ARCH   x86_64 (default, the released asset) or aarch64 (local experiments only)
 #   MITEMITE_EXPECT_VERSION  fail unless project(VERSION) in CMakeLists.txt equals this (CI: from the tag)
+#   MITEMITE_RELEASE, MITEMITE_COMMIT, MITEMITE_BUILD_DATE  what the build reports as its version (0.1.0-r21), commit and
+#                        date (cmake/BuildInfo.cmake; CI passes the Release's; default: from git)
 #   BUILD_DIR, DIST_DIR  default build/appimage and dist
 #   MITEMITE_APPIMAGE_TOOLS  cache dir for the downloaded tools (default $BUILD_DIR/tools)
 #   QMAKE                qmake of the Qt to deploy (default: $QT_ROOT_DIR/bin/qmake, qmake6 or qmake)
@@ -232,6 +234,8 @@ main() {
     log "hx-mitemite ${VERSION} (Release) against Qt $("${qmake}" -query QT_VERSION), libmpv $(pkg-config --modversion mpv)"
     cmake -S "${ROOT}" -B "${BUILD_DIR}/qt" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr \
         -DCMAKE_PREFIX_PATH="${qt_prefix}" -DMITEMITE_BUILD_TESTS=OFF -DMITEMITE_BUILD_BENCH=OFF \
+        -DMITEMITE_RELEASE="${MITEMITE_RELEASE:-}" -DMITEMITE_COMMIT="${MITEMITE_COMMIT:-}" \
+        -DMITEMITE_BUILD_DATE="${MITEMITE_BUILD_DATE:-}" \
         ${HXUI_GIT:+-DHXUI_GIT="${HXUI_GIT}"} \
         ${FETCHCONTENT_SOURCE_DIR_HXUIQT:+-DFETCHCONTENT_SOURCE_DIR_HXUIQT="${FETCHCONTENT_SOURCE_DIR_HXUIQT}"}
     cmake --build "${BUILD_DIR}/qt"

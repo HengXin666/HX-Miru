@@ -8,6 +8,16 @@ QtObject {
     required property var win
     readonly property string data: App.shotDataDir
     property Timer later: Timer { property var job; onTriggered: job() }
+    // the banner's states without a real AppImage and network
+    property QtObject fakeUpdate: QtObject {
+        property string state: "available"
+        property string latest: "0.1.0-r21"
+        property string currentVersion: "0.1.0-r18"
+        property string message: ""
+        property real progress: 0.46
+        function install() {}
+        function restart() {}
+    }
 
     function list() {
         const views = [
@@ -28,7 +38,11 @@ QtObject {
             { name: "recent", wait: 2200 },
             { name: "anime", wait: 2200 },
             { name: "settings", wait: 1200 },
-            { name: "settings-anime", wait: 1200 }
+            { name: "settings-anime", wait: 1200 },
+            { name: "update-banner", wait: 1600 },
+            { name: "update-ready", wait: 1600 },
+            { name: "settings-update", wait: 1500 },
+            { name: "settings-update-compare", wait: 1500 }
         ];
         const out = [];
         ["dark", "light"].forEach((theme, t) => views.forEach((v, i) => {
@@ -87,6 +101,19 @@ QtObject {
         case "settings-anime":
             win.openSettings("番剧");
             break;
+        case "update-banner":
+        case "update-ready":
+            fakeUpdate.state = s.view === "update-ready" ? "ready" : "available";
+            win.shotUpdater = fakeUpdate;
+            win.openFolder(data + "/photos");
+            break;
+        case "settings-update":
+        case "settings-update-compare":
+            // as if r18 were installed, over the Releases r15 to r21 of shot-data.sh
+            ReleaseNotes.releaseUrl = App.toUrl(data + "/releases.json");
+            ReleaseNotes.currentVersion = Updater.currentVersion = "0.1.0-r18";
+            win.showReleaseNotes(s.view === "settings-update" ? 0 : 1);
+            break;
         case "settings-picture":
         case "settings-audio":
             win.openSettings(s.view === "settings-audio" ? "音效" : "画质与补帧");
@@ -141,6 +168,7 @@ QtObject {
         }
     }
     function finish(s) {
+        win.shotUpdater = null;
         if (s.view.startsWith("settings"))
             win.closeSettings();
         if (s.view === "classify")

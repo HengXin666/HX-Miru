@@ -1,0 +1,56 @@
+[
+ {
+  "tag_name": "v0.1.0-r21",
+  "name": "HX-MiteMite 0.1.0-r21",
+  "body": "构建 `dcfd322` · 2027-01-01 · [与 v0.1.0-r20 对比](https://github.com/HengXin666/HX-MiteMite/compare/v0.1.0-r20...v0.1.0-r21)\n\n### 修复\n\n- **upgrade** 进度与撤销日志经 StateFile, 安装换成 HX-UI-Qt 共享脚本 ([#45](https://github.com/HengXin666/HX-MiteMite/pull/45))\n",
+  "html_url": "https://github.com/HengXin666/HX-MiteMite/releases/tag/v0.1.0-r21",
+  "published_at": "2026-12-31T17:42:21Z",
+  "prerelease": false,
+  "draft": false
+ },
+ {
+  "tag_name": "v0.1.0-r20",
+  "name": "HX-MiteMite 0.1.0-r20",
+  "body": "构建 `9c219c6` · 2026-12-31 · [与 v0.1.0-r19 对比](https://github.com/HengXin666/HX-MiteMite/compare/v0.1.0-r19...v0.1.0-r20)\n\n### 新功能\n\n- **player** 播放底栏加上一集按钮, 第一集置灰 ([#38](https://github.com/HengXin666/HX-MiteMite/pull/38))\n",
+  "html_url": "https://github.com/HengXin666/HX-MiteMite/releases/tag/v0.1.0-r20",
+  "published_at": "2026-12-31T15:05:52Z",
+  "prerelease": false,
+  "draft": false
+ },
+ {
+  "tag_name": "v0.1.0-r19",
+  "name": "HX-MiteMite 0.1.0-r19",
+  "body": "构建 `0484dea` · 2026-12-31 · [与 v0.1.0-r18 对比](https://github.com/HengXin666/HX-MiteMite/compare/v0.1.0-r18...v0.1.0-r19)\n\n### 新功能\n\n- **player** 画质横幅 (杜比视界 / HDR / 4K / 高帧率 / 补帧) ([#37](https://github.com/HengXin666/HX-MiteMite/pull/37))\n",
+  "html_url": "https://github.com/HengXin666/HX-MiteMite/releases/tag/v0.1.0-r19",
+  "published_at": "2026-12-31T14:51:31Z",
+  "prerelease": false,
+  "draft": false
+ },
+ {
+  "tag_name": "v0.1.0-r18",
+  "name": "HX-MiteMite 0.1.0-r18",
+  "body": "构建 `c251420` · 2026-12-31 · [与 v0.1.0-r16 对比](https://github.com/HengXin666/HX-MiteMite/compare/v0.1.0-r16...v0.1.0-r18)\n\n### 新功能\n\n- **player** 补帧/画质增强/硬解/音效设置里可开关, 底栏显示实际是否生效 (#30) ([#39](https://github.com/HengXin666/HX-MiteMite/pull/39))\n- **ui** 设置页 (分组注册式), 主页可选, 番剧可隐藏 ([#35](https://github.com/HengXin666/HX-MiteMite/pull/35))\n",
+  "html_url": "https://github.com/HengXin666/HX-MiteMite/releases/tag/v0.1.0-r18",
+  "published_at": "2026-12-31T14:42:24Z",
+  "prerelease": false,
+  "draft": false
+ },
+ {
+  "tag_name": "v0.1.0-r16",
+  "name": "HX-MiteMite 0.1.0-r16",
+  "body": "构建 `4fe6e0f` · 2026-12-31 · [与 v0.1.0-r15 对比](https://github.com/HengXin666/HX-MiteMite/compare/v0.1.0-r15...v0.1.0-r16)\n\n### 修复\n\n- **packaging** KDE 默认程序连同别名一起写, 补齐图片视频类型 ([#36](https://github.com/HengXin666/HX-MiteMite/pull/36))\n",
+  "html_url": "https://github.com/HengXin666/HX-MiteMite/releases/tag/v0.1.0-r16",
+  "published_at": "2026-12-31T14:25:21Z",
+  "prerelease": false,
+  "draft": false
+ },
+ {
+  "tag_name": "v0.1.0-r15",
+  "name": "HX-MiteMite 0.1.0-r15",
+  "body": "构建 `21ee381` · 2026-12-31\n\n### 新功能\n\n- **player** 音效预设: 番剧 / 真人 / 环绕 / 原声 ([#18](https://github.com/HengXin666/HX-MiteMite/pull/18))\n- **player** 实时补帧 (RIFE) 与 Anime4K 高档 ([#17](https://github.com/HengXin666/HX-MiteMite/pull/17))\n- **packaging** 图标换成看板娘 Q版 (拿着看图与播放屏) ([#15](https://github.com/HengXin666/HX-MiteMite/pull/15))\n- **player** 画质增强: 番剧 (Anime4K) / 真人 (FSRCNNX) 两档预设 ([#11](https://github.com/HengXin666/HX-MiteMite/pull/11))\n- **viewer** 返回到所在文件夹, 单实例, 视频窗口贴合与缩放, 设为默认程序 ([#7](https://github.com/HengXin666/HX-MiteMite/pull/7))\n- **packaging** AppImage 进 ~/Apps 与开始菜单 ([#5](https://github.com/HengXin666/HX-MiteMite/pull/5))\n- **miru** 第一版: 看图 + 番剧播放 ([#2](https://github.com/HengXin666/HX-MiteMite/pull/2))\n\n### 修复\n\n- **packaging** 设默认程序时不再报 qtpaths 未找到 ([#8](https://github.com/HengXin666/HX-MiteMite/pull/8))\n\n### 性能\n\n- **player** 补帧档位按实测筛, MpvCore.cpp 拆分 ([#20](https://github.com/HengXin666/HX-MiteMite/pull/20))\n- **viewer** 缩略图按就绪逐张显示, 隐藏面板不抢缩略图队列 ([#12](https://github.com/HengXin666/HX-MiteMite/pull/12))\n\n### 其他\n\n- **release** push main 自动发 AppImage Release, 加本机一键更新脚本 ([#31](https://github.com/HengXin666/HX-MiteMite/pull/31))\n- HX-Miru 改名为 HX-MiteMite (みてみて) ([#34](https://github.com/HengXin666/HX-MiteMite/pull/34))\n- **license** add MIT LICENSE, README links it ([#24](https://github.com/HengXin666/HX-MiteMite/pull/24))\n- **readme** 看板娘头图, 补帧实测柱图, 动态 SVG 卡片与进展卡 (#21) ([#22](https://github.com/HengXin666/HX-MiteMite/pull/22))\n- init ([68e8068](https://github.com/HengXin666/HX-MiteMite/commit/68e8068))\n",
+  "html_url": "https://github.com/HengXin666/HX-MiteMite/releases/tag/v0.1.0-r15",
+  "published_at": "2026-12-31T14:15:41Z",
+  "prerelease": false,
+  "draft": false
+ }
+]
