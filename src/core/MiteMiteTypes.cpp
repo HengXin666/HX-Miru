@@ -3,6 +3,7 @@
 #include "AbLoop.h"
 #include "AnimeLibrary.h"
 #include "ChapterNav.h"
+#include "BookmarkStore.h"
 #include "Classifier.h"
 #include "DirModel.h"
 #include "ImagePipeline.h"
@@ -47,6 +48,7 @@ void registerQmlTypes()
     qmlRegisterType<SkipPlanner>(uri, 1, 0, "SkipPlanner");
     qmlRegisterType<SpeedHold>(uri, 1, 0, "SpeedHold");
     qmlRegisterType<AbLoop>(uri, 1, 0, "AbLoop");
+    qmlRegisterType<Bookmarks>(uri, 1, 0, "Bookmarks");
     qmlRegisterSingletonInstance(uri, 1, 0, "MiteMiteImages", sharedPipeline());
     qmlRegisterSingletonInstance(uri, 1, 0, "MiteMiteThumbnails", sharedThumbnailer());
     qmlRegisterSingletonInstance(uri, 1, 0, "SkipStore", sharedSkipStore());

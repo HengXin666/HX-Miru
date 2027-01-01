@@ -4,6 +4,7 @@ add_library(mitemitecore STATIC
     AudioEffect.cpp AudioEffect.h
     AnimeLibrary.cpp AnimeLibrary.h
     ChapterNav.cpp ChapterNav.h
+    BookmarkStore.cpp BookmarkStore.h
     ByteLruCache.h
     Classifier.cpp Classifier.h
     DirModel.cpp DirModel.h

@@ -22,6 +22,7 @@ set(MITEMITE_TESTS
     tst_playbackerror
     tst_speedhold
     tst_abloop
+    tst_bookmarks
 )
 foreach(name IN LISTS MITEMITE_TESTS)
     add_executable(${name} ${name}.cpp testutil.h)

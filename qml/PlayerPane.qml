@@ -13,6 +13,8 @@
 // 长按倍速: holding → or a long press on the picture plays at the settings' hold speed, ↑↓ change gear meanwhile, and
 // letting go restores the speed; a short → still seeks 5 s (on release).
 // A-B 循环: L sets A, then B (mpv ab-loop-a/b), then clears; Shift+L clears. The span shows on the seek bar.
+// 书签: B adds one at the current position, Ctrl+B adds one and opens its note, Shift+B or 书签 in the bar lists them
+// (kept per file in bookmarks.json); each shows as a dot on the seek bar.
 import QtQuick
 import QtQuick.Dialogs
 import QtQuick.Window
@@ -36,6 +38,8 @@ FocusScope {
     property alias library: library
     property alias speedHold: speedHold
     property alias abLoop: abLoop
+    property alias bookmarks: bookmarks
+    property alias bookmarkPopup: bookmarkPopup
     property bool holdWhilePaused: true // controls stay while paused; the clean-picture shot turns it off
     property bool shotHold: App.shooting
     property bool autoNext: true
@@ -205,8 +209,8 @@ FocusScope {
         }
     }
 
-    readonly property bool popupOpen: bar.popupOpen || episodePopup.opened || effectsPopup.opened
-    function closePopups() { bar.closePopups(); episodePopup.close(); effectsPopup.close(); }
+    readonly property bool popupOpen: bar.popupOpen || episodePopup.opened || effectsPopup.opened || bookmarkPopup.opened
+    function closePopups() { bar.closePopups(); episodePopup.close(); effectsPopup.close(); bookmarkPopup.close(); }
 
     SpeedHold {
         id: speedHold
@@ -234,6 +238,21 @@ FocusScope {
         else if (step === AbLoop.SetB) osd.show("A-B 循环 " + clock(abLoop.a) + " – " + clock(abLoop.b), "repeat");
         else if (step === AbLoop.TooShort) osd.show("B 点离 A 点太近", "repeat");
         else osd.show("A-B 循环 关", "repeat");
+    }
+    Bookmarks { id: bookmarks; path: pane.path }
+    // withNote: open the list on the new bookmark's note (Ctrl+B); one already there (within 1 s) opens that one
+    function addBookmark(withNote) {
+        if (!path || mpv.duration <= 0)
+            return;
+        const t = mpv.position;
+        if (bookmarks.readOnly) {
+            osd.show("书签文件来自更新的版本, 只读", "bookmark");
+            return;
+        }
+        const added = bookmarks.add(t, "");
+        const near = bookmarks.list.find(b => Math.abs(b.time - t) < 1);
+        if (withNote && near) bookmarkPopup.edit(near.time);
+        else osd.show(added ? "已加书签 " + clock(t) : "这里已有书签 " + clock(near ? near.time : t), "bookmark");
     }
     function clearLoop() {
         if (!abLoop.hasA)
@@ -460,6 +479,12 @@ FocusScope {
 
             EffectsButton { id: effectsButton; effects: mpv.effects; active: effectsPopup.opened; onClicked: effectsPopup.toggle() }
             MediaTextButton {
+                id: bookmarkButton
+                text: "书签"
+                active: bookmarkPopup.opened
+                onClicked: bookmarkPopup.toggle()
+            }
+            MediaTextButton {
                 id: episodeButton
                 visible: pane.episodes.length > 1 && pane.episodeIndex >= 0
                 text: "选集"
@@ -488,6 +513,15 @@ FocusScope {
             onCompareRequested: pane.toggleCompare()
             onSettingsRequested: pane.host.openSettings("画质与补帧")
         }
+        BookmarkPopup {
+            id: bookmarkPopup
+            trigger: bookmarkButton
+            bounds: bar
+            bookmarks: bookmarks
+            clock: s => pane.clock(s)
+            onSeekRequested: t => mpv.seek(t, false, true)
+            onOpenedChanged: if (!opened) pane.forceActiveFocus()
+        }
         MediaPopup {
             id: episodePopup
             trigger: episodeButton
@@ -506,7 +540,7 @@ FocusScope {
         }
     }
 
-    SeekMarks { seekBar: bar.seekBar; duration: mpv.duration; loopA: abLoop.a; loopB: abLoop.b }
+    SeekMarks { seekBar: bar.seekBar; duration: mpv.duration; loopA: abLoop.a; loopB: abLoop.b; bookmarks: bookmarks.list }
 
     // the hover preview over the seek bar: a keyframe from a private headless mpv (SeekPreview), time below it
     Component {
@@ -574,8 +608,10 @@ FocusScope {
         }
     }
 
+    // typing a note (the bookmark list's field): ↑↓, Space and letters belong to the text, not the player
+    readonly property bool typing: !!Window.activeFocusItem && Window.activeFocusItem.cursorPosition !== undefined
     component Key: Shortcut {
-        enabled: pane.active && !subDialog.visible
+        enabled: pane.active && !subDialog.visible && !pane.typing
         Component.onCompleted: activated.connect(overlay.wake) // every key shows the bar with its effect
     }
     Key { sequence: "Space"; onActivated: pane.togglePlay() }
@@ -594,6 +630,9 @@ FocusScope {
     Key { sequence: "C"; onActivated: pane.toggleCompare() }
     Key { sequence: "L"; onActivated: pane.cycleLoop() }
     Key { sequence: "Shift+L"; onActivated: pane.clearLoop() }
+    Key { sequence: "B"; onActivated: pane.addBookmark(false) }
+    Key { sequence: "Ctrl+B"; onActivated: pane.addBookmark(true) }
+    Key { sequence: "Shift+B"; onActivated: bookmarkPopup.toggle() }
     Key { sequence: "["; onActivated: pane.setSpeed(mpv.speed - 0.1) }
     Key { sequence: "]"; onActivated: pane.setSpeed(mpv.speed + 0.1) }
     Key { sequence: "Backspace"; onActivated: pane.setSpeed(1) }
