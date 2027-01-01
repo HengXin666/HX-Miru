@@ -79,8 +79,9 @@ Item {
                 Layout.topMargin: Theme.space2
                 spacing: Theme.space2
                 Item { Layout.fillWidth: true }
-                Button { kind: "secondary"; iconName: "arrow-left"; text: "返回"; onClicked: panel.backRequested() }
+                Button { objectName: "errorBack"; kind: "secondary"; iconName: "arrow-left"; text: "返回"; onClicked: panel.backRequested() }
                 Button {
+                    objectName: "errorNext"
                     visible: panel.nextName !== ""
                     kind: "primary"
                     iconName: "skip-forward"

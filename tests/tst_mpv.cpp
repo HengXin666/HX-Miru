@@ -101,6 +101,36 @@ private slots:
         QVERIFY(!QFileInfo::exists(m_tmp.filePath("state/watch_later")));
     }
 
+    // keep-open pauses on the last frame at the end: mpv sends no end-file (eof), only eof-reached. The player has
+    // to save 已看完 on eof-reached; waiting for end-file left the last periodic save (9.84 s of 12) as the resume
+    // point, and the next open continued near the end. Opened again after the end, it starts at 0
+    void keepOpenEndIsEofReachedNotEndFile()
+    {
+        if (m_video.isEmpty())
+            QSKIP("ffmpeg not available to make a test video");
+        mitemite::MpvCore core(headless());
+        QSignalSpy loaded(&core, &mitemite::MpvCore::fileLoaded);
+        QSignalSpy ended(&core, &mitemite::MpvCore::endFile);
+        core.load(m_video);
+        QVERIFY(loaded.wait(10000));
+        core.setPaused(false);
+        QTRY_VERIFY_WITH_TIMEOUT(core.eofReached(), 10000);
+        QTest::qWait(300);
+        for (const QList<QVariant> &e : std::as_const(ended))
+            QVERIFY2(e.value(0).toString() != QStringLiteral("eof"), "keep-open sent end-file eof");
+        QVERIFY(core.paused());
+        QVERIFY2(core.position() > core.duration() - 0.2,
+                 qPrintable(QStringLiteral("%1 of %2").arg(core.position()).arg(core.duration())));
+
+        core.stop();
+        mitemite::MpvCore again(headless());
+        QSignalSpy loadedAgain(&again, &mitemite::MpvCore::fileLoaded);
+        again.load(m_video);
+        QVERIFY(loadedAgain.wait(10000));
+        QVERIFY2(again.position() < 0.2, qPrintable(QString::number(again.position())));
+        QVERIFY(!QFileInfo::exists(m_tmp.filePath("state/watch_later")));
+    }
+
     // The display size changes once per file, width and height together, rotation applied: a window fitted on the
     // first change never sees a mixed size (was: dwidth then dheight, e.g. 320x360 between 640x360 and 320x480)
     void videoSizeChangesAtOnce()

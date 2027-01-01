@@ -59,6 +59,7 @@ MediaPopup {
                 // reached it and the row both and switched twice (the saved value then read the opposite of the switch)
                 B.AbstractButton {
                     id: head
+                    objectName: "effect-" + row.key
                     width: parent.width
                     height: 34
                     enabled: row.usable
@@ -109,6 +110,7 @@ MediaPopup {
                         }
                         ToggleSwitch {
                             id: toggle
+                            objectName: "switch-" + row.key
                             anchors.right: parent.right
                             anchors.rightMargin: Theme.space2
                             anchors.verticalCenter: parent.verticalCenter

@@ -54,4 +54,16 @@ if(MITEMITE_BUILD_TESTS)
     set_target_properties(tst_ui PROPERTIES AUTOMOC ON)
     add_test(NAME tst_ui COMMAND tst_ui)
     set_tests_properties(tst_ui PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 120)
+
+    # the app's QML files from the source tree over a real App: 效果弹窗 and 出错面板. Its own output directory, so the
+    # app module's qmldir beside hx-mitemite does not shadow the App registered in the test
+    qt_add_executable(tst_qml tests/tst_qml.cpp MiteMiteApp.cpp MiteMiteApp.h MediaListModel.cpp MediaListModel.h
+        AnimeShelf.cpp AnimeShelf.h RecentShelf.cpp RecentShelf.h SingleInstance.cpp SingleInstance.h)
+    target_include_directories(tst_qml PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    target_compile_definitions(tst_qml PRIVATE MITEMITE_QML_DIR="${PROJECT_SOURCE_DIR}/qml")
+    target_link_libraries(tst_qml PRIVATE MiteMite::Core Qt6::Network Qt6::Quick Qt6::QuickControls2 Qt6::Test)
+    hxui_link(tst_qml)
+    set_target_properties(tst_qml PROPERTIES AUTOMOC ON RUNTIME_OUTPUT_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/qmltest)
+    add_test(NAME tst_qml COMMAND tst_qml)
+    set_tests_properties(tst_qml PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;HXUI_REDUCED_MOTION=1" TIMEOUT 120)
 endif()

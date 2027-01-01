@@ -83,9 +83,10 @@ FocusScope {
     }
 
     function episodeLabel(e) { return e.special ? "SP" : e.episode >= 0 ? "第 " + e.episode + " 話" : e.name; }
+    // at the end the position is the last frame's, a little short of the duration; the end counts as the duration
     function saveProgress() {
         if (path && mpv.duration > 0)
-            library.saveProgress(path, mpv.position, mpv.duration, App.recordHistory);
+            library.saveProgress(path, mpv.eofReached ? mpv.duration : mpv.position, mpv.duration, App.recordHistory);
     }
     function openEpisode(delta) {
         const i = episodeIndex + delta;
@@ -222,10 +223,9 @@ FocusScope {
             if (pane.wantPlay) play(); else pause();
             pane.loading = false;
         }
-        onEndFile: reason => {
-            if (reason === "eof") pane.saveProgress();
-            if (reason === "error") pane.loading = false;
-        }
+        // keep-open pauses on the last frame: the end is eof-reached, never end-file (eof)
+        onEofReachedChanged: if (eofReached) pane.saveProgress()
+        onEndFile: reason => { if (reason === "error") pane.loading = false; }
         onVideoSizeChanged: {
             if (videoSize.width > 0 && videoSize.height > 0 && pane.path && pane.sizedPath !== pane.path) {
                 pane.sizedPath = pane.path;

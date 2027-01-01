@@ -55,6 +55,21 @@ private slots:
         QVERIFY(s.get(ep).finished);
     }
 
+    // The player saves the end as the duration on eof-reached: a short clip whose last periodic save was well before
+    // the end (9.84 of 12: below 92% and outside the 10% tail) is finished, and opens from the start
+    void savedAtTheEndIsFinished()
+    {
+        QTemporaryDir tmp;
+        ProgressStore s(tmp.path());
+        const QString clip = QStringLiteral("/v/clip.mkv");
+        s.update(clip, 9.84, 12.021);
+        QVERIFY(!s.get(clip).finished);
+        s.update(clip, 12.021, 12.021);
+        QVERIFY(s.get(clip).finished);
+        s.update(clip, 0.4, 12.021); // opened again: an early save keeps the mark
+        QVERIFY(s.get(clip).finished);
+    }
+
     // The broken file is moved aside before anything is written, so the next save cannot wipe it
     void brokenFileKept()
     {
