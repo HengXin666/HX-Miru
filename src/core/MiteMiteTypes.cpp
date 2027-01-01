@@ -1,5 +1,6 @@
 #include "MiteMiteTypes.h"
 
+#include "AbLoop.h"
 #include "AnimeLibrary.h"
 #include "ChapterNav.h"
 #include "Classifier.h"
@@ -45,6 +46,7 @@ void registerQmlTypes()
     qmlRegisterType<AnimeLibrary>(uri, 1, 0, "AnimeLibrary");
     qmlRegisterType<SkipPlanner>(uri, 1, 0, "SkipPlanner");
     qmlRegisterType<SpeedHold>(uri, 1, 0, "SpeedHold");
+    qmlRegisterType<AbLoop>(uri, 1, 0, "AbLoop");
     qmlRegisterSingletonInstance(uri, 1, 0, "MiteMiteImages", sharedPipeline());
     qmlRegisterSingletonInstance(uri, 1, 0, "MiteMiteThumbnails", sharedThumbnailer());
     qmlRegisterSingletonInstance(uri, 1, 0, "SkipStore", sharedSkipStore());
