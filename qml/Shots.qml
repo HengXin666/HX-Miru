@@ -30,6 +30,8 @@ QtObject {
             { name: "player-seek", wait: 8000, hoverAt: 5000 },
             { name: "player-osd", wait: 7000 },
             { name: "player-chapter", wait: 7000 },
+            { name: "player-skip", wait: 7000 },
+            { name: "player-skip-marks", wait: 7000 },
             { name: "player-episodes", wait: 7000 },
             { name: "player-speed", wait: 7000 },
             { name: "player-effects", wait: 9000 },
@@ -50,6 +52,7 @@ QtObject {
             { name: "settings-update", wait: 1500 },
             { name: "settings-update-compare", wait: 1500 },
             { name: "settings-privacy", wait: 1200 },
+            { name: "settings-skip", wait: 1200 },
             { name: "player-compare", wait: 9000 },
             { name: "player-zoom-compare", wait: 14000 }
         ];
@@ -92,6 +95,8 @@ QtObject {
         case "player-seek":
         case "player-osd":
         case "player-chapter":
+        case "player-skip":
+        case "player-skip-marks":
         case "player-episodes":
         case "player-speed":
         case "player-effects":
@@ -137,6 +142,9 @@ QtObject {
         case "settings-privacy":
             seedRecent();
             win.openSettings("隐私");
+            break;
+        case "settings-skip":
+            win.openSettings("片头片尾");
             break;
         case "settings-picture":
         case "settings-audio":
@@ -200,6 +208,8 @@ QtObject {
     }
     function act(view) {
         const p = win.player;
+        if (view !== "player-skip")
+            p.skipChip.dismissedStart = p.skipChip.segment.start ?? -1; // the chip only in its own shot (paused in OP)
         if (view === "player-clean") {
             p.shotHold = false;
             p.holdWhilePaused = false;
@@ -211,6 +221,8 @@ QtObject {
             p.setVolume(60);
         } else if (view === "player-chapter") {
             p.jumpChapter(1); // PgDn inside OP: on to 本篇
+        } else if (view === "player-skip-marks") {
+            p.bar.openPopup("settings");
         } else if (view === "player-episodes") {
             p.episodePopup.open();
         } else if (view === "player-speed") {
@@ -240,6 +252,7 @@ QtObject {
             win.classify.close();
         if (s.view.startsWith("player")) {
             win.player.closePopups();
+            win.player.skipChip.dismissedStart = -1;
             win.player.mpv.compare = false;
             win.player.resetView();
             win.player.osd.hide();

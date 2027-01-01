@@ -8,7 +8,8 @@
 // 画质增强, 硬解 and 音效 really run (mpv read back) and opens their quick switches; the choices are the settings
 // page's, remembered per kind of video (anime folders vs everything else), and follow it live.
 // Chapters cut the seek bar into segments (HX-UI-Qt SeekBar, title on hover); PgUp / PgDn, a middle click and
-// Shift+middle click jump to the previous / next chapter.
+// Shift+middle click jump to the previous / next chapter. In an intro or outro (OP / ED chapters, or the show's
+// marks from the settings popup) SkipSegmentChip offers 跳过片头 / 跳过片尾, or skips by itself (设置 → 片头片尾).
 import QtQuick
 import QtQuick.Dialogs
 import HxUi
@@ -25,6 +26,7 @@ FocusScope {
     property alias bar: bar
     property alias osd: osd
     property alias upNext: upNext
+    property alias skipChip: skipChip
     property alias episodePopup: episodePopup
     property alias effectsPopup: effectsPopup
     property alias library: library
@@ -379,14 +381,17 @@ FocusScope {
                 active: episodePopup.opened
                 onClicked: episodePopup.toggle()
             }
-            settingsContent: MediaOptionList {
-                title: "播放完毕"
-                align: Text.AlignLeft
-                minWidth: 160
-                model: [{ text: "自动播放下一集", value: true }, { text: "暂停在结尾", value: false }]
-                current: pane.autoNext
-                onPicked: v => pane.autoNext = v
-            }
+            settingsContent: [
+                MediaOptionList {
+                    title: "播放完毕"
+                    align: Text.AlignLeft
+                    minWidth: 160
+                    model: [{ text: "自动播放下一集", value: true }, { text: "暂停在结尾", value: false }]
+                    current: pane.autoNext
+                    onPicked: v => pane.autoNext = v
+                },
+                SkipMarkList { planner: skipChip.planner; pane: pane }
+            ]
         }
         EffectsPopup {
             id: effectsPopup
@@ -459,6 +464,15 @@ FocusScope {
         counting: mpv.eofReached
         onClicked: pane.openEpisode(1)
         onCancelled: pane.upNextDismissed = true
+    }
+    SkipSegmentChip {
+        id: skipChip
+        pane: pane
+        anchors.right: parent.right
+        anchors.rightMargin: Theme.space4
+        y: upNext.shown ? upNext.y - height - Theme.space2
+                        : parent.height - height - (overlay.shown ? bar.height + Theme.space3 : Theme.space5)
+        Behavior on y { enabled: !Theme.reducedMotion; NumberAnimation { duration: Theme.durBase; easing.type: Easing.OutCubic } }
     }
 
     FileDialog {
