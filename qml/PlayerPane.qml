@@ -608,8 +608,10 @@ FocusScope {
         }
     }
 
+    // typing a note (the bookmark list's field): ↑↓, Space and letters belong to the text, not the player
+    readonly property bool typing: !!Window.activeFocusItem && Window.activeFocusItem.cursorPosition !== undefined
     component Key: Shortcut {
-        enabled: pane.active && !subDialog.visible
+        enabled: pane.active && !subDialog.visible && !pane.typing
         Component.onCompleted: activated.connect(overlay.wake) // every key shows the bar with its effect
     }
     Key { sequence: "Space"; onActivated: pane.togglePlay() }
