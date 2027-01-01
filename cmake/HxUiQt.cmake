@@ -22,7 +22,6 @@ endif()
 include(FetchContent)
 FetchContent_Declare(HxUiQt
     GIT_REPOSITORY ${HXUI_GIT}
-    # 临时钉 HX-UI-Qt#53 的提交 (更新日志与版本对比, 0.22.0); UI-Qt 合并打 tag 后改回 v0.22.0 与 GIT_SHALLOW TRUE
-    GIT_TAG        a8fb4e56a79946b8d10794e4240a7a4d50f2e668
-    GIT_SHALLOW    FALSE)
+    GIT_TAG        v0.22.0
+    GIT_SHALLOW    TRUE)
 FetchContent_MakeAvailable(HxUiQt)
