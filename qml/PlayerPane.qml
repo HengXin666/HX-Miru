@@ -6,7 +6,8 @@
 // visible part only. 对比 (C) splits the picture into original and enhanced at a line the user drags; X held
 // shows the original. The bar's effect status shows whether 补帧,
 // 画质增强, 硬解 and 音效 really run (mpv read back) and opens their quick switches; the choices are the settings
-// page's, remembered per kind of video (anime folders vs everything else), and follow it live.
+// page's, remembered per kind of video (anime folders vs everything else), and follow it live. Right click opens
+// PlayerMenu; the keys are registered actions (PlayerActions.qml in Main, docs/actions.md).
 // Chapters cut the seek bar into segments (HX-UI-Qt SeekBar, title on hover); PgUp / PgDn, a middle click and
 // Shift+middle click jump to the previous / next chapter. In an intro or outro (OP / ED chapters, or the show's
 // marks from the settings popup) SkipSegmentChip offers 跳过片头 / 跳过片尾, or skips by itself (设置 → 片头片尾).
@@ -222,7 +223,7 @@ FocusScope {
         }
     }
     Keys.onReleased: e => {
-        if (e.key === Qt.Key_Right && !e.isAutoRepeat) {
+        if (speedHold.holding && !e.isAutoRepeat && pane.isSeekForwardKey(e)) {
             speedHold.release();
             e.accepted = true;
         }
@@ -232,8 +233,13 @@ FocusScope {
         }
     }
 
-    readonly property bool popupOpen: bar.popupOpen || episodePopup.opened || effectsPopup.opened || bookmarkPopup.opened
-    function closePopups() { bar.closePopups(); episodePopup.close(); effectsPopup.close(); bookmarkPopup.close(); }
+    readonly property bool popupOpen: bar.popupOpen || episodePopup.opened || effectsPopup.opened || bookmarkPopup.opened || menu.opened || info.opened
+    function closePopups() { bar.closePopups(); episodePopup.close(); effectsPopup.close(); bookmarkPopup.close(); menu.close(); info.close(); }
+    // the keys, the context menu and the palette: PlayerActions.qml
+    readonly property bool dialogOpen: subDialog.visible || playerTracks.dialogOpen || typing // typing: the bookmark note field has the keys
+    function loadSubtitle() { subDialog.open(); }
+    function showMenu(x, y) { closePopups(); menu.show(x === undefined ? width / 2 : x, y === undefined ? height / 2 : y); }
+    function showInfo() { closePopups(); info.open(); }
 
     SpeedHold {
         id: speedHold
@@ -243,6 +249,11 @@ FocusScope {
     }
     // the release of → only reaches the pane while it has the keys: the window losing focus, a popup opening or focus
     // moving elsewhere while held would leave the hold speed on, so each of those restores the speed from before
+    // the release of whatever key player.seekForward is bound to (→ unless rebound); a modifier let go first still counts
+    function isSeekForwardKey(e) {
+        const bare = Actions.sequenceFor(e.key, 0);
+        return Actions.keys("player.seekForward").some(k => k === bare || k.endsWith("+" + bare));
+    }
     readonly property bool keysHere: active && activeFocus && Window.active && !popupOpen
     onKeysHereChanged: if (!keysHere && !pointer.pressed) speedHold.cancel() // a long press on the picture ends on its own release
     onActiveChanged: if (!active) speedHold.cancel()
@@ -360,7 +371,7 @@ FocusScope {
         property point last
         property bool dragged: false
         anchors.fill: parent
-        acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.BackButton | Qt.ForwardButton
+        acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton | Qt.BackButton | Qt.ForwardButton
         cursorShape: pane.zoomed ? (pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor) : Qt.ArrowCursor
         pressAndHoldInterval: 500
         onPressed: m => { last = Qt.point(m.x, m.y); dragged = false; }
@@ -379,7 +390,8 @@ FocusScope {
             pane.applyView(App.videoPanBy(pane.view, Qt.point(dx, dy), mpv.videoSize, Qt.size(pane.width, pane.height)));
         }
         onClicked: m => {
-            if (m.button === Qt.BackButton) pane.openEpisode(-1);
+            if (m.button === Qt.RightButton) pane.showMenu(m.x, m.y);
+            else if (m.button === Qt.BackButton) pane.openEpisode(-1);
             else if (m.button === Qt.ForwardButton) pane.openEpisode(1);
             else if (m.button === Qt.MiddleButton) pane.jumpChapter(m.modifiers & Qt.ShiftModifier ? -1 : 1);
             else if (!dragged) pane.togglePlay();
@@ -503,7 +515,7 @@ FocusScope {
             onFullscreenRequested: pane.fullscreenRequested()
             onPreviousRequested: pane.openEpisode(-1)
             onNextRequested: pane.openEpisode(1)
-            onSubtitleLoadRequested: subDialog.open()
+            onSubtitleLoadRequested: pane.loadSubtitle()
 
             EffectsButton { id: effectsButton; effects: mpv.effects; active: effectsPopup.opened; onClicked: effectsPopup.toggle() }
             MediaTextButton {
@@ -637,50 +649,9 @@ FocusScope {
         }
     }
 
-    // typing a note (the bookmark list's field): ↑↓, Space and letters belong to the text, not the player
-    readonly property bool typing: !!Window.activeFocusItem && Window.activeFocusItem.cursorPosition !== undefined
-    component Key: Shortcut {
-        enabled: pane.active && !subDialog.visible && !pane.typing
-        Component.onCompleted: activated.connect(overlay.wake) // every key shows the bar with its effect
-    }
-    Key { sequence: "Space"; onActivated: pane.togglePlay() }
-    Key { sequence: "Left"; onActivated: pane.seekBy(-5) }
-    // held: SpeedHold; the release comes through Keys.onReleased. Repeats land here too and are ignored by press()
-    // without the keys here its release would never come, so it stays a plain seek
-    Key { sequence: "Right"; onActivated: pane.keysHere ? speedHold.press(mpv.speed) : pane.seekBy(5) }
-    Key { sequence: "Shift+Left"; onActivated: pane.seekBy(-60) }
-    Key { sequence: "Shift+Right"; onActivated: pane.seekBy(60) }
-    Key { sequence: "Up"; onActivated: if (!speedHold.step(1)) pane.setVolume(mpv.volume + 5) }
-    Key { sequence: "Down"; onActivated: if (!speedHold.step(-1)) pane.setVolume(mpv.volume - 5) }
-    Key { sequence: "M"; onActivated: bar.muteRequested(!mpv.muted) }
-    Key { sequences: ["Ctrl+=", "Ctrl++"]; onActivated: pane.zoomBy(0.3219, pane.width / 2, pane.height / 2) }
-    Key { sequence: "Ctrl+-"; onActivated: pane.zoomBy(-0.3219, pane.width / 2, pane.height / 2) }
-    Key { sequence: "Ctrl+0"; onActivated: pane.resetView() }
-    Key { sequence: "C"; onActivated: pane.toggleCompare() }
-    Key { sequence: "L"; onActivated: pane.cycleLoop() }
-    Key { sequence: "Shift+L"; onActivated: pane.clearLoop() }
-    Key { sequence: "B"; onActivated: pane.addBookmark(false) }
-    Key { sequence: "Ctrl+B"; onActivated: pane.addBookmark(true) }
-    Key { sequence: "Shift+B"; onActivated: bookmarkPopup.toggle() }
-    Key { sequence: "["; onActivated: pane.setSpeed(mpv.speed - 0.1) }
-    Key { sequence: "]"; onActivated: pane.setSpeed(mpv.speed + 0.1) }
-    Key { sequence: "Backspace"; onActivated: pane.setSpeed(1) }
-    Key { sequence: "J"; onActivated: pane.cycleTrack("sub", 1) }
-    Key { sequence: "Shift+J"; onActivated: pane.cycleTrack("sub", -1) }
-    Key { sequence: "A"; onActivated: pane.cycleTrack("audio", 1) }
-    Key { sequence: "S"; onActivated: pane.screenshot() }
-    Key { sequence: "N"; onActivated: pane.openEpisode(1) }
-    Key { sequence: "P"; onActivated: pane.openEpisode(-1) }
-    Key { sequence: "PgDown"; onActivated: pane.jumpChapter(1) }
-    Key { sequence: "PgUp"; onActivated: pane.jumpChapter(-1) }
-    Key { sequence: "."; onActivated: mpv.stepFrame(false) }
-    Key { sequence: ","; onActivated: mpv.stepFrame(true) }
-    Key {
-        sequence: "Esc"
-        onActivated: {
-            if (pane.popupOpen) pane.closePopups();
-            else if (pane.host.fullscreen) pane.fullscreenRequested();
-            else pane.leave();
-        }
-    }
+    // typing a note (the bookmark list's field): ↑↓, Space and letters belong to the text, not the player. Only the
+    // player's own popups count: the command palette's field must not disable the actions it lists
+    readonly property bool typing: bookmarkPopup.opened && !!Window.activeFocusItem && Window.activeFocusItem.cursorPosition !== undefined
+    PlayerMenu { id: menu; pane: pane }
+    PlayerInfo { id: info; pane: pane }
 }

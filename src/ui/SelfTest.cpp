@@ -1,20 +1,25 @@
 #include "SelfTest.h"
 
+#include "ActionRegistry.h"
 #include "ImageDecoder.h"
 #include "Interpolation.h"
 #include "MediaTypes.h"
+#include "MiteMiteApp.h"
 #include "MpvCore.h"
 
 #include <QDir>
 #include <QEventLoop>
 #include <QFileInfo>
+#include <QKeySequence>
 #include <QQmlComponent>
 #include <QQmlEngine>
 #include <QTimer>
+#include <QUrl>
 
 #include <mpv/client.h>
 
 #include <cmath>
+#include <memory>
 #include <cstdio>
 
 namespace mitemite {
@@ -35,6 +40,99 @@ Check checkQml()
     if (main.isReady())
         return {QStringLiteral("qml"), true, QStringLiteral("HxMiteMite.App/Main compiled")};
     return {QStringLiteral("qml"), false, main.errorString().trimmed()};
+}
+
+// The keys and 设置 → 快捷键 as the compiled QML sees them: qmlcachegen's AOT once dropped the dependency of
+// AppAction.sequences on the registry, which left every shortcut unbound and the settings page empty
+Check checkActions()
+{
+    const QString name = QStringLiteral("actions");
+    QQmlEngine engine;
+    auto seqs = [](QObject *o) {
+        QStringList out;
+        for (const QVariant &v : o->property("sequences").toList())
+            out << v.value<QKeySequence>().toString(QKeySequence::PortableText);
+        return out;
+    };
+    auto load = [&engine](const char *type, QString &error) -> std::unique_ptr<QObject> {
+        QQmlComponent c(&engine);
+        c.loadFromModule("HxMiteMite.App", type, QQmlComponent::PreferSynchronous);
+        std::unique_ptr<QObject> o(c.create());
+        if (!o)
+            error = QString::fromLatin1(type) + QStringLiteral(": ") + c.errorString().trimmed();
+        return o;
+    };
+
+    // in the app's order: the settings page and the Shortcuts exist before the actions register, and the QML
+    // reaches the singleton first, so only bindings that really follow Actions end up filled
+    QString error;
+    const std::unique_ptr<QObject> page = load("SettingsGroupKeys", error);
+    const std::unique_ptr<QObject> actions = page ? load("PlayerActions", error) : nullptr;
+    if (!actions)
+        return {name, false, error};
+    auto *reg = engine.singletonInstance<ActionRegistry *>("HxMiteMite.App", "Actions");
+    QObject *play = reg ? reg->action(QStringLiteral("player.playPause")) : nullptr;
+    if (!play)
+        return {name, false, QStringLiteral("player.playPause not registered")};
+    if (seqs(play) != QStringList{QStringLiteral("Space")})
+        return {name, false, QStringLiteral("player.playPause is bound to [%1], not Space").arg(seqs(play).join(u','))};
+    reg->setKeys(QStringLiteral("player.playPause"), {QStringLiteral("Ctrl+Alt+F12")}); // this run persists nothing
+    const QStringList rebound = seqs(play);
+    reg->reset(QStringLiteral("player.playPause"));
+    if (rebound != QStringList{QStringLiteral("Ctrl+Alt+F12")})
+        return {name, false, QStringLiteral("a rebound key did not reach the Shortcut: [%1]").arg(rebound.join(u','))};
+    const int rows = page->property("rows").toList().size();
+    if (rows != reg->list().size())
+        return {name, false, QStringLiteral("设置 → 快捷键 lists %1 of %2 actions").arg(rows).arg(reg->list().size())};
+    return {name, true, QStringLiteral("%1 actions, keys follow rebinding, 设置 → 快捷键 lists them all").arg(rows)};
+}
+
+// The effect bindings as the compiled QML runs them: EffectsPopup.value() and 设置 → 画质与补帧's value() read a
+// revision counter only to depend on it, and AOT once dropped a bare `popup.rev;` read, so ticks and rows stopped
+// following saved changes. A bump of rev must re-run a binding that calls value(); nothing is written to App's
+// settings (value() only reads them; the App here exists only for this check, the self-test has none otherwise)
+Check checkEffects()
+{
+    const QString name = QStringLiteral("effects");
+    MiteMiteApp state{StartOptions{}};
+    MiteMiteApp::setInstance(&state);
+    struct Unset { ~Unset() { MiteMiteApp::setInstance(nullptr); } } unset;
+    QQmlEngine engine;
+    QQmlComponent c(&engine);
+    c.setData(R"(import QtQuick
+import HxMiteMite.App
+Item {
+    Item { id: anchor; property bool hovered: false }
+    EffectsPopup {
+        id: popup
+        trigger: anchor
+        kind: "anime"
+        mpv: QtObject { property var effects: [] }
+        osd: QtObject { function show(text, icon) {} }
+    }
+    SettingsGroupPicture { id: picture }
+    property QtObject popupObject: popup
+    property QtObject pictureObject: picture
+    // Math.random(): the value changes on every run of the binding, so a re-run shows as a new number
+    property real popupRuns: popup.value("level").length * 0 + Math.random()
+    property real pictureRuns: picture.value("level").length * 0 + Math.random()
+}
+)",
+              QUrl(QStringLiteral("file:///self-test/Effects.qml")));
+    std::unique_ptr<QObject> root(c.create());
+    if (!root)
+        return {name, false, c.errorString().trimmed()};
+    for (const char *which : {"popup", "picture"}) {
+        const QByteArray object = QByteArray(which) + "Object", runs = QByteArray(which) + "Runs";
+        auto *target = root->property(object.constData()).value<QObject *>();
+        if (!target)
+            return {name, false, QString::fromLatin1(which) + QStringLiteral(": not created")};
+        const double before = root->property(runs.constData()).toDouble();
+        target->setProperty("rev", target->property("rev").toInt() + 1);
+        if (root->property(runs.constData()).toDouble() == before)
+            return {name, false, QString::fromLatin1(which) + QStringLiteral(".value() does not follow rev: a saved change would not show")};
+    }
+    return {name, true, QStringLiteral("EffectsPopup and 设置 → 画质与补帧 follow saved changes")};
 }
 
 Check checkImage(const QString &path)
@@ -143,7 +241,7 @@ Check checkInterpolation(const QString &path)
 
 int runSelfTest(const QStringList &files)
 {
-    QList<Check> checks{{QStringLiteral("libvips"), true, decoder::backendInfo()}, checkQml()};
+    QList<Check> checks{{QStringLiteral("libvips"), true, decoder::backendInfo()}, checkQml(), checkActions(), checkEffects()};
     for (const QString &f : files) {
         const QString path = QFileInfo(f).absoluteFilePath();
         switch (kindOf(path)) {

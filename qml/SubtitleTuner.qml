@@ -9,6 +9,15 @@ Column {
     id: root
     required property var tracks // PlayerTracks
     readonly property var mpv: tracks.mpv
+    // the action's first key as the user bound it (设置 → 快捷键), "" when unbound; reads keymap so tips follow changes
+    function key(id) {
+        const k = Actions.keymap[id];
+        return k && k.length ? Actions.keyText(k[0]) : "";
+    }
+    function tip(text, id, suffix) {
+        const k = key(id);
+        return k ? text + " (" + k + (suffix || "") + ")" : text;
+    }
     spacing: 0
     width: 220
 
@@ -25,28 +34,28 @@ Column {
         label: "延迟"
         value: Math.abs(root.mpv.subtitleDelay) < 0.0005 ? "0 秒"
              : (root.mpv.subtitleDelay > 0 ? "+" : "−") + root.tracks.seconds(Math.abs(root.mpv.subtitleDelay)) + " 秒"
-        lessTip: "提前 50 ms (Z 每次 100 ms)"
-        moreTip: "延后 50 ms (Shift+Z 每次 100 ms)"
+        lessTip: root.tip("提前 50 ms", "player.subDelayEarlier", " 每次 100 ms")
+        moreTip: root.tip("延后 50 ms", "player.subDelayLater", " 每次 100 ms")
         onStep: dir => root.tracks.adjustDelay(dir * 0.05)
     }
     Stepper {
         label: "字号"
         value: Math.round(App.subtitleScale * 100) + "%"
-        lessTip: "缩小 (Shift+G)"
-        moreTip: "放大 (G)"
+        lessTip: root.tip("缩小", "player.subSmaller")
+        moreTip: root.tip("放大", "player.subBigger")
         onStep: dir => root.tracks.adjustScale(dir * 0.1)
     }
     Stepper {
         label: "位置"
         value: App.subtitleOffset === 0 ? "默认" : (App.subtitleOffset > 0 ? "上移 " : "下移 ") + Math.abs(App.subtitleOffset) + "%"
-        lessTip: "下移 (Shift+R)"
-        moreTip: "上移 (R)"
+        lessTip: root.tip("下移", "player.subDown")
+        moreTip: root.tip("上移", "player.subUp")
         onStep: dir => root.tracks.adjustOffset(dir)
     }
     MediaOptionList {
         align: Text.AlignLeft
         minWidth: root.width
-        model: [{ text: "字幕复位 (Shift+Backspace)", value: "reset" }, { text: "加载外挂音轨…", value: "audio" }]
+        model: [{ text: root.tip("字幕复位", "player.subReset"), value: "reset" }, { text: "加载外挂音轨…", value: "audio" }]
         current: ""
         onPicked: v => v === "reset" ? root.tracks.resetSubtitles() : root.tracks.openAudioDialog()
     }

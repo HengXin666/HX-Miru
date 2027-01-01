@@ -15,6 +15,7 @@
 | `SettingsGroupPicture.qml` | 画质与补帧 (补帧, 画质增强, 硬解) | 32 |
 | `SettingsGroupAudio.qml` | 音效 | 34 |
 | `SettingsGroupAnime.qml` | 番剧 | 40 |
+| `SettingsGroupKeys.qml` | 快捷键 (改绑, 冲突, 恢复默认; 见 `docs/actions.md`) | 60 |
 
 ## 加一组
 

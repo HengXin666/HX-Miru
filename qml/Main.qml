@@ -1,5 +1,6 @@
 // HX-MiteMite window: viewer, grid, player, anime list, recent and settings in one frameless window; also the shot hooks
 import QtQuick
+import QtQuick.Dialogs
 import QtQuick.Window
 import HxUi
 import HxMiteMite.Core
@@ -18,6 +19,7 @@ AppWindow {
     property alias recent: recent
     property alias settings: settings
     property alias classify: classify
+    property alias commandPalette: commandPalette
     readonly property var player: playerLoader.item
     property point shotHover: Qt.point(-1, -1) // the shooter moves the pointer here (hover shots)
     property var shotUpdater: null // the shooter's stand-in for Updater (a source build has nothing to offer)
@@ -394,12 +396,58 @@ AppWindow {
     ClassifyDialog { id: classify; host: win }
     Shots { id: shots; win: win }
 
-    Shortcut { sequences: ["F", "F11"]; enabled: !classify.opened && win.mode !== "anime" && win.mode !== "recent" && win.mode !== "settings"; onActivated: win.toggleFullscreen() }
-    Shortcut { sequence: "Esc"; enabled: win.fullscreen && win.mode !== "player" && win.mode !== "settings"; onActivated: win.showNormal() }
-    Shortcut { sequence: "Esc"; enabled: win.mode === "settings"; onActivated: win.closeSettings() }
-    Shortcut { sequence: "Ctrl+,"; enabled: !classify.opened; onActivated: win.mode === "settings" ? win.closeSettings() : win.openSettings() }
-    Shortcut { sequence: "Alt+Home"; enabled: !classify.opened && win.mode !== "player"; onActivated: win.goHome() }
-    Shortcut { sequences: [StandardKey.Quit]; onActivated: win.close() }
-    Shortcut { sequence: "Ctrl+O"; enabled: !classify.opened && !openDialogs.busy; onActivated: openDialogs.openFile() }
-    Shortcut { sequence: "Ctrl+Shift+O"; enabled: !classify.opened && !openDialogs.busy; onActivated: openDialogs.openFolder() }
+    PlayerActions { pane: win.player }
+    CommandPalette { id: commandPalette }
+    component WinAction: AppAction { group: "窗口" }
+    readonly property list<string> pageScopes: ["grid", "viewer", "anime", "recent", "settings"]
+    WinAction {
+        actionId: "window.palette"; title: "命令面板"; iconName: "search"; defaultKeys: ["Ctrl+Shift+P", "Ctrl+K"]
+        enabled: !classify.opened && !commandPalette.opened; onActivated: commandPalette.show()
+    }
+    WinAction {
+        actionId: "window.openFile"; title: "打开文件…"; iconName: "folder-open"; defaultKeys: ["Ctrl+O"]
+        enabled: !classify.opened && !openDialogs.busy; onActivated: openDialogs.openFile()
+    }
+    WinAction {
+        actionId: "window.openFolder"; title: "打开文件夹…"; iconName: "folder"; defaultKeys: ["Ctrl+Shift+O"]
+        enabled: !classify.opened && !openDialogs.busy; onActivated: openDialogs.openFolder()
+    }
+    WinAction {
+        actionId: "window.fullscreen"; title: "全屏"; iconName: "maximize"; defaultKeys: ["F", "F11"]; scopes: ["grid", "viewer", "player"]
+        checkable: true; checked: win.fullscreen
+        enabled: !classify.opened && win.mode !== "anime" && win.mode !== "recent" && win.mode !== "settings"; onActivated: win.toggleFullscreen()
+    }
+    WinAction {
+        actionId: "window.exitFullscreen"; title: "退出全屏"; iconName: "minimize"; defaultKeys: ["Esc"]; scopes: ["grid", "anime"]
+        enabled: win.fullscreen && (win.mode === "grid" || win.mode === "anime"); onActivated: win.showNormal()
+    }
+    WinAction {
+        actionId: "window.settings"; title: "设置"; iconName: "settings"; defaultKeys: ["Ctrl+,"]
+        enabled: !classify.opened; onActivated: win.mode === "settings" ? win.closeSettings() : win.openSettings()
+    }
+    WinAction {
+        actionId: "window.keys"; title: "自定义快捷键"; iconName: "keyboard"
+        enabled: !classify.opened; onActivated: win.openSettings("快捷键")
+    }
+    WinAction {
+        actionId: "window.closeSettings"; title: "关闭设置"; iconName: "arrow-left"; defaultKeys: ["Esc"]; scopes: ["settings"]
+        enabled: win.mode === "settings"; onActivated: win.closeSettings()
+    }
+    WinAction {
+        actionId: "window.home"; title: "主页"; iconName: "house"; defaultKeys: ["Alt+Home"]; scopes: win.pageScopes
+        enabled: !classify.opened && win.mode !== "player"; onActivated: win.goHome()
+    }
+    WinAction {
+        actionId: "window.recent"; title: "最近播放"; iconName: "clock"
+        enabled: !classify.opened; onActivated: win.showRecent()
+    }
+    WinAction {
+        actionId: "window.anime"; title: "番剧"; iconName: "library"
+        enabled: !classify.opened && App.animeEnabled; onActivated: win.showAnime()
+    }
+    WinAction {
+        actionId: "window.theme"; title: "切换亮色 / 暗色"; iconName: Theme.dark ? "sun" : "moon"
+        onActivated: App.theme = Theme.dark ? "light" : "dark"
+    }
+    WinAction { actionId: "window.quit"; title: "退出"; iconName: "log-out"; defaultKeys: ["Ctrl+Q"]; onActivated: win.close() }
 }

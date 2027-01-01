@@ -158,20 +158,24 @@ FocusScope {
         total: pane.imageCount
     }
 
-    component Key: Shortcut { enabled: pane.active; context: Qt.WindowShortcut }
-    Key { sequences: ["Right", "PgDown", "Space"]; onActivated: pane.step(1) }
-    Key { sequences: ["Left", "PgUp", "Backspace"]; onActivated: pane.step(-1) }
-    Key { sequence: "Home"; onActivated: pane.first() }
-    Key { sequence: "End"; onActivated: pane.last() }
-    Key { sequences: [StandardKey.Delete]; onActivated: pane.trashCurrent() }
-    Key { sequences: ["Return", "Enter"]; onActivated: pane.gridRequested() }
-    Key { sequence: "Esc"; enabled: pane.active && !pane.host.fullscreen; onActivated: pane.gridRequested() }
-    Key { sequences: [StandardKey.Copy]; onActivated: pane.copyCurrent() }
-    Key { sequence: "R"; onActivated: stage.turn = (stage.turn + 90) % 360 }
-    Key { sequence: "Shift+R"; onActivated: stage.turn = (stage.turn + 270) % 360 }
-    Key { sequence: "I"; onActivated: pane.infoShown = !pane.infoShown }
-    Key { sequences: ["+", "="]; onActivated: stage.view.zoomIn() }
-    Key { sequence: "-"; onActivated: stage.view.zoomOut() }
-    Key { sequence: "0"; onActivated: stage.view.fit() }
-    Key { sequence: "1"; onActivated: stage.view.actualSize() }
+    component Key: AppAction { enabled: pane.active; group: "看图"; scopes: ["viewer"] }
+    Key { actionId: "viewer.next"; title: "下一张"; iconName: "chevron-right"; defaultKeys: ["Right", "PgDown", "Space"]; onActivated: pane.step(1) }
+    Key { actionId: "viewer.prev"; title: "上一张"; iconName: "chevron-left"; defaultKeys: ["Left", "PgUp", "Backspace"]; onActivated: pane.step(-1) }
+    Key { actionId: "viewer.first"; title: "第一张"; defaultKeys: ["Home"]; onActivated: pane.first() }
+    Key { actionId: "viewer.last"; title: "最后一张"; defaultKeys: ["End"]; onActivated: pane.last() }
+    Key { actionId: "viewer.trash"; title: "移到回收站"; iconName: "trash-2"; defaultKeys: ["Del"]; onActivated: pane.trashCurrent() }
+    Key { actionId: "viewer.grid"; title: "网格"; iconName: "layout-dashboard"; defaultKeys: ["Return", "Enter"]; onActivated: pane.gridRequested() }
+    // fullscreen: leaves fullscreen first, then a second press goes back to the folder
+    Key {
+        actionId: "viewer.back"; title: "返回文件夹"; iconName: "arrow-left"; defaultKeys: ["Esc"]
+        onActivated: pane.host.fullscreen ? pane.host.showNormal() : pane.gridRequested()
+    }
+    Key { actionId: "viewer.copy"; title: "复制图片"; iconName: "copy"; defaultKeys: ["Ctrl+C"]; onActivated: pane.copyCurrent() }
+    Key { actionId: "viewer.rotateRight"; title: "顺时针旋转"; iconName: "redo-2"; defaultKeys: ["R"]; onActivated: stage.turn = (stage.turn + 90) % 360 }
+    Key { actionId: "viewer.rotateLeft"; title: "逆时针旋转"; iconName: "rotate-ccw"; defaultKeys: ["Shift+R"]; onActivated: stage.turn = (stage.turn + 270) % 360 }
+    Key { actionId: "viewer.info"; title: "图片信息"; iconName: "info"; checkable: true; checked: pane.infoShown; defaultKeys: ["I"]; onActivated: pane.infoShown = !pane.infoShown }
+    Key { actionId: "viewer.zoomIn"; title: "放大"; iconName: "zoom-in"; defaultKeys: ["+", "="]; onActivated: stage.view.zoomIn() }
+    Key { actionId: "viewer.zoomOut"; title: "缩小"; iconName: "zoom-out"; defaultKeys: ["-"]; onActivated: stage.view.zoomOut() }
+    Key { actionId: "viewer.fit"; title: "适应窗口"; iconName: "maximize"; defaultKeys: ["0"]; onActivated: stage.view.fit() }
+    Key { actionId: "viewer.actualSize"; title: "原始大小"; defaultKeys: ["1"]; onActivated: stage.view.actualSize() }
 }

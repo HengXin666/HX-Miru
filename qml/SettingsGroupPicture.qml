@@ -14,7 +14,8 @@ SettingsSection {
 
     property int rev: 0
     Connections { target: App; function onEffectChanged() { ++group.rev; } }
-    function value(setting) { group.rev; return App.effectFor(kind, setting); }
+    // rev < 0 never holds; it is there so the read of rev is used (a bare `group.rev;` is dropped by AOT, see EffectsPopup)
+    function value(setting) { return group.rev < 0 ? "" : App.effectFor(kind, setting); }
     // while off, the choice shows the one the switch turns back on
     function shown(setting) { const v = value(setting); return v === "off" ? App.effectLastOn(kind, setting) : v; }
     function index(setting, v) { return Math.max(0, Fx.choices[setting].findIndex(c => c.value === v)); }

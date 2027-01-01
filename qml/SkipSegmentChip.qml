@@ -25,6 +25,24 @@ MediaUpNextChip {
         p.osd.show((automatic ? "已自动跳过" : "已跳过") + (s.kind === "intro" ? "片头" : "片尾"), "skip-forward");
     }
 
+    // edge: introStart | introEnd | outroStart | outroEnd, or clear; the settings popup rows and the 标记 actions
+    function markEdge(edge) {
+        const p = chip.pane;
+        if (edge === "clear") {
+            planner.clearMarks();
+            p.osd.show("已清除本番的片头片尾标记", "skip-forward");
+            return;
+        }
+        planner.mark(edge);
+        const kind = edge.startsWith("intro") ? "intro" : "outro";
+        const s = planner.segments.find(x => x.kind === kind);
+        const name = kind === "intro" ? "片头" : "片尾";
+        if (s && !s.marked)
+            p.osd.show("本集章节里已有" + name + ", 标记留给没有章节的集", "skip-forward");
+        else if (s)
+            p.osd.show(name + "  " + p.clock(s.start) + " – " + p.clock(s.end) + "  ·  本番各集照此提示", "skip-forward");
+    }
+
     caption: kindText + "  " + pane.clock(segment.start || 0) + " – " + pane.clock(segment.end || 0)
     title: "跳过" + kindText
     cancelText: "不跳"
