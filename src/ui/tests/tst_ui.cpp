@@ -210,6 +210,27 @@ private slots:
         QCOMPARE(ini.value(QStringLiteral("privacy/recordHistory")).toBool(), false); // written to the settings file
     }
 
+    // 长按倍速 snaps to a gear; 倍速沿用 is off until turned on
+    void speedSettings()
+    {
+        mitemite::StartOptions o;
+        o.shooting = true; // a scratch settings file
+        QSettings(QDir::temp().filePath(QStringLiteral("hx-mitemite-shooter.ini")), QSettings::IniFormat).remove(QStringLiteral("player"));
+        {
+            mitemite::MiteMiteApp app(o);
+            QCOMPARE(app.holdSpeed(), 2.0);
+            QVERIFY(!app.keepSpeed());
+            app.setHoldSpeed(2.8);
+            QCOMPARE(app.holdSpeed(), 3.0);
+            app.setKeepSpeed(true);
+            QVERIFY(app.keepSpeed());
+        }
+        // the shooter clears its scratch file on start, so read what was written from the file itself
+        const QSettings ini(QDir::temp().filePath(QStringLiteral("hx-mitemite-shooter.ini")), QSettings::IniFormat);
+        QCOMPARE(ini.value(QStringLiteral("player/holdSpeed")).toDouble(), 3.0);
+        QCOMPARE(ini.value(QStringLiteral("player/keepSpeed")).toBool(), true);
+    }
+
     void videoKindAndEnhance()
     {
         mitemite::StartOptions o;

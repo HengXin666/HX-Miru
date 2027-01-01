@@ -50,6 +50,8 @@ class MiteMiteApp : public QObject
     Q_PROPERTY(bool compareDefault READ compareDefault WRITE setCompareDefault NOTIFY settingsChanged)
     // 长按倍速: the speed a held → or long press starts at, one of SpeedHold::gears()
     Q_PROPERTY(double holdSpeed READ holdSpeed WRITE setHoldSpeed NOTIFY settingsChanged)
+    // 倍速沿用到下一个文件: off (default) starts every file at 1x
+    Q_PROPERTY(bool keepSpeed READ keepSpeed WRITE setKeepSpeed NOTIFY settingsChanged)
 
 public:
     explicit MiteMiteApp(const StartOptions &options, QObject *parent = nullptr);
@@ -106,6 +108,8 @@ public:
     void setCompareDefault(bool on);
     double holdSpeed() const;
     void setHoldSpeed(double speed);
+    bool keepSpeed() const;
+    void setKeepSpeed(bool on);
 
     // {name, dir, size, sizeText, modified, exists, isDir, isVideo, isImage}
     Q_INVOKABLE QVariantMap fileInfo(const QString &path) const;

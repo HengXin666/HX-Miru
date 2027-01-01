@@ -364,6 +364,17 @@ void MiteMiteApp::setHoldSpeed(double speed)
     emit settingsChanged();
 }
 
+bool MiteMiteApp::keepSpeed() const
+{
+    return m_settings.value(QStringLiteral("player/keepSpeed"), false).toBool();
+}
+
+void MiteMiteApp::setKeepSpeed(bool on)
+{
+    m_settings.setValue(QStringLiteral("player/keepSpeed"), on);
+    emit settingsChanged();
+}
+
 QVariantMap MiteMiteApp::fileInfo(const QString &path) const
 {
     const QFileInfo fi(path);
