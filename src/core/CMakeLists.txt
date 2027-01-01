@@ -14,6 +14,7 @@ add_library(mitemitecore STATIC
     ImagePipeline.cpp ImagePipeline.h
     Interpolation.cpp Interpolation.h
     LegacyDirs.cpp LegacyDirs.h
+    MediaSniff.cpp MediaSniff.h
     MediaTypes.cpp MediaTypes.h
     MiteMiteImageProvider.cpp MiteMiteImageProvider.h
     MiteMiteTypes.cpp MiteMiteTypes.h
@@ -24,6 +25,7 @@ add_library(mitemitecore STATIC
     MpvNode.cpp MpvNode.h
     NaturalSort.cpp NaturalSort.h
     PlaybackBadges.cpp PlaybackBadges.h
+    PlaybackError.cpp PlaybackError.h
     ProgressStore.cpp ProgressStore.h
     SeekPreview.cpp SeekPreview.h
     SkipSegments.cpp SkipSegments.h

@@ -10,7 +10,7 @@ namespace mitemite {
 int mergeDirInto(const QString &from, const QString &to);
 
 // $XDG_CONFIG_HOME/hx-miru and $XDG_STATE_HOME/hx-miru into mitemiteConfigDir() and mitemiteStateDir(), then
-// hx-miru.ini renamed to hx-mitemite.ini (kept as hx-mitemite.ini.old when both exist)
+// hx-miru.ini renamed to hx-mitemite.ini (kept as hx-mitemite.ini.old when both exist); mpv's old watch_later removed
 void migrateLegacyDirs();
 
 } // namespace mitemite

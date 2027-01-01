@@ -37,7 +37,6 @@ private:
     {
         mitemite::MpvOptions o;
         o.headless = true;
-        o.stateDir = m_tmp.filePath("state");
         return o;
     }
 
@@ -70,7 +69,6 @@ private slots:
         QVERIFY(testutil::touch(m_tmp.filePath("mpvcfg/mpv.conf"), "save-position-on-quit=yes\nresume-playback=yes\n"));
         mitemite::MpvOptions o;
         o.configDir = m_tmp.filePath("mpvcfg");
-        o.stateDir = m_tmp.filePath("state");
         o.extraConfig = m_tmp.filePath("mpvcfg/mpv.conf"); // the app's own extra file may not either
         mitemite::MpvCore core(o);
         QVERIFY(core.isValid());
@@ -157,7 +155,6 @@ private slots:
         f.close();
         mitemite::MpvOptions o;
         o.loadUserConfig = false;
-        o.stateDir = m_tmp.filePath("state");
         o.extraConfig = conf;
         mitemite::MpvCore core(o);
         QVERIFY(core.isValid());

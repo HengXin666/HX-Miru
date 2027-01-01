@@ -51,6 +51,8 @@ class MpvItem : public QQuickFramebufferObject
     Q_PROPERTY(bool showOriginal READ showOriginal WRITE setShowOriginal NOTIFY compareChanged)
     // 画质横幅: {tier, headline, tags, note} for what this file brings and the player adds; empty when nothing
     Q_PROPERTY(QVariantMap qualityBanner READ qualityBanner NOTIFY qualityBannerChanged)
+    // {title, hint, detail} when the current file did not play (see PlaybackError), else empty
+    Q_PROPERTY(QVariantMap playbackError READ playbackError NOTIFY playbackErrorChanged)
 
 public:
     explicit MpvItem(QQuickItem *parent = nullptr);
@@ -101,6 +103,7 @@ public:
     QString interpolationInfo() const { return m_core->interpolationInfo(); }
     QVariantList effects() const;
     QVariantMap qualityBanner() const { return m_core->qualityBanner(); }
+    QVariantMap playbackError() const { return m_core->playbackError().toMap(); }
     bool compare() const { return m_core->compare().on; }
     void setCompare(bool on);
     double compareX() const { return m_compareX; }
@@ -155,6 +158,7 @@ signals:
     void fileLoaded();
     void endFile(const QString &reason);
     void errorOccurred(const QString &message);
+    void playbackErrorChanged();
 
 protected:
     void itemChange(ItemChange change, const ItemChangeData &value) override;

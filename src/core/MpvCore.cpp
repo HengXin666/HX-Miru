@@ -2,7 +2,6 @@
 
 #include "MpvNode.h"
 
-#include <QDir>
 #include <QFile>
 #include <QVariantMap>
 
@@ -30,8 +29,7 @@ enum Prop : quint64 {
     PTrackList,
     PChapterList,
     PCacheState,
-    PDWidth,
-    PDHeight,
+    PVideoOutParams,
     PAudioChannels,
     PContainerFps,
     PVf,
@@ -63,8 +61,8 @@ constexpr Observed kObserved[] = {
     {PTrackList, "track-list", MPV_FORMAT_NODE},
     {PChapterList, "chapter-list", MPV_FORMAT_NODE},
     {PCacheState, "demuxer-cache-state", MPV_FORMAT_NODE},
-    {PDWidth, "dwidth", MPV_FORMAT_INT64},
-    {PDHeight, "dheight", MPV_FORMAT_INT64},
+    // dwidth and dheight in one node: the two came as separate changes, so a size between files was half old
+    {PVideoOutParams, "video-out-params", MPV_FORMAT_NODE},
     {PAudioChannels, "audio-params/channel-count", MPV_FORMAT_INT64},
     {PContainerFps, "container-fps", MPV_FORMAT_DOUBLE},
     // read back for the effect status: what mpv really runs, not what was last asked for
@@ -157,11 +155,8 @@ void MpvCore::initHandle(const MpvOptions &o)
         qWarning("mpv: mpv_create failed");
         return;
     }
-    // mpv_terminate_destroy writes watch_later when save-position-on-quit is on
     std::shared_ptr<mpv_handle> h(raw, [](mpv_handle *p) { mpv_terminate_destroy(p); });
-    const QString state = o.stateDir.isEmpty() ? mitemiteStateDir() : o.stateDir;
     m_headless = o.headless;
-    QDir().mkpath(state + QStringLiteral("/watch_later"));
     // Defaults before init, so the user's mpv.conf can override them
     setOpt(raw, "config", o.loadUserConfig && !o.headless ? QStringLiteral("yes") : QStringLiteral("no"));
     if (!o.configDir.isEmpty())
@@ -172,8 +167,6 @@ void MpvCore::initHandle(const MpvOptions &o)
     setOpt(raw, "subs-fallback", QStringLiteral("yes"));
     setOpt(raw, "keep-open", QStringLiteral("yes"));
     setOpt(raw, "idle", QStringLiteral("yes"));
-    setOpt(raw, "save-position-on-quit", o.headless ? QStringLiteral("no") : QStringLiteral("yes"));
-    setOpt(raw, "watch-later-dir", state + QStringLiteral("/watch_later"));
     if (o.headless)
         setOpt(raw, "ao", QStringLiteral("null"));
     if (mpv_initialize(raw) < 0) {
@@ -189,10 +182,12 @@ void MpvCore::initHandle(const MpvOptions &o)
         }
     }
     // Enforced after the config files: rendering goes through us, the picture keeps its aspect (letterboxed in
-    // any window shape), ASS keeps its own styling, no mpv UI or keys
+    // any window shape), ASS keeps its own styling, no mpv UI or keys. No watch_later: it resumed a watched file at
+    // its end (keep-open) and carried speed and tracks past 不记录历史; the player resumes from ProgressStore
     for (const auto &[name, value] :
          {std::pair{"vo", o.headless ? "null" : "libmpv"}, std::pair{"keepaspect", "yes"}, std::pair{"sub-ass-override", "no"},
-          std::pair{"input-default-bindings", "no"}, std::pair{"input-vo-keyboard", "no"}, std::pair{"osc", "no"}})
+          std::pair{"input-default-bindings", "no"}, std::pair{"input-vo-keyboard", "no"}, std::pair{"osc", "no"},
+          std::pair{"save-position-on-quit", "no"}, std::pair{"resume-playback", "no"}})
         mpv_set_property_string(raw, name, value);
     // Lifting subtitles above the player bar: sub-ass-override=scale lets libass take sub-pos (its line position,
     // which only moves bottom-aligned events up; signs, \pos and styling stay as authored) and sub-scale, so it
@@ -245,17 +240,29 @@ void MpvCore::handleEvent(const mpv_event *ev)
         handleProperty(ev->reply_userdata, p->format == MPV_FORMAT_NONE ? nullptr : p->data);
         break;
     }
+    case MPV_EVENT_START_FILE:
+        m_lastErrorLog.clear();
+        if (!m_error.isEmpty()) {
+            m_error = {};
+            emit playbackErrorChanged();
+        }
+        break;
     case MPV_EVENT_FILE_LOADED: emit fileLoaded(); break;
     case MPV_EVENT_END_FILE: {
         const auto *e = static_cast<const mpv_event_end_file *>(ev->data);
-        if (e->reason == MPV_END_FILE_REASON_ERROR)
-            emit errorOccurred(QString::fromUtf8(mpv_error_string(e->error)));
+        if (e->reason == MPV_END_FILE_REASON_ERROR) {
+            m_error = describePlaybackError(e->error, m_lastErrorLog);
+            emit playbackErrorChanged();
+            emit errorOccurred(m_error.detail);
+        }
         emit endFile(endReason(e->reason));
         break;
     }
     case MPV_EVENT_LOG_MESSAGE: {
         const auto *m = static_cast<const mpv_event_log_message *>(ev->data);
         qWarning("mpv[%s] %s", m->prefix, QByteArray(m->text).trimmed().constData());
+        if (m->log_level <= MPV_LOG_LEVEL_ERROR)
+            m_lastErrorLog = QString::fromUtf8(QByteArray(m->text).trimmed());
         // the filter could not start (no Vulkan device, the script failed): no point retrying lower rungs
         if (m->log_level <= MPV_LOG_LEVEL_ERROR && qstrcmp(m->prefix, "vapoursynth") == 0 && interpolationMultiplier() > 0) {
             m_interpRung = int(m_interpLadder.size());
@@ -336,14 +343,9 @@ void MpvCore::handleProperty(quint64 id, const void *data)
         }
         break;
     }
-    case PDWidth:
-    case PDHeight: {
-        const qint64 v = data ? *static_cast<const qint64 *>(data) : 0;
-        QSize s = m_videoSize;
-        if (Prop(id) == PDWidth)
-            s.setWidth(int(v));
-        else
-            s.setHeight(int(v));
+    case PVideoOutParams: {
+        const QVariantMap m = node().toMap();
+        const QSize s(m.value(QStringLiteral("dw")).toInt(), m.value(QStringLiteral("dh")).toInt());
         if (s != m_videoSize) {
             m_videoSize = s;
             emit videoSizeChanged();
@@ -443,15 +445,11 @@ void MpvCore::setPropertyString(const QString &name, const QString &value)
 
 void MpvCore::load(const QString &path)
 {
-    if (!m_path.isEmpty())
-        command({QStringLiteral("write-watch-later-config")});
     command({QStringLiteral("loadfile"), path, QStringLiteral("replace")});
 }
 
 void MpvCore::stop()
 {
-    if (!m_path.isEmpty())
-        command({QStringLiteral("write-watch-later-config")});
     command({QStringLiteral("stop")});
 }
 

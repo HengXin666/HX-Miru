@@ -301,6 +301,7 @@ void MpvItem::forwardSignals()
     connect(m_core, &MpvCore::interpolationFellBack, this, &MpvItem::interpolationFellBack);
     connect(m_core, &MpvCore::qualityBannerChanged, this, &MpvItem::qualityBannerChanged);
     connect(m_core, &MpvCore::fileLoaded, this, &MpvItem::fileLoaded);
+    connect(m_core, &MpvCore::playbackErrorChanged, this, &MpvItem::playbackErrorChanged);
     connect(m_core, &MpvCore::endFile, this, &MpvItem::endFile);
     connect(m_core, &MpvCore::errorOccurred, this, &MpvItem::errorOccurred);
 }

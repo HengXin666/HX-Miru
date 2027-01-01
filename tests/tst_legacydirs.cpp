@@ -65,7 +65,7 @@ private slots:
         QCOMPARE(read(d.filePath("config/hx-mitemite/hx-mitemite.ini")), QByteArray("[General]\ntheme=dark\n"));
         QVERIFY(QFile::exists(d.filePath("config/hx-mitemite/default-apps.before")));
         QVERIFY(QFile::exists(d.filePath("state/hx-mitemite/progress.json")));
-        QVERIFY(QFileInfo(d.filePath("state/hx-mitemite/watch_later")).isDir());
+        QVERIFY(!d.exists("state/hx-mitemite/watch_later"));
         QVERIFY(!d.exists("config/hx-miru") && !d.exists("state/hx-miru"));
 
         // a second run with a fresh legacy ini keeps the current settings
@@ -76,6 +76,23 @@ private slots:
         QCOMPARE(read(d.filePath("config/hx-mitemite/hx-mitemite.ini.old")), QByteArray("stale"));
         migrateLegacyDirs(); // nothing left to move
         QCOMPARE(read(d.filePath("config/hx-mitemite/hx-mitemite.ini")), QByteArray("[General]\ntheme=dark\n"));
+    }
+
+    // mpv's watch_later of earlier builds goes (its files and links, never what a link points at)
+    void removesOldWatchLater()
+    {
+        QTemporaryDir tmp;
+        const QDir d(tmp.path());
+        qputenv("XDG_CONFIG_HOME", QFile::encodeName(d.filePath("config")));
+        qputenv("XDG_STATE_HOME", QFile::encodeName(d.filePath("state")));
+        const QString wl = d.filePath("state/hx-mitemite/watch_later");
+        QVERIFY(d.mkpath("state/hx-mitemite/watch_later"));
+        QVERIFY(testutil::touch(wl + "/0123456789ABCDEF0123456789ABCDEF", "start=1430\nspeed=1.2\n"));
+        QVERIFY(testutil::touch(d.filePath("video.mkv"), "video"));
+        QVERIFY(QFile::link(d.filePath("video.mkv"), wl + "/link.mkv"));
+        migrateLegacyDirs();
+        QVERIFY(!d.exists("state/hx-mitemite/watch_later"));
+        QCOMPARE(read(d.filePath("video.mkv")), QByteArray("video"));
     }
 };
 

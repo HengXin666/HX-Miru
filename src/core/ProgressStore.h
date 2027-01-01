@@ -36,6 +36,9 @@ public:
     // Within this many seconds of the end, or past this fraction, counts as finished
     static constexpr double kFinishedTailSeconds = 120.0;
     static constexpr double kFinishedFraction = 0.92;
+    // A finished file saved back below this fraction, past kRewatchSeconds, is being watched again: not finished
+    static constexpr double kRewatchFraction = 0.9;
+    static constexpr double kRewatchSeconds = 10.0;
 
     // Empty stateDir: mitemiteStateDir()
     explicit ProgressStore(const QString &stateDir = {});
@@ -44,7 +47,7 @@ public:
     // progress.json was written by a newer HX-MiteMite: its progress is shown, nothing is written
     bool readOnly() const { return m_readOnly; }
     WatchProgress get(const QString &path) const;
-    // Marks finished automatically near the end. recordHistory false (不记录历史) keeps the resume position but
+    // Marks finished automatically near the end, and not finished when a finished file is watched again. recordHistory false (不记录历史) keeps the resume position but
     // leaves 最近播放 as it was
     void update(const QString &path, double position, double duration, bool recordHistory = true);
     void setFinished(const QString &path, bool finished);

@@ -3,7 +3,6 @@
 #include "MpvConfig.h"
 #include "ThumbnailPaths.h"
 
-#include <QCryptographicHash>
 #include <QDir>
 #include <QFileInfo>
 
@@ -21,11 +20,6 @@ bool removeInside(const QString &dir, const QString &path)
 }
 
 } // namespace
-
-QString watchLaterName(const QString &path)
-{
-    return QString::fromLatin1(QCryptographicHash::hash(path.toUtf8(), QCryptographicHash::Md5).toHex().toUpper());
-}
 
 ClearResult clearWatchData(const ClearOptions &options, const QString &stateDir)
 {
@@ -45,13 +39,8 @@ ClearResult clearWatchData(const ClearOptions &options, const QString &stateDir)
             r.thumbnails += removeInside(QFileInfo(thumbs::failPath(p)).absolutePath(), thumbs::failPath(p));
         }
     }
-    if (options.resume) {
+    if (options.resume)
         r.resume = store.forgetAll();
-        const QString dir = state + QStringLiteral("/watch_later");
-        const QFileInfoList files = QDir(dir).entryInfoList(QDir::Files | QDir::Hidden | QDir::NoSymLinks);
-        for (const QFileInfo &f : files)
-            r.watchLater += removeInside(dir, f.absoluteFilePath());
-    }
     return r;
 }
 

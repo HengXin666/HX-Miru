@@ -49,7 +49,7 @@ SettingsSection {
         title: "清除"
         SettingRow {
             title: "同时清除续播位置"
-            text: "所有视频下次都从头播放 (进度和 mpv 的 watch_later), 番剧的已看完标记也一起清掉"
+            text: "所有视频下次都从头播放, 番剧的已看完标记也一起清掉"
             CheckBox { checked: group.alsoResume; onToggled: group.alsoResume = checked }
         }
         SettingRow {

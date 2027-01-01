@@ -10,7 +10,6 @@
 #include <QFileInfo>
 #include <QQmlComponent>
 #include <QQmlEngine>
-#include <QTemporaryDir>
 #include <QTimer>
 
 #include <mpv/client.h>
@@ -54,12 +53,11 @@ Check checkImage(const QString &path)
 }
 
 // Waits for the duration, which mpv reports once the demuxer and decoders opened the file
-Check checkVideo(const QString &path, const QString &stateDir)
+Check checkVideo(const QString &path)
 {
     const QString name = QStringLiteral("video ") + QFileInfo(path).fileName();
     MpvOptions options;
     options.headless = true;
-    options.stateDir = stateDir;
     MpvCore core(options);
     if (!core.isValid())
         return {name, false, QStringLiteral("mpv_create failed")};
@@ -97,7 +95,7 @@ Check checkVideo(const QString &path, const QString &stateDir)
 // 补帧 end to end on one video: the bundled Python, VapourSynth, the RIFE plugin and its model through mpv's
 // vapoursynth filter, passed when the filter's output runs at twice the source frame rate. The governor is not
 // involved (tst_enhance covers it): CI renders RIFE on a CPU Vulkan driver, far below real time
-Check checkInterpolation(const QString &path, const QString &stateDir)
+Check checkInterpolation(const QString &path)
 {
     const QString name = QStringLiteral("interpolation ") + QFileInfo(path).fileName();
     const auto bundle = interp::bundled();
@@ -107,7 +105,6 @@ Check checkInterpolation(const QString &path, const QString &stateDir)
         return {name, false, QStringLiteral("the bundled Python did not start")};
     MpvOptions options;
     options.headless = true;
-    options.stateDir = stateDir;
     MpvCore core(options);
     mpv_handle *h = core.handle().get();
     const QByteArray vf = interp::filter(*bundle, interp::Model::Anime, 2, {});
@@ -146,7 +143,6 @@ Check checkInterpolation(const QString &path, const QString &stateDir)
 
 int runSelfTest(const QStringList &files)
 {
-    QTemporaryDir state;
     QList<Check> checks{{QStringLiteral("libvips"), true, decoder::backendInfo()}, checkQml()};
     for (const QString &f : files) {
         const QString path = QFileInfo(f).absoluteFilePath();
@@ -155,8 +151,8 @@ int runSelfTest(const QStringList &files)
             checks.append(checkImage(path));
             break;
         case MediaKind::Video:
-            checks.append(checkVideo(path, state.filePath(QStringLiteral("mpv"))));
-            checks.append(checkInterpolation(path, state.filePath(QStringLiteral("mpv"))));
+            checks.append(checkVideo(path));
+            checks.append(checkInterpolation(path));
             break;
         case MediaKind::Other:
             checks.append({QFileInfo(path).fileName(), false, QStringLiteral("neither image nor video")});

@@ -143,8 +143,6 @@ private slots:
     {
         ProgressStore s(m_state);
         s.update(video("a.mkv"), 10, 100);
-        QVERIFY(QDir().mkpath(m_state + "/watch_later"));
-        QVERIFY(testutil::touch(m_state + "/watch_later/" + watchLaterName(video("a.mkv")), "start=10"));
         QVERIFY(thumbs::save(QImage(8, 8, QImage::Format_RGB32), video("a.mkv"), thumbs::Flavor::Large));
         const auto before = videoTree();
         const ClearResult r = clearWatchData({}, m_state);
@@ -152,7 +150,6 @@ private slots:
         QCOMPARE(r.resume, 0);
         QVERIFY(ProgressStore(m_state).recent(-1).isEmpty());
         QCOMPARE(ProgressStore(m_state).get(video("a.mkv")).position, 10.0);
-        QVERIFY(QFileInfo::exists(m_state + "/watch_later/" + watchLaterName(video("a.mkv"))));
         QVERIFY(QFileInfo::exists(thumbs::thumbnailPath(video("a.mkv"), thumbs::Flavor::Large)));
         QCOMPARE(videoTree(), before);
     }
@@ -163,12 +160,6 @@ private slots:
         s.update(video("a.mkv"), 10, 100);
         s.update(video("b.mkv"), 20, 100);
         s.update(video("d.mkv"), 30, 100, false); // not in the history, but its resume goes with the rest
-        const QString wl = m_state + "/watch_later";
-        QVERIFY(QDir().mkpath(wl));
-        QVERIFY(testutil::touch(wl + u'/' + watchLaterName(video("a.mkv")), "start=10"));
-        QVERIFY(testutil::touch(wl + "/redirect-entry", "# redirect"));
-        // a link in watch_later pointing at a video: the link may go, the video must not
-        QVERIFY(QFile::link(video("c.mkv"), wl + "/link.mkv"));
         for (auto f : {thumbs::Flavor::Normal, thumbs::Flavor::Large})
             QVERIFY(thumbs::save(QImage(8, 8, QImage::Format_RGB32), video("a.mkv"), f));
         QVERIFY(thumbs::save(QImage(8, 8, QImage::Format_RGB32), video("c.mkv"), thumbs::Flavor::Large)); // not in history
@@ -178,25 +169,13 @@ private slots:
         const ClearResult r = clearWatchData({true, true}, m_state);
         QCOMPARE(r.history.size(), 2);
         QCOMPARE(r.resume, 3);
-        QCOMPARE(r.watchLater, 2);
         QCOMPARE(r.thumbnails, 2);
         const ProgressStore after(m_state);
         QVERIFY(after.recent(-1).isEmpty());
         QCOMPARE(after.get(video("d.mkv")).position, 0.0);
-        QVERIFY(!QFileInfo::exists(wl + u'/' + watchLaterName(video("a.mkv"))));
-        QVERIFY(QFileInfo(wl).isDir());
         QVERIFY(!QFileInfo::exists(thumbs::thumbnailPath(video("a.mkv"), thumbs::Flavor::Large)));
         QVERIFY(QFileInfo::exists(thumbs::thumbnailPath(video("c.mkv"), thumbs::Flavor::Large)));
         QCOMPARE(videoTree(), before); // every video still there, byte for byte
-        QFile::remove(wl + "/link.mkv");
-    }
-
-    void watchLaterNameIsMpvs()
-    {
-        // mpv names the file after the uppercase md5 of the path it loaded
-        QCOMPARE(watchLaterName(QStringLiteral("/v/a.mkv")),
-                 QString::fromLatin1(QCryptographicHash::hash("/v/a.mkv", QCryptographicHash::Md5).toHex().toUpper()));
-        QCOMPARE(watchLaterName(QStringLiteral("/v/a.mkv")).size(), 32);
     }
 };
 
