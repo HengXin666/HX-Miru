@@ -28,8 +28,8 @@ public:
     QString continuePath() const;
 
     Q_INVOKABLE void rescan();
-    // Call while playing (every few seconds) and on stop
-    Q_INVOKABLE void saveProgress(const QString &path, double position, double duration);
+    // Call while playing (every few seconds) and on stop; recordHistory false (不记录历史) keeps it out of 最近播放
+    Q_INVOKABLE void saveProgress(const QString &path, double position, double duration, bool recordHistory = true);
     Q_INVOKABLE void markFinished(const QString &path, bool finished = true);
     Q_INVOKABLE double resumePosition(const QString &path) const;
     Q_INVOKABLE QString nextEpisode(const QString &path) const;

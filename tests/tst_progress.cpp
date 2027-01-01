@@ -35,7 +35,7 @@ private slots:
         }
         ProgressStore s(tmp.path());
         QCOMPARE(s.get(QStringLiteral("/v/ep01.mkv")).position, 300.0);
-        QCOMPARE(json(s.filePath()).value("version").toInt(), 1);
+        QCOMPARE(json(s.filePath()).value("version").toInt(), 2);
     }
 
     // The broken file is moved aside before anything is written, so the next save cannot wipe it
@@ -61,7 +61,7 @@ private slots:
         QTemporaryDir tmp;
         const QString file = tmp.filePath(QStringLiteral("progress.json"));
         const QByteArray newer =
-            R"({"version":2,"files":{"/v/ep01.mkv":{"position":600,"duration":1440,"watched":"2027-01-01T00:00:00Z"}}})";
+            R"({"version":3,"files":{"/v/ep01.mkv":{"position":600,"duration":1440,"watched":"2027-01-01T00:00:00Z"}}})";
         QVERIFY(testutil::touch(file, newer));
         ProgressStore s(tmp.path());
         QVERIFY(s.readOnly());
@@ -71,14 +71,14 @@ private slots:
         QCOMPARE(read(file), newer);
     }
 
-    // upgrade: a newer build adds keys within schema 1; downgrade: this build saves; upgrade: the keys are there
+    // upgrade: a newer build adds keys within schema 2; downgrade: this build saves; upgrade: the keys are there
     void roundTripKeepsNewerKeys()
     {
         QTemporaryDir tmp;
         const QString file = tmp.filePath(QStringLiteral("progress.json"));
-        QVERIFY(testutil::touch(file, R"({"version":1,"lastOpened":"/v","files":{
+        QVERIFY(testutil::touch(file, R"({"version":2,"lastOpened":"/v","files":{
             "/v/ep01.mkv":{"position":600,"duration":1440,"finished":false,"updated":"2027-01-01T00:00:00Z",
-                           "watched":"2027-01-01T00:00:00Z"},
+                           "audio":"jpn","watched":"2027-01-01T00:00:00Z"},
             "/v/ep02.mkv":{"position":5,"duration":1440,"finished":false,"updated":"2027-01-01T00:00:00Z"}}})"));
         {
             ProgressStore s(tmp.path());
@@ -86,15 +86,15 @@ private slots:
             s.forget(QStringLiteral("/v/ep02.mkv"));
         }
         const QJsonObject root = json(file);
-        QCOMPARE(root.value("version").toInt(), 1);
+        QCOMPARE(root.value("version").toInt(), 2);
         QCOMPARE(root.value("lastOpened").toString(), QStringLiteral("/v"));
         const QJsonObject ep01 = root.value("files").toObject().value("/v/ep01.mkv").toObject();
         QCOMPARE(ep01.value("position").toDouble(), 900.0);
-        QCOMPARE(ep01.value("watched").toString(), QStringLiteral("2027-01-01T00:00:00Z"));
+        QCOMPARE(ep01.value("audio").toString(), QStringLiteral("jpn"));
         QVERIFY(!root.value("files").toObject().contains("/v/ep02.mkv"));
     }
 
-    // A file from before the version key reads as schema 0: kept as .pre-v1 on the first save
+    // A file from before the version key reads as schema 0: kept as .pre-v2 on the first save
     void unversionedFileMigrated()
     {
         QTemporaryDir tmp;
@@ -104,7 +104,7 @@ private slots:
         ProgressStore s(tmp.path());
         QCOMPARE(s.get(QStringLiteral("/v/ep01.mkv")).position, 42.0);
         s.update(QStringLiteral("/v/ep02.mkv"), 1, 1440);
-        QCOMPARE(read(file + QStringLiteral(".pre-v1")), old);
+        QCOMPARE(read(file + QStringLiteral(".pre-v2")), old);
         QCOMPARE(ProgressStore(tmp.path()).get(QStringLiteral("/v/ep01.mkv")).position, 42.0);
     }
 };

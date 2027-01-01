@@ -8,6 +8,7 @@
 #include "RecentShelf.h"
 #include "SingleInstance.h"
 
+#include <QDir>
 #include <QFile>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -141,6 +142,72 @@ private slots:
         QCOMPARE(shelf.get(0).value("subtitle").toString(), QStringLiteral("pics"));
         QCOMPARE(shelf.get(1).value("badge").toString(), QString::fromUtf8("已看完"));
         QFile::remove(b);
+    }
+
+    // 最近播放 removal from the page: one, several, all, each undone; the video files stay
+    void recentShelfRemove()
+    {
+        QTemporaryDir state;
+        QVERIFY(state.isValid());
+        QStringList videos;
+        {
+            mitemite::ProgressStore store(state.path());
+            for (int i = 0; i < 4; ++i) {
+                videos << m_tmp.filePath(QStringLiteral("pics/r%1.mkv").arg(i));
+                QVERIFY(touch(videos.last(), "video"));
+                store.update(videos.last(), 10 + i, 100);
+                QTest::qWait(5);
+            }
+        }
+        mitemite::RecentShelf shelf(nullptr, state.path());
+        QSignalSpy counted(&shelf, &mitemite::RecentShelf::countChanged);
+        QCOMPARE(shelf.rowCount(), 4);
+        QCOMPARE(shelf.get(0).value("path").toString(), videos[3]);
+
+        const QVariantList one = shelf.remove({1}); // r2
+        QCOMPARE(one.size(), 1);
+        QCOMPARE(shelf.rowCount(), 3);
+        QVERIFY(counted.count() > 0);
+        const QVariantList two = shelf.remove({0, 2}); // r3, r0
+        QCOMPARE(two.size(), 2);
+        QCOMPARE(shelf.rowCount(), 1);
+        QCOMPARE(shelf.get(0).value("path").toString(), videos[1]);
+        shelf.restore(two);
+        shelf.restore(one);
+        QCOMPARE(shelf.rowCount(), 4);
+        for (int i = 0; i < 4; ++i)
+            QCOMPARE(shelf.get(i).value("path").toString(), videos[3 - i]); // back in the old order
+
+        const QVariantList all = shelf.clear();
+        QCOMPARE(all.size(), 4);
+        QCOMPARE(shelf.rowCount(), 0);
+        QCOMPARE(mitemite::ProgressStore(state.path()).get(videos[2]).position, 12.0); // resume kept
+        shelf.restore(all);
+        QCOMPARE(shelf.rowCount(), 4);
+        for (const QString &v : videos) {
+            QFile f(v);
+            QVERIFY(f.open(QIODevice::ReadOnly));
+            QCOMPARE(f.readAll(), QByteArray("video"));
+            f.close();
+            QFile::remove(v);
+        }
+    }
+
+    void recordHistorySetting()
+    {
+        mitemite::StartOptions o;
+        o.shooting = true; // a scratch settings file
+        {
+            mitemite::MiteMiteApp app(o);
+            QVERIFY(app.recordHistory()); // on by default
+            QSignalSpy changed(&app, &mitemite::MiteMiteApp::settingsChanged);
+            app.setRecordHistory(false);
+            app.setRecordHistory(false);
+            QCOMPARE(changed.count(), 1);
+            QVERIFY(!app.recordHistory());
+        }
+        const QSettings ini(QDir::temp().filePath(QStringLiteral("hx-mitemite-shooter.ini")), QSettings::IniFormat);
+        QCOMPARE(ini.value(QStringLiteral("privacy/recordHistory")).toBool(), false); // written to the settings file
     }
 
     void videoKindAndEnhance()

@@ -30,6 +30,7 @@ add_library(mitemitecore STATIC
     VideoEnhance.cpp VideoEnhance.h
     VideoGeometry.cpp VideoGeometry.h
     VipsInclude.h
+    WatchHistory.cpp WatchHistory.h
 )
 add_library(MiteMite::Core ALIAS mitemitecore)
 

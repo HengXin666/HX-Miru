@@ -3,6 +3,7 @@
 #include "Interpolation.h"
 #include "MediaTypes.h"
 #include "VideoGeometry.h"
+#include "WatchHistory.h"
 
 #include <QClipboard>
 #include <QDateTime>
@@ -267,6 +268,33 @@ void MiteMiteApp::setAnimeEnabled(bool on)
 bool MiteMiteApp::animeReady() const
 {
     return animeEnabled() && !animeRoot().isEmpty();
+}
+
+bool MiteMiteApp::recordHistory() const
+{
+    return m_settings.value(QStringLiteral("privacy/recordHistory"), true).toBool();
+}
+
+void MiteMiteApp::setRecordHistory(bool on)
+{
+    if (on == recordHistory())
+        return;
+    m_settings.setValue(QStringLiteral("privacy/recordHistory"), on);
+    emit settingsChanged();
+}
+
+QVariantMap MiteMiteApp::clearWatchData(bool resume, bool thumbnails)
+{
+    const ClearResult r = mitemite::clearWatchData({resume, thumbnails});
+    QVariantList marks;
+    for (const HistoryMark &m : r.history)
+        marks.append(QVariantMap{{QStringLiteral("path"), m.path},
+                                 {QStringLiteral("watched"), m.watched.toString(Qt::ISODateWithMs)}});
+    return {{QStringLiteral("history"), int(r.history.size())},
+            {QStringLiteral("resume"), r.resume},
+            {QStringLiteral("watchLater"), r.watchLater},
+            {QStringLiteral("thumbnails"), r.thumbnails},
+            {QStringLiteral("marks"), marks}};
 }
 
 QString MiteMiteApp::homeView() const

@@ -1,4 +1,5 @@
-// 最近播放: videos from progress.json, newest first, for the 最近播放 home page
+// 最近播放: videos from progress.json, newest first, for the 最近播放 home page; entries can be taken out (only the
+// record: the video file and its resume position stay) and put back
 #pragma once
 
 #include <QAbstractListModel>
@@ -25,6 +26,11 @@ public:
     // Re-reads progress.json; files that no longer exist are left out
     Q_INVOKABLE void refresh();
     Q_INVOKABLE QVariantMap get(int row) const;
+    // Takes these rows out of the history; returns [{path, watched}] for restore (撤销)
+    Q_INVOKABLE QVariantList remove(const QVariantList &rows);
+    // Every history entry, the ones not shown (past the limit, missing files) included
+    Q_INVOKABLE QVariantList clear();
+    Q_INVOKABLE void restore(const QVariantList &marks);
 
 signals:
     void countChanged();
