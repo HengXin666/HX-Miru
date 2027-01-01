@@ -30,6 +30,7 @@ endif()
 include(cmake/HxUiQt.cmake)
 include(cmake/BuildInfo.cmake)
 add_subdirectory(src/core)
+add_subdirectory(src/desktop)
 
 if(MITEMITE_BUILD_APP)
     add_subdirectory(src/ui)
