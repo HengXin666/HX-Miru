@@ -23,7 +23,17 @@ class TstQml : public QObject
         QQmlEngine engine;
         std::unique_ptr<QObject> root;
         QQuickWindow *window = nullptr;
-        QQuickItem *item(const QString &name) const { return root->findChild<QQuickItem *>(name); }
+        // by the visual tree: Repeater delegates are not QObject children of what they show in
+        QQuickItem *item(const QString &name) const { return find(window->contentItem(), name); }
+        static QQuickItem *find(QQuickItem *at, const QString &name)
+        {
+            if (at->objectName() == name)
+                return at;
+            for (QQuickItem *c : at->childItems())
+                if (QQuickItem *hit = find(c, name))
+                    return hit;
+            return nullptr;
+        }
     };
 
     // a Window around the snippet, resolved next to the app's QML files (so EffectsPopup, effects.js are found)
@@ -60,6 +70,7 @@ private slots:
         Scene s;
         QVERIFY(load(s, R"(
             property var said: []
+            function barClick() { popup.toggle(); } // as EffectsButton calls it, from QML
             Item { id: trigger; objectName: "trigger"; property bool hovered: false; x: 400; y: 650; width: 40; height: 30 }
             EffectsPopup {
                 id: popup
@@ -73,7 +84,7 @@ private slots:
         QObject *popup = s.root->findChild<QObject *>(QStringLiteral("popup"));
         QVERIFY(popup);
 
-        QMetaObject::invokeMethod(popup, "toggle"); // the bar button
+        QMetaObject::invokeMethod(s.root.get(), "barClick"); // the bar button
         QTRY_VERIFY(popup->property("opened").toBool());
         QVERIFY(popup->property("pinned").toBool());
         QVERIFY(s.root->property("said").toList().isEmpty()); // no 「undefined 关」
@@ -104,7 +115,7 @@ private slots:
         }
         QVERIFY(popup->property("opened").toBool()); // still pinned
 
-        QMetaObject::invokeMethod(popup, "toggle");
+        QMetaObject::invokeMethod(s.root.get(), "barClick");
         QTRY_VERIFY(!popup->property("opened").toBool());
     }
 
