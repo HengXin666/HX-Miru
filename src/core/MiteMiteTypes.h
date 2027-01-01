@@ -8,8 +8,9 @@ namespace mitemite {
 class ImagePipeline;
 class Thumbnailer;
 
-// HxMiteMite.Core 1.0: DirModel, MpvItem, Classifier, AnimeLibrary, and singletons MiteMiteImages (ImagePipeline),
-// MiteMiteThumbnails (Thumbnailer) and ChapterNav. Call after QGuiApplication exists and before loading QML
+// HxMiteMite.Core 1.0: DirModel, MpvItem, Classifier, AnimeLibrary, SkipPlanner, and singletons MiteMiteImages
+// (ImagePipeline), MiteMiteThumbnails (Thumbnailer), ChapterNav and SkipStore. Call after QGuiApplication exists and
+// before loading QML
 void registerQmlTypes();
 
 // Adds image://mitemite/... to engine, fed by the shared pipeline and thumbnailer

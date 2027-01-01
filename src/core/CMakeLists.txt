@@ -26,6 +26,7 @@ add_library(mitemitecore STATIC
     PlaybackBadges.cpp PlaybackBadges.h
     ProgressStore.cpp ProgressStore.h
     SeekPreview.cpp SeekPreview.h
+    SkipSegments.cpp SkipSegments.h
     Thumbnailer.cpp Thumbnailer.h
     ThumbnailPaths.cpp ThumbnailPaths.h
     VideoEnhance.cpp VideoEnhance.h

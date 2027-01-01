@@ -8,6 +8,7 @@
 #include "MiteMiteImageProvider.h"
 #include "MpvItem.h"
 #include "SeekPreview.h"
+#include "SkipSegments.h"
 #include "Thumbnailer.h"
 
 #include <QCoreApplication>
@@ -41,8 +42,10 @@ void registerQmlTypes()
     qmlRegisterType<MpvItem>(uri, 1, 0, "MpvItem");
     qmlRegisterType<Classifier>(uri, 1, 0, "Classifier");
     qmlRegisterType<AnimeLibrary>(uri, 1, 0, "AnimeLibrary");
+    qmlRegisterType<SkipPlanner>(uri, 1, 0, "SkipPlanner");
     qmlRegisterSingletonInstance(uri, 1, 0, "MiteMiteImages", sharedPipeline());
     qmlRegisterSingletonInstance(uri, 1, 0, "MiteMiteThumbnails", sharedThumbnailer());
+    qmlRegisterSingletonInstance(uri, 1, 0, "SkipStore", sharedSkipStore());
     qmlRegisterSingletonInstance(uri, 1, 0, "ChapterNav", new ChapterNav(QCoreApplication::instance()));
 }
 
