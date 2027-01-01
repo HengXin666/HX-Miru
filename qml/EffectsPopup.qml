@@ -30,7 +30,8 @@ MediaPopup {
         const shown = key === "level" ? "画质增强  " + Fx.label("level", v) : Fx.title[key] + "  " + Fx.label(key, v);
         osd.show(shown, key === "audioFx" ? "audio-lines" : "sparkles");
     }
-    function toggle(key, on) {
+    // not toggle(): MediaPopup's toggle() opens and closes it (the bar button's click)
+    function switchEffect(key, on) {
         if (key === "hwdec")
             set(key, on ? "auto-safe" : "no");
         else
@@ -54,14 +55,23 @@ MediaPopup {
                 topPadding: Theme.space1
                 bottomPadding: Theme.space1
 
+                // the row is the switch: one click switches once. The ToggleSwitch only shows the state; a click on it
+                // reached it and the row both and switched twice (the saved value then read the opposite of the switch)
                 B.AbstractButton {
                     id: head
+                    objectName: "effect-" + row.key
                     width: parent.width
                     height: 34
                     enabled: row.usable
                     hoverEnabled: true
                     Accessible.name: Fx.title[row.key] + " " + (row.status && row.status.state === "blocked" ? "未生效 " : "") + Fx.describe(row.status)
-                    onClicked: popup.toggle(row.key, !row.on)
+                    onClicked: popup.switchEffect(row.key, !row.on) // the keyboard
+                    MouseArea {
+                        anchors.fill: parent
+                        z: 1
+                        enabled: row.usable
+                        onClicked: popup.switchEffect(row.key, !row.on)
+                    }
                     background: Rectangle {
                         radius: Theme.radiusSm - 2
                         color: head.hovered ? Theme.mediaHover : "transparent"
@@ -100,12 +110,14 @@ MediaPopup {
                         }
                         ToggleSwitch {
                             id: toggle
+                            objectName: "switch-" + row.key
                             anchors.right: parent.right
                             anchors.rightMargin: Theme.space2
                             anchors.verticalCenter: parent.verticalCenter
                             enabled: row.usable
+                            checkable: false
+                            focusPolicy: Qt.NoFocus
                             checked: row.on
-                            onToggled: popup.toggle(row.key, checked)
                         }
                     }
                 }

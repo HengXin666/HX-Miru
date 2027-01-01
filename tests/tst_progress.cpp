@@ -38,6 +38,38 @@ private slots:
         QCOMPARE(json(s.filePath()).value("version").toInt(), 2);
     }
 
+    // 已看完 is not forever: rewatching (well back from the end) saves a resume position again
+    void rewatchClearsFinished()
+    {
+        QTemporaryDir tmp;
+        ProgressStore s(tmp.path());
+        const QString ep = QStringLiteral("/v/ep01.mkv");
+        s.update(ep, 1430, 1440);
+        QVERIFY(s.get(ep).finished);
+        s.update(ep, 2, 1440); // reopened from the start: a stray early save keeps the mark
+        QVERIFY(s.get(ep).finished);
+        s.update(ep, 300, 1440);
+        QVERIFY(!s.get(ep).finished);
+        QCOMPARE(s.get(ep).position, 300.0);
+        s.update(ep, 1330, 1440); // near the end again: finished again
+        QVERIFY(s.get(ep).finished);
+    }
+
+    // The player saves the end as the duration on eof-reached: a short clip whose last periodic save was well before
+    // the end (9.84 of 12: below 92% and outside the 10% tail) is finished, and opens from the start
+    void savedAtTheEndIsFinished()
+    {
+        QTemporaryDir tmp;
+        ProgressStore s(tmp.path());
+        const QString clip = QStringLiteral("/v/clip.mkv");
+        s.update(clip, 9.84, 12.021);
+        QVERIFY(!s.get(clip).finished);
+        s.update(clip, 12.021, 12.021);
+        QVERIFY(s.get(clip).finished);
+        s.update(clip, 0.4, 12.021); // opened again: an early save keeps the mark
+        QVERIFY(s.get(clip).finished);
+    }
+
     // The broken file is moved aside before anything is written, so the next save cannot wipe it
     void brokenFileKept()
     {

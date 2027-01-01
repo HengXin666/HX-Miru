@@ -34,6 +34,11 @@ FocusScope {
     property bool shotHold: App.shooting
     property bool autoNext: true
     property bool upNextDismissed: false
+    // until the file is in: what the user asked for meanwhile (Space while loading), applied once it loads
+    property bool loading: false
+    property bool wantPlay: true
+    // the file did not play: where 下一个 goes (it left the episode list, so read before it did)
+    property string errorNext
     readonly property var episodes: library.episodes
     readonly property int episodeIndex: {
         for (let i = 0; i < episodes.length; ++i)
@@ -78,9 +83,10 @@ FocusScope {
     }
 
     function episodeLabel(e) { return e.special ? "SP" : e.episode >= 0 ? "第 " + e.episode + " 話" : e.name; }
+    // at the end the position is the last frame's, a little short of the duration; the end counts as the duration
     function saveProgress() {
         if (path && mpv.duration > 0)
-            library.saveProgress(path, mpv.position, mpv.duration, App.recordHistory);
+            library.saveProgress(path, mpv.eofReached ? mpv.duration : mpv.position, mpv.duration, App.recordHistory);
     }
     function openEpisode(delta) {
         const i = episodeIndex + delta;
@@ -129,6 +135,12 @@ FocusScope {
         osd.show((s > 0 ? "+" : "") + s + " 秒", "");
     }
     function togglePlay() {
+        if (loading) {
+            wantPlay = !wantPlay;
+            osd.pulse(wantPlay ? "play-fill" : "pause-fill");
+            mpv.paused = !wantPlay;
+            return;
+        }
         osd.pulse(mpv.paused ? "play-fill" : "pause-fill");
         mpv.togglePause();
     }
@@ -188,6 +200,9 @@ FocusScope {
 
     onPathChanged: {
         upNextDismissed = false;
+        loading = path !== "";
+        wantPlay = true;
+        errorNext = "";
         if (zoomed)
             applyView({ zoom: 0, panX: 0, panY: 0 });
         if (!path) mpv.stop();
@@ -205,20 +220,23 @@ FocusScope {
                 seek(resume, false, true);
             if (resume > 5 || position > 5)
                 osd.show("从 " + pane.clock(Math.max(resume, position)) + " 继续播放", "");
-            play();
+            if (pane.wantPlay) play(); else pause();
+            pane.loading = false;
         }
-        onEndFile: reason => { if (reason === "eof") pane.saveProgress(); }
+        // keep-open pauses on the last frame: the end is eof-reached, never end-file (eof)
+        onEofReachedChanged: if (eofReached) pane.saveProgress()
+        onEndFile: reason => { if (reason === "error") pane.loading = false; }
         onVideoSizeChanged: {
             if (videoSize.width > 0 && videoSize.height > 0 && pane.path && pane.sizedPath !== pane.path) {
                 pane.sizedPath = pane.path;
                 pane.videoSizeKnown(videoSize);
             }
         }
-        onErrorOccurred: msg => {
-            if (msg.indexOf("audio") >= 0)
-                pane.host.toast("没有可用的音频输出, 只放画面", "warning");
-            else
-                pane.host.toast("播放出错: " + msg, "error");
+        onPlaybackErrorChanged: {
+            if (!playbackError.title || !pane.path)
+                return;
+            pane.errorNext = library.nextEpisode(pane.path);
+            library.markBroken(pane.path);
         }
     }
     AnimeLibrary { id: library; folder: pane.path ? App.dirOf(pane.path) : "" }
@@ -306,6 +324,15 @@ FocusScope {
     }
 
     MediaOsd { id: osd; anchors.fill: parent }
+
+    PlaybackErrorPanel {
+        anchors.fill: parent
+        error: mpv.playbackError
+        fileName: pane.fileName
+        nextName: pane.errorNext ? pane.errorNext.split("/").pop() : ""
+        onBackRequested: pane.leave()
+        onNextRequested: pane.path = pane.errorNext
+    }
 
     AutoHideOverlay {
         id: overlay
@@ -456,8 +483,9 @@ FocusScope {
         anchors.rightMargin: Theme.space4
         y: parent.height - height - (overlay.shown ? bar.height + Theme.space3 : Theme.space5)
         Behavior on y { enabled: !Theme.reducedMotion; NumberAnimation { duration: Theme.durBase; easing.type: Easing.OutCubic } }
-        readonly property real lead: Math.min(20, Math.max(5, mpv.duration * 0.1))
-        shown: pane.autoNext && !pane.upNextDismissed && pane.nextEpisode !== null && mpv.duration > 0
+        readonly property real lead: library.upNextLead(mpv.duration)
+        // only in a folder that reads as a series; elsewhere the video stops at its end
+        shown: pane.autoNext && library.series && !pane.upNextDismissed && pane.nextEpisode !== null && mpv.duration > 0
                && (mpv.eofReached || mpv.duration - mpv.position <= lead)
                && !pane.popupOpen // never over an open popup
         title: pane.nextEpisode ? pane.episodeLabel(pane.nextEpisode) : ""

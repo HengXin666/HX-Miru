@@ -145,7 +145,6 @@ private:
         MpvOptions o;
         o.headless = true;
         o.loadUserConfig = false;
-        o.stateDir = m_tmp.filePath("mpv-state");
         m_core = std::make_unique<MpvCore>(o);
         QSignalSpy loaded(m_core.get(), &MpvCore::fileLoaded);
         m_core->load(m_video);

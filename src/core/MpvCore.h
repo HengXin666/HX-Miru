@@ -6,6 +6,7 @@
 #include "Interpolation.h"
 #include "MpvConfig.h"
 #include "PlaybackBadges.h"
+#include "PlaybackError.h"
 #include "VideoEnhance.h"
 #include "VisibleCrop.h"
 
@@ -33,7 +34,6 @@ struct MpvOptions
     bool headless = false;      // vo=null, ao=null, no user config: tests and frame grabs
     bool loadUserConfig = true; // config=yes, so ~/.config/mpv/mpv.conf applies
     QString configDir;          // empty keeps mpv's default
-    QString stateDir;           // empty: $XDG_STATE_HOME/hx-mitemite, watch_later lives below it
     QString hwdec = QStringLiteral("auto-safe");
     // key=value file applied after mpv.conf and before the enforced options: the place for extra filters and
     // shaders (vf, glsl-shaders, scale, ...). Empty: mitemiteConfigDir()/mpv.conf; headless players skip it
@@ -68,12 +68,12 @@ public:
     QVariantList videoTracks() const { return m_videoTracks; }
     QVariantList chapters() const { return m_chapters; }
     QVariantList bufferedRanges() const { return m_buffered; }
-    // Display size of the video (dwidth x dheight), empty before a video track is decoded
+    // Display size of the video (video-out-params dw x dh: scaled, rotated), empty between files
     QSize videoSize() const { return m_videoSize; }
     // Subtitles can be raised without restyling ASS (see initHandle); false when the user set sub-scale
     bool subtitleLiftSupported() const { return m_subLift; }
 
-    // Saves the current file's position (watch_later) before switching
+    // Resume positions are the app's (ProgressStore); mpv's watch_later is never written or read
     void load(const QString &path);
     void stop();
     void setPaused(bool on);
@@ -137,6 +137,8 @@ public:
     // 画质横幅: what this file brings (杜比视界, HDR, 4K, high frame rate) and what the player adds right now
     badges::Signal playbackSignal() const { return m_effective; }
     QVariantMap qualityBanner() const { return m_banner; }
+    // Why the current file did not play; empty while it plays and from the next file on
+    PlaybackError playbackError() const { return m_error; }
 
 signals:
     void pathChanged();
@@ -162,7 +164,8 @@ signals:
     void qualityBannerChanged();
     void fileLoaded();
     void endFile(const QString &reason);
-    void errorOccurred(const QString &message);
+    void errorOccurred(const QString &message); // mpv's own text (PlaybackError::detail)
+    void playbackErrorChanged();
 
 private:
     void initHandle(const MpvOptions &options);
@@ -236,6 +239,8 @@ private:
     badges::Signal m_signal;    // as mpv reported it
     badges::Signal m_effective; // with what the player adds and what the screen gets
     QVariantMap m_banner;
+    PlaybackError m_error;
+    QString m_lastErrorLog; // the last error-level log line since the current file started
     video::ZoomPan m_view;
     QSizeF m_viewPx;
     int m_rotate = 0;

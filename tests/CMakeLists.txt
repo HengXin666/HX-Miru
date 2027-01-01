@@ -19,6 +19,7 @@ set(MITEMITE_TESTS
     tst_render
     tst_chapternav
     tst_skipsegments
+    tst_playbackerror
 )
 foreach(name IN LISTS MITEMITE_TESTS)
     add_executable(${name} ${name}.cpp testutil.h)

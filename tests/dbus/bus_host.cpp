@@ -28,7 +28,6 @@ int main(int argc, char *argv[])
     mitemite::MpvOptions o;
     o.headless = true;
     o.loadUserConfig = false;
-    o.stateDir = QDir::temp().filePath(QStringLiteral("mitemite-bus-host-mpv"));
     mitemite::MpvCore core(o);
     mitemite::MediaSession media;
     media.setAlbum(QStringLiteral("测试番"));

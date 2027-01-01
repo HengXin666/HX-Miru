@@ -292,7 +292,6 @@ QVariantMap MiteMiteApp::clearWatchData(bool resume, bool thumbnails)
                                  {QStringLiteral("watched"), m.watched.toString(Qt::ISODateWithMs)}});
     return {{QStringLiteral("history"), int(r.history.size())},
             {QStringLiteral("resume"), r.resume},
-            {QStringLiteral("watchLater"), r.watchLater},
             {QStringLiteral("thumbnails"), r.thumbnails},
             {QStringLiteral("marks"), marks}};
 }

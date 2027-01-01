@@ -107,6 +107,10 @@ void ProgressStore::update(const QString &path, double position, double duration
     if (p.duration > 0 && (p.position >= p.duration * kFinishedFraction ||
                            p.duration - p.position <= std::min(kFinishedTailSeconds, p.duration * 0.1)))
         p.finished = true;
+    // watching again: well back from the end and past the first seconds (a peek at a finished one keeps the mark)
+    else if (p.finished && p.duration > 0 && p.position < p.duration * kRewatchFraction &&
+             p.position >= std::min(kRewatchSeconds, p.duration * 0.1))
+        p.finished = false;
     p.updated = QDateTime::currentDateTimeUtc();
     if (recordHistory)
         p.watched = p.updated;

@@ -353,7 +353,7 @@ private slots:
         QDir().mkpath(root + "/Show A");
         QDir().mkpath(root + "/empty");
         for (const char *n : {"Show A - 01.mkv", "Show A - 02.mkv", "Show A - 03.mkv"})
-            QVERIFY(touch(root + "/Show A/" + n));
+            QVERIFY(touch(root + "/Show A/" + n, "\x1a\x45\xdf\xa3")); // a Matroska header: episodes must look playable
         mitemite::AnimeShelf shelf;
         shelf.setRoot(root);
         QCOMPARE(shelf.rowCount(), 1); // folders without episodes are not shows

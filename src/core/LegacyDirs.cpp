@@ -64,6 +64,13 @@ void migrateLegacyDirs()
     const QString newIni = config.filePath(QStringLiteral("hx-mitemite.ini"));
     if (QFileInfo::exists(oldIni))
         QDir().rename(oldIni, taken(newIni) ? freePath(newIni) : newIni);
+
+    // mpv's watch_later of earlier builds: positions there resumed watched files at their end; only its own files
+    // and links go (a link's target stays), anything else keeps the directory
+    const QDir watchLater(mitemiteStateDir() + QStringLiteral("/watch_later"));
+    for (const QFileInfo &f : watchLater.entryInfoList(QDir::Files | QDir::System | QDir::Hidden | QDir::NoDotAndDotDot))
+        QFile::remove(f.absoluteFilePath());
+    QDir().rmdir(watchLater.path());
 }
 
 } // namespace mitemite

@@ -86,8 +86,8 @@ public:
     bool animeReady() const;
     bool recordHistory() const;
     void setRecordHistory(bool on);
-    // 清空播放历史, optionally with the resume positions (progress and watch_later) and the videos' thumbnails.
-    // Returns {history, resume, watchLater, thumbnails} counts and marks ([{path, watched}] for RecentShelf.restore)
+    // 清空播放历史, optionally with the resume positions (progress.json) and the videos' thumbnails.
+    // Returns {history, resume, thumbnails} counts and marks ([{path, watched}] for RecentShelf.restore)
     Q_INVOKABLE QVariantMap clearWatchData(bool resume, bool thumbnails);
     // The pane home opens: grid | recent | anime. 番剧 picked but hidden or without a root falls back to grid
     Q_INVOKABLE QString homeView() const;
