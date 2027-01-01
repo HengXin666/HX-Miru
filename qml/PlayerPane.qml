@@ -15,6 +15,7 @@
 // A-B 循环: L sets A, then B (mpv ab-loop-a/b), then clears; Shift+L clears. The span shows on the seek bar.
 // 书签: B adds one at the current position, Ctrl+B adds one and opens its note, Shift+B or 书签 in the bar lists them
 // (kept per file in bookmarks.json); each shows as a dot on the seek bar.
+// Subtitle tuning, external subtitle / audio files and 按番剧记住 live in PlayerTracks.
 import QtQuick
 import QtQuick.Dialogs
 import QtQuick.Window
@@ -40,6 +41,7 @@ FocusScope {
     property alias abLoop: abLoop
     property alias bookmarks: bookmarks
     property alias bookmarkPopup: bookmarkPopup
+    property alias tracks: playerTracks
     property bool holdWhilePaused: true // controls stay while paused; the clean-picture shot turns it off
     property bool shotHold: App.shooting
     property bool autoNext: true
@@ -117,6 +119,11 @@ FocusScope {
         mpv.pause();
         backRequested();
     }
+    // External subtitle / audio files into the playing video, for drops outside the player (the main window):
+    // true when loaded, false for a file of another kind (open it as a video instead)
+    function loadExternalSubtitle(file) { return playerTracks.loadFile(file, "sub"); }
+    function loadExternalAudio(file) { return playerTracks.loadFile(file, "audio"); }
+    function loadExternalTrack(file) { return playerTracks.loadFile(file); }
     function trackName(t) { return t ? (t.title || t.lang || "#" + t.id) : "关闭"; }
     function cycleTrack(kind, dir) {
         const list = kind === "sub" ? mpv.subtitleTracks : mpv.audioTracks;
@@ -404,6 +411,8 @@ FocusScope {
     }
 
     MediaOsd { id: osd; anchors.fill: parent }
+    // subtitle delay / size / position keys, dropped subtitle and audio files, 按番剧记住
+    PlayerTracks { id: playerTracks; anchors.fill: parent; pane: pane }
 
     PlaybackErrorPanel {
         anchors.fill: parent
@@ -459,7 +468,7 @@ FocusScope {
             maxVolume: 1.3
             muted: mpv.muted
             speed: mpv.speed
-            audioTracks: mpv.audioTracks
+            audioTracks: playerTracks.menuTracks(mpv.audioTracks)
             subtitleTracks: mpv.subtitleTracks
             subtitleLoadText: "加载字幕…"
             fullscreen: pane.host.fullscreen
@@ -503,7 +512,8 @@ FocusScope {
                     current: pane.autoNext
                     onPicked: v => pane.autoNext = v
                 },
-                SkipMarkList { planner: skipChip.planner; pane: pane }
+                SkipMarkList { planner: skipChip.planner; pane: pane },
+                SubtitleTuner { tracks: playerTracks }
             ]
         }
         EffectsPopup {

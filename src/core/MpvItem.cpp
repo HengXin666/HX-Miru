@@ -15,6 +15,14 @@
 namespace mitemite {
 namespace {
 
+// the player opens a file's external subtitles and audio with it; the headless cores (previews, tests) do not
+MpvOptions playerOptions()
+{
+    MpvOptions o;
+    o.externalTracks = true;
+    return o;
+}
+
 void *getProcAddress(void *, const char *name)
 {
     QOpenGLContext *ctx = QOpenGLContext::currentContext();
@@ -113,7 +121,7 @@ private:
 
 } // namespace
 
-MpvItem::MpvItem(QQuickItem *parent) : QQuickFramebufferObject(parent), m_core(new MpvCore({}, this))
+MpvItem::MpvItem(QQuickItem *parent) : QQuickFramebufferObject(parent), m_core(new MpvCore(playerOptions(), this))
 {
     forwardSignals();
 }
@@ -291,6 +299,7 @@ void MpvItem::forwardSignals()
     connect(m_core, &MpvCore::hwdecCurrentChanged, this, &MpvItem::hwdecCurrentChanged);
     connect(m_core, &MpvCore::mediaTitleChanged, this, &MpvItem::mediaTitleChanged);
     connect(m_core, &MpvCore::eofReachedChanged, this, &MpvItem::eofReachedChanged);
+    connect(m_core, &MpvCore::subtitleDelayChanged, this, &MpvItem::subtitleDelayChanged);
     connect(m_core, &MpvCore::tracksChanged, this, &MpvItem::tracksChanged);
     connect(m_core, &MpvCore::chaptersChanged, this, &MpvItem::chaptersChanged);
     connect(m_core, &MpvCore::bufferedRangesChanged, this, &MpvItem::bufferedRangesChanged);

@@ -1,8 +1,10 @@
 #include "MpvCore.h"
 
+#include "ExternalTracks.h"
 #include "MpvNode.h"
 
 #include <QFile>
+#include <QFileInfo>
 #include <QVariantMap>
 
 #include <mpv/client.h>
@@ -10,6 +12,7 @@
 #include <algorithm>
 #include <clocale>
 #include <cmath>
+#include <vector>
 
 namespace mitemite {
 namespace {
@@ -36,7 +39,8 @@ enum Prop : quint64 {
     PAf,
     PGlslShaders,
     PVideoParams,
-    PTargetParams
+    PTargetParams,
+    PSubDelay
 };
 
 struct Observed
@@ -71,6 +75,7 @@ constexpr Observed kObserved[] = {
     {PGlslShaders, "glsl-shaders", MPV_FORMAT_STRING},
     {PVideoParams, "video-params", MPV_FORMAT_NODE},
     {PTargetParams, "video-target-params", MPV_FORMAT_NODE},
+    {PSubDelay, "sub-delay", MPV_FORMAT_DOUBLE},
 };
 
 void setOpt(mpv_handle *h, const char *name, const QString &value)
@@ -81,21 +86,38 @@ void setOpt(mpv_handle *h, const char *name, const QString &value)
 
 QVariantMap trackEntry(const QVariantMap &t)
 {
-    QString label = t.value(QStringLiteral("title")).toString();
-    const QString lang = t.value(QStringLiteral("lang")).toString();
-    if (label.isEmpty())
-        label = lang;
-    if (label.isEmpty())
-        label = QStringLiteral("#") + t.value(QStringLiteral("id")).toString();
-    else if (!lang.isEmpty() && label != lang)
+    const bool isExternal = t.value(QStringLiteral("external")).toBool();
+    const QString tag = t.value(QStringLiteral("lang")).toString();
+    QString title = t.value(QStringLiteral("title")).toString();
+    QString code = external::trackLang(tag, title);
+    // an external file shows by its file name (mpv may give it none, or only its format), its language tag in front
+    if (isExternal) {
+        const QString file = QFileInfo(t.value(QStringLiteral("external-filename")).toString()).fileName();
+        const external::Lang guessed = external::guessLang(file);
+        if (!guessed.code.isEmpty())
+            code = guessed.code;
+        if (!file.isEmpty())
+            title = guessed.label.isEmpty() ? file : u'[' + guessed.label + QStringLiteral("] ") + file;
+    }
+    // eng / chi / jpn as 英语 / 中文 / 日语; an untitled track is named by its language
+    QString lang = isExternal ? QString() : external::langName(code);
+    if (title.contains(lang))
+        lang.clear(); // 日语 [日语]
+    if (title.isEmpty()) {
+        title = lang;
+        lang.clear();
+    }
+    QString label = title.isEmpty() ? QStringLiteral("#") + t.value(QStringLiteral("id")).toString() : title;
+    if (!lang.isEmpty() && label != lang)
         label += QStringLiteral(" [") + lang + u']';
     return {{QStringLiteral("id"), t.value(QStringLiteral("id"))},
             {QStringLiteral("label"), label},
-            {QStringLiteral("title"), t.value(QStringLiteral("title"))},
+            {QStringLiteral("title"), title},
             {QStringLiteral("lang"), lang},
+            {QStringLiteral("langCode"), code},
             {QStringLiteral("codec"), t.value(QStringLiteral("codec"))},
             {QStringLiteral("selected"), t.value(QStringLiteral("selected")).toBool()},
-            {QStringLiteral("external"), t.value(QStringLiteral("external")).toBool()},
+            {QStringLiteral("external"), isExternal},
             {QStringLiteral("default"), t.value(QStringLiteral("default")).toBool()},
             {QStringLiteral("forced"), t.value(QStringLiteral("forced")).toBool()},
             {QStringLiteral("dolbyVisionProfile"), t.value(QStringLiteral("dolby-vision-profile"), -1)}};
@@ -199,6 +221,9 @@ void MpvCore::initHandle(const MpvOptions &o)
         mpv_set_property_string(raw, "sub-pos", "100");
         m_subLift = true;
     }
+    mpv_get_property(raw, "sub-delay", MPV_FORMAT_DOUBLE, &m_subDelayBase);
+    m_subDelay = m_subDelayBase;
+    m_externalTracks = o.externalTracks;
     mpv_request_log_messages(raw, "warn");
     m_handle = std::move(h);
     observeAll();
@@ -247,7 +272,14 @@ void MpvCore::handleEvent(const mpv_event *ev)
             emit playbackErrorChanged();
         }
         break;
-    case MPV_EVENT_FILE_LOADED: emit fileLoaded(); break;
+    case MPV_EVENT_FILE_LOADED: {
+        // the tracks as they are now, so fileLoaded handlers pick among this file's tracks, not the last one's
+        NodeGuard tracks;
+        if (mpv_get_property(m_handle.get(), "track-list", MPV_FORMAT_NODE, &tracks.node) >= 0)
+            setTracks(nodeToVariant(&tracks.node).toList());
+        emit fileLoaded();
+        break;
+    }
     case MPV_EVENT_END_FILE: {
         const auto *e = static_cast<const mpv_event_end_file *>(ev->data);
         if (e->reason == MPV_END_FILE_REASON_ERROR) {
@@ -329,6 +361,10 @@ void MpvCore::handleProperty(quint64 id, const void *data)
         emit eofReachedChanged();
         break;
     case PTrackList: setTracks(node().toList()); break;
+    case PSubDelay:
+        m_subDelay = std::round(dbl() * 1000.0) / 1000.0; // mpv keeps it as a float: -0.3 reads -0.30000001
+        emit subtitleDelayChanged();
+        break;
     case PChapterList:
         m_chapters = node().toList();
         emit chaptersChanged();
@@ -445,7 +481,37 @@ void MpvCore::setPropertyString(const QString &name, const QString &value)
 
 void MpvCore::load(const QString &path)
 {
+    // a delay tuned for the last file is not this one's; 按番剧记住 puts the series' back once it loads
+    if (m_handle)
+        mpv_set_property(m_handle.get(), "sub-delay", MPV_FORMAT_DOUBLE, &m_subDelayBase);
+    if (m_externalTracks)
+        setExternalFiles(path);
     command({QStringLiteral("loadfile"), path, QStringLiteral("replace")});
+}
+
+void MpvCore::setExternalFiles(const QString &path)
+{
+    if (!m_handle)
+        return;
+    QList<QByteArray> subs;
+    QList<QByteArray> audio;
+    if (QFileInfo(path).isFile())
+        for (const external::Track &t : external::scan(path))
+            (t.kind == external::Kind::Subtitle ? subs : audio).append(t.path.toUtf8());
+    // sub-files / audio-files are read by the next loadfile; set every time so the last file's do not carry over
+    for (const auto &[name, files] : {std::pair{"sub-files", &subs}, std::pair{"audio-files", &audio}}) {
+        std::vector<mpv_node> items(files->size());
+        for (qsizetype i = 0; i < files->size(); ++i) {
+            items[i].format = MPV_FORMAT_STRING;
+            items[i].u.string = const_cast<char *>((*files)[i].constData());
+        }
+        mpv_node_list list{int(items.size()), items.data(), nullptr};
+        mpv_node node;
+        node.format = MPV_FORMAT_NODE_ARRAY;
+        node.u.list = &list;
+        if (mpv_set_property(m_handle.get(), name, MPV_FORMAT_NODE, &node) < 0)
+            qWarning("mpv: cannot set %s", name);
+    }
 }
 
 void MpvCore::stop()
@@ -457,12 +523,34 @@ void MpvCore::setSubtitleLift(double fraction)
 {
     if (!m_subLift)
         return;
-    // libass line position in percent of the video height, 100 = as authored
-    const int pos = int(std::lround(100.0 - std::clamp(fraction, 0.0, 0.5) * 100.0));
+    m_liftFraction = std::clamp(fraction, 0.0, 0.5);
+    writeSubtitlePos();
+}
+
+void MpvCore::setSubtitleOffset(double percent)
+{
+    m_subOffset = percent;
+    writeSubtitlePos();
+}
+
+void MpvCore::writeSubtitlePos()
+{
+    // libass line position in percent of the video height, 100 = as authored, up to 150 below
+    const int pos = int(std::lround(std::clamp(100.0 - m_subOffset - m_liftFraction * 100.0, 0.0, 150.0)));
     if (pos == m_subPos)
         return;
     m_subPos = pos;
     setPropertyString(QStringLiteral("sub-pos"), QString::number(pos));
+}
+
+void MpvCore::setSubtitleDelay(double seconds)
+{
+    setPropertyString(QStringLiteral("sub-delay"), QString::number(seconds, 'f', 3));
+}
+
+void MpvCore::setSubtitleScale(double scale)
+{
+    setPropertyString(QStringLiteral("sub-scale"), QString::number(std::clamp(scale, 0.1, 10.0), 'f', 3));
 }
 
 void MpvCore::setPaused(bool on)
@@ -513,6 +601,11 @@ void MpvCore::selectTrack(const QString &type, int id)
 void MpvCore::addSubtitle(const QString &file, bool select)
 {
     command({QStringLiteral("sub-add"), file, select ? QStringLiteral("select") : QStringLiteral("auto")});
+}
+
+void MpvCore::addAudio(const QString &file, bool select)
+{
+    command({QStringLiteral("audio-add"), file, select ? QStringLiteral("select") : QStringLiteral("auto")});
 }
 
 QImage MpvCore::screenshot(bool withSubtitles)

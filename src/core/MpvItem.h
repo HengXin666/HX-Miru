@@ -28,6 +28,8 @@ class MpvItem : public QQuickFramebufferObject
     Q_PROPERTY(QVariantList bufferedRanges READ bufferedRanges NOTIFY bufferedRangesChanged)
     Q_PROPERTY(QSize videoSize READ videoSize NOTIFY videoSizeChanged)
     Q_PROPERTY(bool subtitleLiftSupported READ subtitleLiftSupported CONSTANT)
+    // seconds, positive shows subtitles later
+    Q_PROPERTY(double subtitleDelay READ subtitleDelay WRITE setSubtitleDelay NOTIFY subtitleDelayChanged)
     // 画质增强 preset: "off" | "anime" | "live"; enhanceInfo says what it does for this video on this screen
     Q_PROPERTY(QString enhance READ enhance WRITE setEnhance NOTIFY enhanceChanged)
     Q_PROPERTY(QString enhanceInfo READ enhanceInfo NOTIFY enhanceChanged)
@@ -89,6 +91,8 @@ public:
     QVariantList bufferedRanges() const { return m_core->bufferedRanges(); }
     QSize videoSize() const { return m_core->videoSize(); }
     bool subtitleLiftSupported() const { return m_core->subtitleLiftSupported(); }
+    double subtitleDelay() const { return m_core->subtitleDelay(); }
+    void setSubtitleDelay(double s) { m_core->setSubtitleDelay(s); }
     QString enhance() const { return enhance::name(m_core->enhance()); }
     void setEnhance(const QString &preset);
     QString enhanceInfo() const { return m_core->enhanceInfo(); }
@@ -120,6 +124,10 @@ public:
     Q_INVOKABLE void stepFrame(bool backwards = false) { m_core->stepFrame(backwards); }
     Q_INVOKABLE void selectTrack(const QString &type, int id) { m_core->selectTrack(type, id); }
     Q_INVOKABLE void addSubtitle(const QString &file) { m_core->addSubtitle(file, true); }
+    Q_INVOKABLE void addAudio(const QString &file) { m_core->addAudio(file, true); }
+    // sub-scale and a move up (percent of the video height) on top of the lift; see MpvCore
+    Q_INVOKABLE void setSubtitleScale(double scale) { m_core->setSubtitleScale(scale); }
+    Q_INVOKABLE void setSubtitleOffset(double percent) { m_core->setSubtitleOffset(percent); }
     // video-zoom, video-pan-x, video-pan-y (see video::ZoomPan); the enhancement follows the visible part
     Q_INVOKABLE void setView(double zoom, double panX, double panY) { m_core->setView({zoom, panX, panY}); }
     Q_INVOKABLE void setOption(const QString &name, const QString &value) { m_core->setPropertyString(name, value); }
@@ -145,6 +153,7 @@ signals:
     void hwdecCurrentChanged();
     void mediaTitleChanged();
     void eofReachedChanged();
+    void subtitleDelayChanged();
     void tracksChanged();
     void chaptersChanged();
     void bufferedRangesChanged();

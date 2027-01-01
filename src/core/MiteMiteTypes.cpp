@@ -12,6 +12,7 @@
 #include "SeekPreview.h"
 #include "SkipSegments.h"
 #include "SpeedHold.h"
+#include "SeriesMemory.h"
 #include "Thumbnailer.h"
 
 #include <QCoreApplication>
@@ -49,6 +50,7 @@ void registerQmlTypes()
     qmlRegisterType<SpeedHold>(uri, 1, 0, "SpeedHold");
     qmlRegisterType<AbLoop>(uri, 1, 0, "AbLoop");
     qmlRegisterType<Bookmarks>(uri, 1, 0, "Bookmarks");
+    qmlRegisterType<SeriesMemory>(uri, 1, 0, "SeriesMemory");
     qmlRegisterSingletonInstance(uri, 1, 0, "MiteMiteImages", sharedPipeline());
     qmlRegisterSingletonInstance(uri, 1, 0, "MiteMiteThumbnails", sharedThumbnailer());
     qmlRegisterSingletonInstance(uri, 1, 0, "SkipStore", sharedSkipStore());

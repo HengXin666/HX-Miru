@@ -23,6 +23,8 @@ set(MITEMITE_TESTS
     tst_speedhold
     tst_abloop
     tst_bookmarks
+    tst_externaltracks
+    tst_seriesmemory
 )
 foreach(name IN LISTS MITEMITE_TESTS)
     add_executable(${name} ${name}.cpp testutil.h)
