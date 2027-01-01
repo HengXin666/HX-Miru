@@ -208,16 +208,5 @@ Item {
         }
     }
     function forgetAll() { return memory.forgetAll(); }
-
-    component Key: Shortcut {
-        enabled: root.pane.active && !root.dialogOpen && !root.pane.typing
-        Component.onCompleted: activated.connect(root.pane.overlay.wake)
-    }
-    Key { sequence: "Z"; onActivated: root.adjustDelay(-0.1) }
-    Key { sequence: "Shift+Z"; onActivated: root.adjustDelay(0.1) }
-    Key { sequence: "G"; onActivated: root.adjustScale(0.1) }
-    Key { sequence: "Shift+G"; onActivated: root.adjustScale(-0.1) }
-    Key { sequence: "R"; onActivated: root.adjustOffset(1) }
-    Key { sequence: "Shift+R"; onActivated: root.adjustOffset(-1) }
-    Key { sequence: "Shift+Backspace"; onActivated: root.resetSubtitles() }
+    // the keys (Z / G / R, Shift+Backspace) are AppActions in PlayerActions.qml, so they can be rebound
 }

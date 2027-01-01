@@ -19,19 +19,5 @@ MediaOptionList {
     minWidth: 160
     model: edges.map(e => ({ text: e.text, value: e.value, checked: false }))
                .concat(planner.hasMarks ? [{ text: "清除本番标记", value: "clear", checked: false }] : [])
-    onPicked: v => {
-        if (v === "clear") {
-            planner.clearMarks();
-            pane.osd.show("已清除本番的片头片尾标记", "skip-forward");
-            return;
-        }
-        planner.mark(v);
-        const kind = v.startsWith("intro") ? "intro" : "outro";
-        const s = planner.segments.find(x => x.kind === kind);
-        const name = kind === "intro" ? "片头" : "片尾";
-        if (s && !s.marked)
-            pane.osd.show("本集章节里已有" + name + ", 标记留给没有章节的集", "skip-forward");
-        else if (s)
-            pane.osd.show(name + "  " + pane.clock(s.start) + " – " + pane.clock(s.end) + "  ·  本番各集照此提示", "skip-forward");
-    }
+    onPicked: v => pane.skipChip.markEdge(v)
 }

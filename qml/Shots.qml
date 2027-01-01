@@ -56,7 +56,11 @@ QtObject {
             { name: "player-compare", wait: 9000 },
             { name: "player-zoom-compare", wait: 14000 },
             { name: "player-subtitles", wait: 8000 },
-            { name: "settings-subtitles", wait: 1200 }
+            { name: "settings-subtitles", wait: 1200 },
+            { name: "player-menu", wait: 7000 },
+            { name: "player-palette", wait: 7000 },
+            { name: "palette", wait: 1600 },
+            { name: "settings-keys", wait: 1600 }
         ];
         const out = [];
         ["dark", "light"].forEach((theme, t) => views.forEach((v, i) => {
@@ -106,6 +110,8 @@ QtObject {
         case "player-compare":
         case "player-zoom-compare":
         case "player-subtitles":
+        case "player-menu":
+        case "player-palette":
             preparePlayer(s.view);
             break;
         case "recent":
@@ -153,6 +159,20 @@ QtObject {
             break;
         case "settings-skip":
             win.openSettings("片头片尾");
+            break;
+        case "palette":
+            win.openFolder(data + "/photos");
+            after(500, () => { win.commandPalette.show(); win.commandPalette.field.text = "全"; });
+            break;
+        case "settings-keys":
+            win.openSettings("快捷键");
+            // a rebound key and a conflict waiting for an answer, in the shooter's scratch keys.ini
+            after(300, () => {
+                Actions.setKeys("player.screenshot", ["S", "Ctrl+Shift+S"]);
+                const g = win.settings.groups.find(x => x.title === "快捷键");
+                if (g)
+                    g.record("player.info", "M");
+            });
             break;
         case "settings-picture":
         case "settings-audio":
@@ -238,6 +258,11 @@ QtObject {
         } else if (view === "player-effects") {
             App.setEffectFor(p.videoKind, "audioFx", "anime"); // the shooter's own settings file
             p.effectsPopup.open();
+        } else if (view === "player-menu") {
+            p.showMenu(p.width * 0.42, p.height * 0.18);
+        } else if (view === "player-palette") {
+            win.commandPalette.show();
+            win.commandPalette.field.text = "章";
         } else if (view === "player-compare" || view === "player-zoom-compare") {
             // unzoomed, a 1080p film in this window is not scaled up: the line shows why nothing differs. Zoomed
             // 4x on the lower left, Anime4K runs on the visible part and the halves differ
@@ -256,6 +281,9 @@ QtObject {
     }
     function finish(s) {
         win.shotUpdater = null;
+        win.commandPalette.close();
+        if (s.view === "settings-keys")
+            Actions.resetAll();
         if (s.view.startsWith("settings"))
             win.closeSettings();
         if (s.view.endsWith("subtitles")) {

@@ -13,8 +13,9 @@ SettingsSection {
 
     property int rev: 0
     Connections { target: App; function onEffectChanged() { ++group.rev; } }
-    readonly property string current: (rev, App.effectFor(kind, "audioFx"))
-    readonly property string shown: current === "off" ? (rev, App.effectLastOn(kind, "audioFx")) : current
+    // rev < 0 never holds; the comparison keeps the read of rev, which AOT may drop from `(rev, ...)` (see EffectsPopup)
+    readonly property string current: rev < 0 ? "" : App.effectFor(kind, "audioFx")
+    readonly property string shown: current === "off" ? (rev < 0 ? "" : App.effectLastOn(kind, "audioFx")) : current
 
     Card {
         title: "按视频种类"

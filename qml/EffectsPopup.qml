@@ -18,8 +18,11 @@ MediaPopup {
 
     property int rev: 0 // bumped on every saved change, so the reads below follow it
     Connections { target: App; function onEffectChanged() { ++popup.rev; } function onSettingsChanged() { ++popup.rev; } }
+    // rev is read for its value: qmlcachegen's AOT dropped a bare `popup.rev;` statement, and every binding calling
+    // value() (the rows here, 右键菜单 / 命令面板 ticks) then stopped following saved changes. app_self_test checks it
     function value(key) {
-        popup.rev;
+        if (popup.rev < 0)
+            return "";
         return key === "hwdec" ? App.hwdec : App.effectFor(kind, key);
     }
     function set(key, v) {

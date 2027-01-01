@@ -24,6 +24,7 @@ qt_add_qml_module(hx-mitemite
         MediaListModel.cpp MediaListModel.h
         AnimeShelf.cpp AnimeShelf.h
         RecentShelf.cpp RecentShelf.h
+        ActionRegistry.cpp ActionRegistry.h
 )
 
 target_include_directories(hx-mitemite PRIVATE ${PROJECT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR})
@@ -66,4 +67,17 @@ if(MITEMITE_BUILD_TESTS)
     set_target_properties(tst_qml PROPERTIES AUTOMOC ON RUNTIME_OUTPUT_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/qmltest)
     add_test(NAME tst_qml COMMAND tst_qml)
     set_tests_properties(tst_qml PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;HXUI_REDUCED_MOTION=1" TIMEOUT 120)
+endif()
+
+if(MITEMITE_BUILD_TESTS)
+    add_executable(tst_actions tests/tst_actions.cpp ActionRegistry.cpp ActionRegistry.h)
+    target_include_directories(tst_actions PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    target_link_libraries(tst_actions PRIVATE Qt6::Gui Qt6::Qml Qt6::Test)
+    set_target_properties(tst_actions PROPERTIES AUTOMOC ON)
+    add_test(NAME tst_actions COMMAND tst_actions)
+    set_tests_properties(tst_actions PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 60)
+    # the app's own QML as qmlcachegen compiled it: Main loads, every AppAction is bound to its keys and follows a
+    # rebinding, 设置 → 快捷键 lists the actions (tst_actions alone cannot see what the AOT compiler did to a binding)
+    add_test(NAME app_self_test COMMAND hx-mitemite --self-test)
+    set_tests_properties(app_self_test PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 120)
 endif()
