@@ -378,16 +378,17 @@ AppWindow {
     OpenDialogs { id: openDialogs; folder: dir.folder; onOpened: p => win.open(p) }
     // drag and drop: videos, images and folders open; subtitle files go to the player
     DropOpen {
+        id: dropOpen
         anchors.fill: parent
         enabled: !classify.opened && win.mode !== "settings"
-        onOpenRequested: p => win.open(p)
-        onSubtitlesDropped: paths => {
-            if (win.mode !== "player" || !win.player) {
+        // in the player a subtitle or audio file joins the tracks (PlayerPane.loadExternalTrack); what it does not take opens
+        onPathsDropped: paths => {
+            const player = win.mode === "player" ? win.player : null;
+            const rest = player ? paths.filter(p => !player.loadExternalTrack(p)) : paths.filter(p => !dropOpen.isSubtitle(p));
+            if (!player && rest.length < paths.length)
                 win.toast("先打开视频, 再把字幕拖进来", "info");
-                return;
-            }
-            paths.forEach(p => win.player.mpv.addSubtitle(p));
-            win.player.osd.show("已加载字幕  " + paths[paths.length - 1].split("/").pop(), "captions");
+            if (rest.length)
+                win.open(rest[0]);
         }
     }
     ClassifyDialog { id: classify; host: win }

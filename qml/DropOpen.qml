@@ -1,25 +1,20 @@
-// Drag and drop onto the window: a video, an image or a folder opens as the 打开 dialogs would. Subtitle files
-// (ass, srt ...) are not opened here: they go to subtitlesDropped for the player to load
+// Drag and drop onto the window: the dropped paths go to pathsDropped, where a video, an image or a folder opens as
+// the 打开 dialogs would and the player takes subtitle and audio files; isSubtitle tells a subtitle file outside it
 import QtQuick
 import HxUi
 import HxMiteMite.App
 
 DropArea {
     id: drop
-    signal openRequested(string path)
-    signal subtitlesDropped(var paths)
+    signal pathsDropped(var paths)
     readonly property var subtitleSuffixes: ["ass", "ssa", "srt", "vtt", "sub", "sup", "idx"]
     function isSubtitle(p) { return subtitleSuffixes.indexOf(p.split(".").pop().toLowerCase()) >= 0; }
 
     keys: ["text/uri-list"]
     onDropped: d => {
         const paths = d.urls.map(u => App.toLocalPath(u)).filter(p => p.startsWith("/"));
-        const subs = paths.filter(p => isSubtitle(p));
-        const rest = paths.filter(p => !isSubtitle(p));
-        if (subs.length)
-            subtitlesDropped(subs);
-        if (rest.length)
-            openRequested(rest[0]);
+        if (paths.length)
+            pathsDropped(paths);
         d.acceptProposedAction();
     }
 
