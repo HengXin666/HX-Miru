@@ -1,5 +1,6 @@
 # mitemitecore: models, image pipeline, thumbnails, libmpv item, classifier and anime progress
 add_library(mitemitecore STATIC
+    AbLoop.cpp AbLoop.h
     AudioEffect.cpp AudioEffect.h
     AnimeLibrary.cpp AnimeLibrary.h
     ChapterNav.cpp ChapterNav.h

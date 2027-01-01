@@ -12,6 +12,7 @@
 // marks from the settings popup) SkipSegmentChip offers 跳过片头 / 跳过片尾, or skips by itself (设置 → 片头片尾).
 // 长按倍速: holding → or a long press on the picture plays at the settings' hold speed, ↑↓ change gear meanwhile, and
 // letting go restores the speed; a short → still seeks 5 s (on release).
+// A-B 循环: L sets A, then B (mpv ab-loop-a/b), then clears; Shift+L clears. The span shows on the seek bar.
 import QtQuick
 import QtQuick.Dialogs
 import QtQuick.Window
@@ -34,6 +35,7 @@ FocusScope {
     property alias effectsPopup: effectsPopup
     property alias library: library
     property alias speedHold: speedHold
+    property alias abLoop: abLoop
     property bool holdWhilePaused: true // controls stay while paused; the clean-picture shot turns it off
     property bool shotHold: App.shooting
     property bool autoNext: true
@@ -218,8 +220,31 @@ FocusScope {
     onKeysHereChanged: if (!keysHere && !pointer.pressed) speedHold.cancel() // a long press on the picture ends on its own release
     onActiveChanged: if (!active) speedHold.cancel()
 
+    AbLoop {
+        id: abLoop
+        // mpv loops A to the end of the file while B is unset, so both go over only once the loop is whole
+        onChanged: {
+            mpv.setOption("ab-loop-a", looping ? String(a) : "no");
+            mpv.setOption("ab-loop-b", looping ? String(b) : "no");
+        }
+    }
+    function cycleLoop() {
+        const step = abLoop.cycle(mpv.position);
+        if (step === AbLoop.SetA) osd.show("A 点 " + clock(abLoop.a) + "  再按 L 设 B 点", "repeat");
+        else if (step === AbLoop.SetB) osd.show("A-B 循环 " + clock(abLoop.a) + " – " + clock(abLoop.b), "repeat");
+        else if (step === AbLoop.TooShort) osd.show("B 点离 A 点太近", "repeat");
+        else osd.show("A-B 循环 关", "repeat");
+    }
+    function clearLoop() {
+        if (!abLoop.hasA)
+            return;
+        abLoop.clear();
+        osd.show("A-B 循环 关", "repeat");
+    }
+
     onPathChanged: {
         speedHold.cancel();
+        abLoop.clear();
         upNextDismissed = false;
         loading = path !== "";
         wantPlay = true;
@@ -481,6 +506,8 @@ FocusScope {
         }
     }
 
+    SeekMarks { seekBar: bar.seekBar; duration: mpv.duration; loopA: abLoop.a; loopB: abLoop.b }
+
     // the hover preview over the seek bar: a keyframe from a private headless mpv (SeekPreview), time below it
     Component {
         id: framePreview
@@ -565,6 +592,8 @@ FocusScope {
     Key { sequence: "Ctrl+-"; onActivated: pane.zoomBy(-0.3219, pane.width / 2, pane.height / 2) }
     Key { sequence: "Ctrl+0"; onActivated: pane.resetView() }
     Key { sequence: "C"; onActivated: pane.toggleCompare() }
+    Key { sequence: "L"; onActivated: pane.cycleLoop() }
+    Key { sequence: "Shift+L"; onActivated: pane.clearLoop() }
     Key { sequence: "["; onActivated: pane.setSpeed(mpv.speed - 0.1) }
     Key { sequence: "]"; onActivated: pane.setSpeed(mpv.speed + 0.1) }
     Key { sequence: "Backspace"; onActivated: pane.setSpeed(1) }
