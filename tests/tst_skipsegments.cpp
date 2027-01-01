@@ -296,7 +296,6 @@ private slots:
             QSKIP("ffmpeg not available to make a test video");
         mitemite::MpvOptions o;
         o.headless = true;
-        o.stateDir = dir.filePath("state");
         mitemite::MpvCore core(o);
         QSignalSpy loaded(&core, &mitemite::MpvCore::fileLoaded);
         core.load(video);
