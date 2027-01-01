@@ -7,6 +7,8 @@
 // shows the original. The bar's effect status shows whether 补帧,
 // 画质增强, 硬解 and 音效 really run (mpv read back) and opens their quick switches; the choices are the settings
 // page's, remembered per kind of video (anime folders vs everything else), and follow it live.
+// Chapters cut the seek bar into segments (HX-UI-Qt SeekBar, title on hover); PgUp / PgDn, a middle click and
+// Shift+middle click jump to the previous / next chapter.
 import QtQuick
 import QtQuick.Dialogs
 import HxUi
@@ -134,6 +136,15 @@ FocusScope {
         host.toast("已截图: " + file.split("/").pop(), "success");
     }
     function clock(s) { return bar.clock(s, mpv.duration); }
+    function jumpChapter(dir) {
+        const t = ChapterNav.target(mpv.chapters, mpv.position, dir);
+        if (t.index < 0) {
+            osd.show(t.count === 0 ? "没有章节" : dir > 0 ? "已经是最后一章" : "已经是第一章", "list-ordered");
+            return;
+        }
+        mpv.seek(t.time, false, true);
+        osd.show("第 " + (t.index + 1) + "/" + t.count + " 章" + (t.title ? "  ·  " + t.title : ""), dir > 0 ? "skip-forward" : "skip-back");
+    }
 
     // ---- 补帧, 画质增强, 音效: App's per-kind settings, applied when the kind changes or a setting is saved ----
     readonly property string videoKind: path ? App.videoKind(path) : ""
@@ -238,11 +249,11 @@ FocusScope {
         property point last
         property bool dragged: false
         anchors.fill: parent
-        acceptedButtons: Qt.LeftButton | Qt.BackButton | Qt.ForwardButton
+        acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.BackButton | Qt.ForwardButton
         cursorShape: pane.zoomed ? (pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor) : Qt.ArrowCursor
         onPressed: m => { last = Qt.point(m.x, m.y); dragged = false; }
         onPositionChanged: m => {
-            if (!pressed || !pane.zoomed)
+            if (!(pressedButtons & Qt.LeftButton) || !pane.zoomed)
                 return;
             const dx = m.x - last.x, dy = m.y - last.y;
             if (!dragged && Math.abs(dx) + Math.abs(dy) < 4)
@@ -254,6 +265,7 @@ FocusScope {
         onClicked: m => {
             if (m.button === Qt.BackButton) pane.openEpisode(-1);
             else if (m.button === Qt.ForwardButton) pane.openEpisode(1);
+            else if (m.button === Qt.MiddleButton) pane.jumpChapter(m.modifiers & Qt.ShiftModifier ? -1 : 1);
             else if (!dragged) pane.togglePlay();
         }
         // the first click already toggled: undo it, then reset the zoom, or go fullscreen when not zoomed
@@ -485,6 +497,8 @@ FocusScope {
     Key { sequence: "S"; onActivated: pane.screenshot() }
     Key { sequence: "N"; onActivated: pane.openEpisode(1) }
     Key { sequence: "P"; onActivated: pane.openEpisode(-1) }
+    Key { sequence: "PgDown"; onActivated: pane.jumpChapter(1) }
+    Key { sequence: "PgUp"; onActivated: pane.jumpChapter(-1) }
     Key { sequence: "."; onActivated: mpv.stepFrame(false) }
     Key { sequence: ","; onActivated: mpv.stepFrame(true) }
     Key {
