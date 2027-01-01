@@ -188,3 +188,13 @@ jobs:
             release/SHA256SUMS
             release/hx-appimage-install.sh
             release/update.sh
+
+      # Each Release carries a ~170 MB AppImage: after publishing from main keep only the newest 5 v<version>-r*
+      # Releases (and their tags). The latest is never deleted, since update.sh installs releases/latest and checks it
+      # against that Release's SHA256SUMS
+      - name: Prune old releases (keep the newest 5 v<version>-r*)
+        if: env.PUBLISH == '1' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KEEP: 5
+        run: packaging/prune-releases.sh

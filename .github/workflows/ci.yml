@@ -41,6 +41,9 @@ jobs:
       - name: Release notes (packaging/release_notes.py)
         run: packaging/tests/release-notes-test.sh
 
+      - name: Release pruning (packaging/prune-releases.sh)
+        run: packaging/tests/prune-releases-test.sh
+
   # packaging/default-apps.sh against KDE's own resolver (KApplicationTrader over a fresh ksycoca); Ubuntu 24.04 has
   # no KF6, Debian trixie does
   default-apps:
