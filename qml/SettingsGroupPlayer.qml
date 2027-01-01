@@ -31,5 +31,10 @@ SettingsSection {
                 onActivated: i => App.holdSpeed = holdRow.gears[i]
             }
         }
+        SettingRow {
+            title: "倍速沿用到下一个文件"
+            text: "关: 每个文件从 1x 开始 (按番剧记住的倍速优先). 开: 换集保持当前倍速"
+            ToggleSwitch { checked: App.keepSpeed; onToggled: App.keepSpeed = checked }
+        }
     }
 }

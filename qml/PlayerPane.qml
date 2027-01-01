@@ -263,6 +263,9 @@ FocusScope {
 
     onPathChanged: {
         speedHold.cancel();
+        // before the file loads, so a speed remembered per show (set once it has loaded) still wins
+        if (!App.keepSpeed)
+            mpv.speed = 1;
         abLoop.clear();
         upNextDismissed = false;
         loading = path !== "";
