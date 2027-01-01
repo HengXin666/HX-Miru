@@ -13,7 +13,7 @@ work=$(mktemp -d "${TMPDIR:-/tmp}/mitemite-smoke.XXXXXX")
 pid=
 cleanup() { [ -n "$pid" ] && kill -9 "$pid" 2>/dev/null; rm -rf "$work"; }
 trap cleanup EXIT
-export XDG_STATE_HOME=$work/state XDG_CACHE_HOME=$work/cache XDG_RUNTIME_DIR=$work/run
+export XDG_STATE_HOME=$work/state XDG_CACHE_HOME=$work/cache XDG_RUNTIME_DIR=$work/run TMPDIR=$work
 mkdir -p "$XDG_RUNTIME_DIR" && chmod 700 "$XDG_RUNTIME_DIR"
 video=$work/第01話.mp4
 ffmpeg -v error -y -f lavfi -i testsrc=size=64x48:rate=25:duration=60 -pix_fmt yuv420p "$video"
