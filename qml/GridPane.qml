@@ -100,6 +100,7 @@ FocusScope {
             topMargin: Theme.space3
             cellSize: 168
             model: pane.mediaModel
+            showSubtitles: pane.mediaModel.hasProgress === true // 看到 12:34 / 已看完 under videos played before
             onActivated: i => pane.openRequested(pane.dirModel.pathAt(i))
             EmptyState {
                 anchors.centerIn: parent

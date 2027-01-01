@@ -419,6 +419,37 @@ void MiteMiteApp::setRememberSeries(bool on)
     emit settingsChanged();
 }
 
+bool MiteMiteApp::autoNext() const
+{
+    return m_settings.value(QStringLiteral("player/autoNext"), true).toBool();
+}
+
+void MiteMiteApp::setAutoNext(bool on)
+{
+    if (on == autoNext())
+        return;
+    m_settings.setValue(QStringLiteral("player/autoNext"), on);
+    emit settingsChanged();
+}
+
+bool MiteMiteApp::reopenFromStart() const
+{
+    return m_settings.value(QStringLiteral("player/reopenFromStart"), false).toBool();
+}
+
+void MiteMiteApp::setReopenFromStart(bool on)
+{
+    if (on == reopenFromStart())
+        return;
+    m_settings.setValue(QStringLiteral("player/reopenFromStart"), on);
+    emit settingsChanged();
+}
+
+bool MiteMiteApp::firstRun() const
+{
+    return homeFolder().isEmpty() && !m_settings.contains(QStringLiteral("home/lastFolder"));
+}
+
 QVariantMap MiteMiteApp::fileInfo(const QString &path) const
 {
     const QFileInfo fi(path);

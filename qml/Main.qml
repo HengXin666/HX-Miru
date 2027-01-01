@@ -7,7 +7,7 @@ import HxMiteMite.App
 
 AppWindow {
     id: win
-    property string mode: "grid" // viewer | grid | player | anime | recent | settings
+    property string mode: "grid" // viewer | grid | player | anime | recent | settings | welcome
     property string backMode: "grid" // where the player returns: grid | anime | recent
     property string settingsReturn: "grid" // the mode the settings page was opened from (player included)
     readonly property bool fullscreen: visibility === Window.FullScreen
@@ -131,6 +131,14 @@ AppWindow {
     }
     // from: "anime" or "recent" when started from that shelf, so back returns there; else back to the video's folder
     function playVideo(p, from) {
+        if (player && player.path === p) { // already open (a second launch, the file manager): on where it is
+            if (mode !== "player") {
+                mode = "player";
+                player.forceActiveFocus();
+            }
+            player.reopened();
+            return;
+        }
         if (mode !== "player") {
             backMode = from === "anime" || from === "recent" ? from : "grid";
             playerReturn = fullscreen || win.visibility === Window.Maximized ? Qt.rect(0, 0, 0, 0) : Qt.rect(x, y, width, height);
@@ -211,7 +219,7 @@ AppWindow {
     title: mode === "viewer" && viewer.path ? viewer.path.split("/").pop() + " - HX-MiteMite" : "HX-MiteMite"
     titleText: mode === "viewer" ? (viewer.path.split("/").pop() + (viewer.imageCount ? "   " + viewer.imageIndex + " / " + viewer.imageCount : ""))
              : mode === "grid" ? dir.folder : mode === "anime" ? "番剧" : mode === "recent" ? "最近播放"
-             : mode === "settings" ? "设置" : ""
+             : mode === "settings" ? "设置" : mode === "welcome" ? "HX-MiteMite" : ""
     showTitleBar: !fullscreen && mode !== "player"
     toastPosition: mode === "player" ? "top" : "bottom"
     titleLeading: [
@@ -239,6 +247,8 @@ AppWindow {
         updateTarget();
         if (App.startPath)
             open(App.startPath);
+        else if (App.firstRun && !App.shooting)
+            mode = "welcome";
         else if (!App.shooting) // the shooter shows its own views
             goHome();
         if (!App.shooting)
@@ -358,6 +368,28 @@ AppWindow {
             onNotesRequested: win.showReleaseNotes(1)
         }
     }
+    WelcomePane {
+        anchors.fill: parent
+        visible: win.mode === "welcome"
+        onOpenFileRequested: openDialogs.openFile()
+        onOpenFolderRequested: openDialogs.openFolder()
+        onBrowseRequested: win.goHome()
+    }
+    OpenDialogs { id: openDialogs; folder: dir.folder; onOpened: p => win.open(p) }
+    // drag and drop: videos, images and folders open; subtitle files go to the player
+    DropOpen {
+        anchors.fill: parent
+        enabled: !classify.opened && win.mode !== "settings"
+        onOpenRequested: p => win.open(p)
+        onSubtitlesDropped: paths => {
+            if (win.mode !== "player" || !win.player) {
+                win.toast("先打开视频, 再把字幕拖进来", "info");
+                return;
+            }
+            paths.forEach(p => win.player.mpv.addSubtitle(p));
+            win.player.osd.show("已加载字幕  " + paths[paths.length - 1].split("/").pop(), "captions");
+        }
+    }
     ClassifyDialog { id: classify; host: win }
     Shots { id: shots; win: win }
 
@@ -367,4 +399,6 @@ AppWindow {
     Shortcut { sequence: "Ctrl+,"; enabled: !classify.opened; onActivated: win.mode === "settings" ? win.closeSettings() : win.openSettings() }
     Shortcut { sequence: "Alt+Home"; enabled: !classify.opened && win.mode !== "player"; onActivated: win.goHome() }
     Shortcut { sequences: [StandardKey.Quit]; onActivated: win.close() }
+    Shortcut { sequence: "Ctrl+O"; enabled: !classify.opened && !openDialogs.busy; onActivated: openDialogs.openFile() }
+    Shortcut { sequence: "Ctrl+Shift+O"; enabled: !classify.opened && !openDialogs.busy; onActivated: openDialogs.openFolder() }
 }
