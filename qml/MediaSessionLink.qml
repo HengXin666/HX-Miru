@@ -7,7 +7,7 @@ import HxMiteMite.App
 
 QtObject {
     id: link
-    required property Item pane
+    required property var pane // PlayerPane
     readonly property bool live: pane.visible && pane.path !== ""
 
     property list<QtObject> bindings: [
