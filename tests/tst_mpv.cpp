@@ -58,7 +58,82 @@ private slots:
         QCOMPARE(prop(core, "sub-auto"), QStringLiteral("fuzzy"));
         QCOMPARE(prop(core, "hwdec"), QStringLiteral("auto-safe"));
         QCOMPARE(prop(core, "keep-open"), QStringLiteral("yes"));
-        QVERIFY(QFileInfo(m_tmp.filePath("state/watch_later")).isDir());
+        QCOMPARE(prop(core, "resume-playback"), QStringLiteral("no"));
+        QCOMPARE(prop(core, "save-position-on-quit"), QStringLiteral("no"));
+        QVERIFY(!QFileInfo::exists(m_tmp.filePath("state/watch_later")));
+    }
+
+    // The resume position is the app's own (progress.json): a user's mpv.conf cannot turn mpv's watch_later back on
+    void userConfigCannotResume()
+    {
+        QDir().mkpath(m_tmp.filePath("mpvcfg"));
+        QVERIFY(testutil::touch(m_tmp.filePath("mpvcfg/mpv.conf"), "save-position-on-quit=yes\nresume-playback=yes\n"));
+        mitemite::MpvOptions o;
+        o.configDir = m_tmp.filePath("mpvcfg");
+        o.stateDir = m_tmp.filePath("state");
+        o.extraConfig = m_tmp.filePath("mpvcfg/mpv.conf"); // the app's own extra file may not either
+        mitemite::MpvCore core(o);
+        QVERIFY(core.isValid());
+        QCOMPARE(prop(core, "resume-playback"), QStringLiteral("no"));
+        QCOMPARE(prop(core, "save-position-on-quit"), QStringLiteral("no"));
+    }
+
+    // Watched to the end, switched away and opened again: it starts at the beginning (was: mpv's watch_later put it
+    // back at the end, where keep-open paused it and 自动连播 jumped on), and no watch_later file is written
+    void reopenStartsAtTheBeginning()
+    {
+        if (m_video.isEmpty())
+            QSKIP("ffmpeg not available to make a test video");
+        const QString longer = m_tmp.filePath("three.mp4");
+        QVERIFY(testutil::makeVideo(longer, 3.0));
+        mitemite::MpvCore core(headless());
+        QSignalSpy loaded(&core, &mitemite::MpvCore::fileLoaded);
+        core.load(longer);
+        QVERIFY(loaded.wait(10000));
+        core.seek(2.6);
+        QTRY_VERIFY_WITH_TIMEOUT(core.position() > 2.4, 5000);
+        core.load(m_video);
+        QVERIFY(loaded.wait(10000));
+        core.load(longer);
+        QVERIFY(loaded.wait(10000));
+        QTRY_VERIFY_WITH_TIMEOUT(core.duration() > 2.5, 5000);
+        QVERIFY2(core.position() < 1.0, qPrintable(QString::number(core.position())));
+        core.stop();
+        QTest::qWait(300);
+        QVERIFY(!QFileInfo::exists(m_tmp.filePath("state/watch_later")));
+    }
+
+    // The display size changes once per file, width and height together, rotation applied: a window fitted on the
+    // first change never sees a mixed size (was: dwidth then dheight, e.g. 320x360 between 640x360 and 320x480)
+    void videoSizeChangesAtOnce()
+    {
+        if (m_video.isEmpty())
+            QSKIP("ffmpeg not available to make a test video");
+        const QString wide = m_tmp.filePath("wide.mp4");
+        const QString tall = m_tmp.filePath("tall.mp4");
+        const QString turned = m_tmp.filePath("turned.mp4");
+        for (auto [file, size] : {std::pair{wide, "640x360"}, std::pair{tall, "320x480"}}) {
+            QProcess ff;
+            ff.start("ffmpeg", {"-v", "error", "-y", "-f", "lavfi", "-i", QString("testsrc=size=%1:rate=25:duration=1").arg(size),
+                                "-pix_fmt", "yuv420p", file});
+            QVERIFY(ff.waitForFinished(30000) && ff.exitCode() == 0);
+        }
+        QProcess rot;
+        rot.start("ffmpeg", {"-v", "error", "-y", "-display_rotation", "90", "-i", wide, "-c", "copy", turned});
+        QVERIFY(rot.waitForFinished(30000) && rot.exitCode() == 0);
+
+        mitemite::MpvCore core(headless());
+        QList<QSize> seen;
+        connect(&core, &mitemite::MpvCore::videoSizeChanged, this, [&] { seen << core.videoSize(); });
+        core.load(wide);
+        QTRY_COMPARE_WITH_TIMEOUT(core.videoSize(), QSize(640, 360), 10000);
+        core.load(tall);
+        QTRY_COMPARE_WITH_TIMEOUT(core.videoSize(), QSize(320, 480), 10000);
+        core.load(turned);
+        QTRY_COMPARE_WITH_TIMEOUT(core.videoSize(), QSize(360, 640), 10000);
+        for (const QSize &s : std::as_const(seen))
+            QVERIFY2(s.isEmpty() || s == QSize(640, 360) || s == QSize(320, 480) || s == QSize(360, 640),
+                     qPrintable(QString("mixed size %1x%2").arg(s.width()).arg(s.height())));
     }
 
     void parsesMpvConf()
