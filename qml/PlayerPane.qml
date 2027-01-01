@@ -14,6 +14,7 @@
 // letting go restores the speed; a short → still seeks 5 s (on release).
 import QtQuick
 import QtQuick.Dialogs
+import QtQuick.Window
 import HxUi
 import HxMiteMite.Core
 import HxMiteMite.App
@@ -211,6 +212,10 @@ FocusScope {
         onSpeedRequested: s => mpv.speed = s
         onTapped: pane.seekBy(5)
     }
+    // the release of → only reaches the pane while it has the keys: the window losing focus, a popup opening or focus
+    // moving elsewhere while held would leave the hold speed on, so each of those restores the speed from before
+    readonly property bool keysHere: active && activeFocus && Window.active && !popupOpen
+    onKeysHereChanged: if (!keysHere && !pointer.pressed) speedHold.cancel() // a long press on the picture ends on its own release
     onActiveChanged: if (!active) speedHold.cancel()
 
     onPathChanged: {
@@ -549,7 +554,8 @@ FocusScope {
     Key { sequence: "Space"; onActivated: pane.togglePlay() }
     Key { sequence: "Left"; onActivated: pane.seekBy(-5) }
     // held: SpeedHold; the release comes through Keys.onReleased. Repeats land here too and are ignored by press()
-    Key { sequence: "Right"; onActivated: speedHold.press(mpv.speed) }
+    // without the keys here its release would never come, so it stays a plain seek
+    Key { sequence: "Right"; onActivated: pane.keysHere ? speedHold.press(mpv.speed) : pane.seekBy(5) }
     Key { sequence: "Shift+Left"; onActivated: pane.seekBy(-60) }
     Key { sequence: "Shift+Right"; onActivated: pane.seekBy(60) }
     Key { sequence: "Up"; onActivated: if (!speedHold.step(1)) pane.setVolume(mpv.volume + 5) }
