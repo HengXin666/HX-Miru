@@ -29,6 +29,7 @@ QtObject {
             { name: "player-clean", wait: 8000 },
             { name: "player-seek", wait: 8000, hoverAt: 5000 },
             { name: "player-osd", wait: 7000 },
+            { name: "player-chapter", wait: 7000 },
             { name: "player-episodes", wait: 7000 },
             { name: "player-speed", wait: 7000 },
             { name: "player-effects", wait: 9000 },
@@ -90,6 +91,7 @@ QtObject {
         case "player-clean":
         case "player-seek":
         case "player-osd":
+        case "player-chapter":
         case "player-episodes":
         case "player-speed":
         case "player-effects":
@@ -207,6 +209,8 @@ QtObject {
             win.shotHover = sb.mapToItem(null, sb.width * 0.42, sb.height / 2);
         } else if (view === "player-osd") {
             p.setVolume(60);
+        } else if (view === "player-chapter") {
+            p.jumpChapter(1); // PgDn inside OP: on to 本篇
         } else if (view === "player-episodes") {
             p.episodePopup.open();
         } else if (view === "player-speed") {

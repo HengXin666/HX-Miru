@@ -1,6 +1,7 @@
 #include "MiteMiteTypes.h"
 
 #include "AnimeLibrary.h"
+#include "ChapterNav.h"
 #include "Classifier.h"
 #include "DirModel.h"
 #include "ImagePipeline.h"
@@ -42,6 +43,7 @@ void registerQmlTypes()
     qmlRegisterType<AnimeLibrary>(uri, 1, 0, "AnimeLibrary");
     qmlRegisterSingletonInstance(uri, 1, 0, "MiteMiteImages", sharedPipeline());
     qmlRegisterSingletonInstance(uri, 1, 0, "MiteMiteThumbnails", sharedThumbnailer());
+    qmlRegisterSingletonInstance(uri, 1, 0, "ChapterNav", new ChapterNav(QCoreApplication::instance()));
 }
 
 void installImageProvider(QQmlEngine *engine)
