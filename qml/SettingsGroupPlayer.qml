@@ -19,5 +19,17 @@ SettingsSection {
             text: "杜比视界, HDR, 4K, 高帧率或补帧时, 开播在左上角提示一次"
             ToggleSwitch { checked: App.qualityBanner; onToggled: App.qualityBanner = checked }
         }
+        SettingRow {
+            id: holdRow
+            readonly property var gears: [1.5, 2, 3, 4]
+            title: "长按倍速"
+            text: "按住 → 或长按画面时的临时倍速, 按住时 ↑↓ 换档, 松开恢复"
+            SegmentedControl {
+                size: "sm"
+                model: holdRow.gears.map(g => g + "x")
+                currentIndex: Math.max(0, holdRow.gears.indexOf(App.holdSpeed))
+                onActivated: i => App.holdSpeed = holdRow.gears[i]
+            }
+        }
     }
 }

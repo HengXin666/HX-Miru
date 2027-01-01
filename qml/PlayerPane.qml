@@ -10,6 +10,8 @@
 // Chapters cut the seek bar into segments (HX-UI-Qt SeekBar, title on hover); PgUp / PgDn, a middle click and
 // Shift+middle click jump to the previous / next chapter. In an intro or outro (OP / ED chapters, or the show's
 // marks from the settings popup) SkipSegmentChip offers 跳过片头 / 跳过片尾, or skips by itself (设置 → 片头片尾).
+// 长按倍速: holding → or a long press on the picture plays at the settings' hold speed, ↑↓ change gear meanwhile, and
+// letting go restores the speed; a short → still seeks 5 s (on release).
 import QtQuick
 import QtQuick.Dialogs
 import HxUi
@@ -30,6 +32,7 @@ FocusScope {
     property alias episodePopup: episodePopup
     property alias effectsPopup: effectsPopup
     property alias library: library
+    property alias speedHold: speedHold
     property bool holdWhilePaused: true // controls stay while paused; the clean-picture shot turns it off
     property bool shotHold: App.shooting
     property bool autoNext: true
@@ -189,6 +192,10 @@ FocusScope {
         }
     }
     Keys.onReleased: e => {
+        if (e.key === Qt.Key_Right && !e.isAutoRepeat) {
+            speedHold.release();
+            e.accepted = true;
+        }
         if (e.key === Qt.Key_X && !e.isAutoRepeat) {
             mpv.showOriginal = false;
             e.accepted = true;
@@ -198,7 +205,16 @@ FocusScope {
     readonly property bool popupOpen: bar.popupOpen || episodePopup.opened || effectsPopup.opened
     function closePopups() { bar.closePopups(); episodePopup.close(); effectsPopup.close(); }
 
+    SpeedHold {
+        id: speedHold
+        defaultSpeed: App.holdSpeed
+        onSpeedRequested: s => mpv.speed = s
+        onTapped: pane.seekBy(5)
+    }
+    onActiveChanged: if (!active) speedHold.cancel()
+
     onPathChanged: {
+        speedHold.cancel();
         upNextDismissed = false;
         loading = path !== "";
         wantPlay = true;
@@ -271,7 +287,12 @@ FocusScope {
         anchors.fill: parent
         acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.BackButton | Qt.ForwardButton
         cursorShape: pane.zoomed ? (pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor) : Qt.ArrowCursor
+        pressAndHoldInterval: 500
         onPressed: m => { last = Qt.point(m.x, m.y); dragged = false; }
+        // a handled press-and-hold suppresses the click, so the hold does not also pause
+        onPressAndHold: m => { if (m.button === Qt.LeftButton && !dragged) speedHold.hold(mpv.speed); }
+        onReleased: if (speedHold.holding) speedHold.release()
+        onCanceled: if (speedHold.holding) speedHold.release()
         onPositionChanged: m => {
             if (!(pressedButtons & Qt.LeftButton) || !pane.zoomed)
                 return;
@@ -321,6 +342,13 @@ FocusScope {
         radius: height / 2
         color: "#99000000"
         Text { id: holdText; anchors.centerIn: parent; text: "原画"; color: "white"; font.pixelSize: Theme.fontSmall }
+    }
+
+    HoldSpeedHint {
+        shown: speedHold.holding
+        speed: speedHold.speed
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: (overlay.shown ? top.height : 0) + Theme.space3
     }
 
     MediaOsd { id: osd; anchors.fill: parent }
@@ -520,11 +548,12 @@ FocusScope {
     }
     Key { sequence: "Space"; onActivated: pane.togglePlay() }
     Key { sequence: "Left"; onActivated: pane.seekBy(-5) }
-    Key { sequence: "Right"; onActivated: pane.seekBy(5) }
+    // held: SpeedHold; the release comes through Keys.onReleased. Repeats land here too and are ignored by press()
+    Key { sequence: "Right"; onActivated: speedHold.press(mpv.speed) }
     Key { sequence: "Shift+Left"; onActivated: pane.seekBy(-60) }
     Key { sequence: "Shift+Right"; onActivated: pane.seekBy(60) }
-    Key { sequence: "Up"; onActivated: pane.setVolume(mpv.volume + 5) }
-    Key { sequence: "Down"; onActivated: pane.setVolume(mpv.volume - 5) }
+    Key { sequence: "Up"; onActivated: if (!speedHold.step(1)) pane.setVolume(mpv.volume + 5) }
+    Key { sequence: "Down"; onActivated: if (!speedHold.step(-1)) pane.setVolume(mpv.volume - 5) }
     Key { sequence: "M"; onActivated: bar.muteRequested(!mpv.muted) }
     Key { sequences: ["Ctrl+=", "Ctrl++"]; onActivated: pane.zoomBy(0.3219, pane.width / 2, pane.height / 2) }
     Key { sequence: "Ctrl+-"; onActivated: pane.zoomBy(-0.3219, pane.width / 2, pane.height / 2) }

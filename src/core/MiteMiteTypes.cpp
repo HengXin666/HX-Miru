@@ -9,6 +9,7 @@
 #include "MpvItem.h"
 #include "SeekPreview.h"
 #include "SkipSegments.h"
+#include "SpeedHold.h"
 #include "Thumbnailer.h"
 
 #include <QCoreApplication>
@@ -43,6 +44,7 @@ void registerQmlTypes()
     qmlRegisterType<Classifier>(uri, 1, 0, "Classifier");
     qmlRegisterType<AnimeLibrary>(uri, 1, 0, "AnimeLibrary");
     qmlRegisterType<SkipPlanner>(uri, 1, 0, "SkipPlanner");
+    qmlRegisterType<SpeedHold>(uri, 1, 0, "SpeedHold");
     qmlRegisterSingletonInstance(uri, 1, 0, "MiteMiteImages", sharedPipeline());
     qmlRegisterSingletonInstance(uri, 1, 0, "MiteMiteThumbnails", sharedThumbnailer());
     qmlRegisterSingletonInstance(uri, 1, 0, "SkipStore", sharedSkipStore());
