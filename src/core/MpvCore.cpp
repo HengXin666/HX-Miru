@@ -131,6 +131,17 @@ MpvCore::MpvCore(const MpvOptions &options, QObject *parent) : QObject(parent)
     connect(this, &MpvCore::enhanceChanged, this, &MpvCore::updateBanner);
     connect(this, &MpvCore::audioFxChanged, this, &MpvCore::updateBanner);
     connect(this, &MpvCore::tracksChanged, this, &MpvCore::updateBanner);
+    // the size and the split line move with the pointer; a new split rebuilds mpv's hook chain, so at most every 60 ms
+    m_viewThrottle.setSingleShot(true);
+    m_viewThrottle.setInterval(60);
+    connect(&m_viewThrottle, &QTimer::timeout, this, [this] {
+        if (!m_viewPending)
+            return;
+        m_viewPending = false;
+        if (applyEnhance())
+            emit enhanceChanged();
+        m_viewThrottle.start();
+    });
 }
 
 MpvCore::~MpvCore()
@@ -374,7 +385,9 @@ void MpvCore::handleProperty(quint64 id, const void *data)
         m_signal.size = QSize(m.value(QStringLiteral("w")).toInt(), m.value(QStringLiteral("h")).toInt());
         m_signal.gamma = m.value(QStringLiteral("gamma")).toString();
         m_signal.primaries = m.value(QStringLiteral("primaries")).toString();
+        m_rotate = m.value(QStringLiteral("rotate")).toInt();
         updateBanner();
+        viewMoved();
         break;
     }
     case PTargetParams:

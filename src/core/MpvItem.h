@@ -43,6 +43,12 @@ class MpvItem : public QQuickFramebufferObject
     // [{key: "interpolation" | "enhance" | "hwdec" | "audioFx", state: "off" | "on" | "blocked", text}], what mpv
     // really runs (see effects::evaluate); text says what runs, or why an effect that is asked for does not
     Q_PROPERTY(QVariantList effects READ effects NOTIFY effectsChanged)
+    // 对比: a split line at compareX (item coordinates) with the original on one side and the enhanced picture on the
+    // other (original left unless compareSwap); showOriginal shows the original everywhere while it is held
+    Q_PROPERTY(bool compare READ compare WRITE setCompare NOTIFY compareChanged)
+    Q_PROPERTY(double compareX READ compareX WRITE setCompareX NOTIFY compareChanged)
+    Q_PROPERTY(bool compareSwap READ compareSwap WRITE setCompareSwap NOTIFY compareChanged)
+    Q_PROPERTY(bool showOriginal READ showOriginal WRITE setShowOriginal NOTIFY compareChanged)
     // 画质横幅: {tier, headline, tags, note} for what this file brings and the player adds; empty when nothing
     Q_PROPERTY(QVariantMap qualityBanner READ qualityBanner NOTIFY qualityBannerChanged)
 
@@ -95,6 +101,14 @@ public:
     QString interpolationInfo() const { return m_core->interpolationInfo(); }
     QVariantList effects() const;
     QVariantMap qualityBanner() const { return m_core->qualityBanner(); }
+    bool compare() const { return m_core->compare().on; }
+    void setCompare(bool on);
+    double compareX() const { return m_compareX; }
+    void setCompareX(double x);
+    bool compareSwap() const { return !m_core->compare().originalLeft; }
+    void setCompareSwap(bool swap);
+    bool showOriginal() const { return m_core->compare().holdOriginal; }
+    void setShowOriginal(bool on);
 
     Q_INVOKABLE void play() { m_core->setPaused(false); }
     Q_INVOKABLE void pause() { m_core->setPaused(true); }
@@ -103,6 +117,8 @@ public:
     Q_INVOKABLE void stepFrame(bool backwards = false) { m_core->stepFrame(backwards); }
     Q_INVOKABLE void selectTrack(const QString &type, int id) { m_core->selectTrack(type, id); }
     Q_INVOKABLE void addSubtitle(const QString &file) { m_core->addSubtitle(file, true); }
+    // video-zoom, video-pan-x, video-pan-y (see video::ZoomPan); the enhancement follows the visible part
+    Q_INVOKABLE void setView(double zoom, double panX, double panY) { m_core->setView({zoom, panX, panY}); }
     Q_INVOKABLE void setOption(const QString &name, const QString &value) { m_core->setPropertyString(name, value); }
     Q_INVOKABLE void command(const QStringList &args) { m_core->command(args); }
     Q_INVOKABLE void stop();
@@ -135,21 +151,26 @@ signals:
     void effectsChanged();
     void interpolationFellBack(const QString &message);
     void qualityBannerChanged();
+    void compareChanged();
     void fileLoaded();
     void endFile(const QString &reason);
     void errorOccurred(const QString &message);
 
 protected:
     void itemChange(ItemChange change, const ItemChangeData &value) override;
+    void geometryChange(const QRectF &newGeometry, const QRectF &oldGeometry) override;
 
 private:
     void forwardSignals();
     void trackScreen();
+    void updateCompare(MpvCore::Compare c);
+    double devicePixelRatio() const;
 
     MpvCore *m_core;
     QString m_path;
     bool m_rendererReady = false;
     QMetaObject::Connection m_screenConnection;
+    double m_compareX = 0;
 };
 
 } // namespace mitemite

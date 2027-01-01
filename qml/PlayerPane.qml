@@ -2,7 +2,9 @@
 // title row fade in together over soft gradients on mouse move or a key, and out after 2 s idle with the cursor.
 // While they show, bottom subtitles are lifted above the bar (libass line position, ASS styling untouched).
 // Ctrl+wheel zooms the picture at the cursor (mpv video-zoom / video-pan), a drag pans it while zoomed, and a
-// double click or Ctrl+0 puts it back, as in PotPlayer and mpv.net. The bar's effect status shows whether 补帧,
+// double click or Ctrl+0 puts it back, as in PotPlayer and mpv.net; zoomed in, the anime enhancement runs on the
+// visible part only. 对比 (C) splits the picture into original and enhanced at a line the user drags; X held
+// shows the original. The bar's effect status shows whether 补帧,
 // 画质增强, 硬解 and 音效 really run (mpv read back) and opens their quick switches; the choices are the settings
 // page's, remembered per kind of video (anime folders vs everything else), and follow it live.
 import QtQuick
@@ -57,9 +59,7 @@ FocusScope {
     property string sizedPath
     function applyView(v) {
         view = v;
-        mpv.setOption("video-zoom", String(v.zoom));
-        mpv.setOption("video-pan-x", String(v.panX));
-        mpv.setOption("video-pan-y", String(v.panY));
+        mpv.setView(v.zoom, v.panX, v.panY);
     }
     function zoomBy(delta, px, py) {
         const v = App.videoZoomAt(view, delta, Qt.point(px, py), mpv.videoSize, Qt.size(width, height));
@@ -148,6 +148,26 @@ FocusScope {
     Connections {
         target: mpv
         function onInterpolationFellBack(message) { osd.show(message, "sparkles"); }
+    }
+
+    // ---- 对比: original vs enhanced at a draggable line; the settings page picks whether it starts on ----
+    readonly property var enhanceStatus: mpv.effects.find(e => e.key === "enhance") || ({ state: "off", text: "" })
+    function toggleCompare() {
+        mpv.compare = !mpv.compare;
+        osd.show(mpv.compare ? "对比  拖动竖线, 按住 X 看原画" : "对比 关", "eye");
+    }
+    Component.onCompleted: mpv.compare = App.compareDefault
+    Keys.onPressed: e => {
+        if (e.key === Qt.Key_X && !(e.modifiers & (Qt.ControlModifier | Qt.AltModifier))) {
+            if (!e.isAutoRepeat) mpv.showOriginal = true;
+            e.accepted = true;
+        }
+    }
+    Keys.onReleased: e => {
+        if (e.key === Qt.Key_X && !e.isAutoRepeat) {
+            mpv.showOriginal = false;
+            e.accepted = true;
+        }
     }
 
     readonly property bool popupOpen: bar.popupOpen || episodePopup.opened || effectsPopup.opened
@@ -251,6 +271,25 @@ FocusScope {
         }
     }
 
+    CompareSplit {
+        anchors.fill: parent
+        mpv: mpv
+        topInset: overlay.shown ? top.height : 0
+        blockedText: pane.enhanceStatus.state === "on" ? ""
+                   : pane.enhanceStatus.state === "off" ? "画质增强已关, 在底栏状态里打开" : pane.enhanceStatus.text
+    }
+    // held X: the original everywhere, also outside 对比
+    Rectangle {
+        visible: mpv.showOriginal
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: (overlay.shown ? top.height : 0) + Theme.space3
+        width: holdText.implicitWidth + Theme.space3 * 2
+        height: holdText.implicitHeight + Theme.space1 * 2
+        radius: height / 2
+        color: "#99000000"
+        Text { id: holdText; anchors.centerIn: parent; text: "原画"; color: "white"; font.pixelSize: Theme.fontSmall }
+    }
+
     MediaOsd { id: osd; anchors.fill: parent }
 
     AutoHideOverlay {
@@ -343,6 +382,7 @@ FocusScope {
             mpv: pane.mpv
             kind: pane.videoKind
             osd: pane.osd
+            onCompareRequested: pane.toggleCompare()
             onSettingsRequested: pane.host.openSettings("画质与补帧")
         }
         MediaPopup {
@@ -434,6 +474,7 @@ FocusScope {
     Key { sequences: ["Ctrl+=", "Ctrl++"]; onActivated: pane.zoomBy(0.3219, pane.width / 2, pane.height / 2) }
     Key { sequence: "Ctrl+-"; onActivated: pane.zoomBy(-0.3219, pane.width / 2, pane.height / 2) }
     Key { sequence: "Ctrl+0"; onActivated: pane.resetView() }
+    Key { sequence: "C"; onActivated: pane.toggleCompare() }
     Key { sequence: "["; onActivated: pane.setSpeed(mpv.speed - 0.1) }
     Key { sequence: "]"; onActivated: pane.setSpeed(mpv.speed + 0.1) }
     Key { sequence: "Backspace"; onActivated: pane.setSpeed(1) }

@@ -44,7 +44,7 @@ SettingsSection {
         SettingRow {
             divider: true
             title: "画质增强"
-            text: "番剧: Anime4K, 线条锐利; 真人: FSRCNNX 放大. 片源已够清晰时不放大"
+            text: "番剧: Anime4K, 线条锐利; 真人: FSRCNNX 放大. 画面放大不到 1.2 倍 (全屏或 Ctrl+= 缩放后) 时不跑; 番剧放大局部时只算看得见的部分"
             SegmentedControl {
                 size: "sm"
                 enabled: group.value("enhance") !== "off"
@@ -65,6 +65,14 @@ SettingsSection {
                 currentIndex: group.index("level", group.value("level"))
                 onActivated: i => App.setEffectFor(group.kind, "level", Fx.choices.level[i].value)
             }
+        }
+    }
+    Card {
+        title: "对比"
+        SettingRow {
+            title: "打开播放器时进入对比"
+            text: "竖线左边原画、右边增强后, 拖动比较, 点中间圆钮交换左右; 播放时按 C 开关, 按住 X 看原画"
+            ToggleSwitch { checked: App.compareDefault; onToggled: App.compareDefault = checked }
         }
     }
     Card {

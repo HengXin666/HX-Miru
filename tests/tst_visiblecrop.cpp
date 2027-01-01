@@ -1,0 +1,143 @@
+// The visible part of a zoomed video as mpv computes it, the crop the enhancement shaders get, and where the
+// comparison split falls in the texture they see
+#include "VisibleCrop.h"
+
+#include <QtTest>
+
+using namespace mitemite;
+using namespace mitemite::video;
+
+namespace {
+
+const QSize k1080{1920, 1080};
+
+bool near(const QRectF &a, const QRectF &b, double eps = 0.5)
+{
+    return std::abs(a.left() - b.left()) < eps && std::abs(a.top() - b.top()) < eps &&
+           std::abs(a.right() - b.right()) < eps && std::abs(a.bottom() - b.bottom()) < eps;
+}
+
+} // namespace
+
+class TstVisibleCrop : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    void unzoomedShowsTheWholeFrameLetterboxed()
+    {
+        const ViewRects r = visibleRects(k1080, QSizeF(k1080), {1920, 1200}, {});
+        QVERIFY(near(r.source, QRectF(0, 0, 1920, 1080)));
+        QVERIFY(near(r.target, QRectF(0, 60, 1920, 1080)));
+        QCOMPARE(r.scale, 1.0);
+        QVERIFY(crop::bake(r.source, k1080, crop::kPanMargin).isEmpty());
+    }
+    void zoomTwiceAtTheCentreShowsTheMiddleQuarter()
+    {
+        const ViewRects r = visibleRects(k1080, QSizeF(k1080), QSizeF(k1080), {1, 0, 0});
+        QVERIFY(near(r.source, QRectF(480, 270, 960, 540)));
+        QVERIFY(near(r.target, QRectF(0, 0, 1920, 1080)));
+        QCOMPARE(r.scale, 2.0);
+    }
+    void panMovesTheVisiblePart()
+    {
+        // pan is a fraction of the scaled picture; +0.25 at 2x moves the picture right by a half view
+        const ViewRects r = visibleRects(k1080, QSizeF(k1080), QSizeF(k1080), {1, 0.25, 0});
+        QVERIFY(near(r.source, QRectF(0, 270, 960, 540)));
+    }
+    void zoomInsideTheLetterboxCropsOneAxis()
+    {
+        // 1.25x in a tall view: wider than the view, still shorter than it
+        const ViewRects r = visibleRects(k1080, QSizeF(k1080), {1920, 1600}, {std::log2(1.25), 0, 0});
+        QVERIFY(near(r.source, QRectF(192, 0, 1536, 1080)));
+        QCOMPARE(r.target.height(), 1350.0);
+    }
+    void anamorphicUsesTheDisplayAspect()
+    {
+        // DVD: 720x480 stored, shown 854x480
+        const ViewRects r = visibleRects({720, 480}, {854, 480}, {1708, 960}, {1, 0, 0});
+        QVERIFY(near(r.source, QRectF(180, 120, 360, 240)));
+        QCOMPARE(r.scale, 4.0);
+    }
+    void unknownSizesGiveNothing()
+    {
+        QVERIFY(visibleRects({}, QSizeF(k1080), QSizeF(k1080), {}).isEmpty());
+        QVERIFY(visibleRects(k1080, QSizeF(k1080), {}, {}).isEmpty());
+    }
+
+    void bakeGrowsByTheMarginAtTheFramesAspect()
+    {
+        const QRectF visible(480.5, 270, 960, 540);
+        const QRect c = crop::bake(visible, k1080, crop::kPanMargin);
+        QCOMPARE(c.size(), QSize(1440, 810)); // a quarter more on each side
+        QVERIFY(QRectF(c).contains(visible));
+        QVERIFY(std::abs(c.center().x() - 960.5) <= 1 && std::abs(c.center().y() - 540) <= 1);
+        // a strip wider than the frame's aspect grows down to it, so mpv scales both axes alike
+        const QRect strip = crop::bake(QRectF(100, 500, 1200, 100), k1080, 0);
+        QCOMPARE(strip.size(), QSize(1200, 675));
+        QVERIFY(QRectF(strip).contains(QRectF(100, 500, 1200, 100)));
+        const QRect tall = crop::bake(QRectF(900, 0, 200, 1080), k1080, 0);
+        QVERIFY(tall.isEmpty()); // as tall as the frame: the whole frame
+    }
+    void bakeStaysInTheFrame()
+    {
+        const QRect c = crop::bake(QRectF(0, 0, 480, 270), k1080, crop::kPanMargin);
+        QCOMPARE(c.topLeft(), QPoint(0, 0));
+        QCOMPARE(c.size(), QSize(720, 405));
+        const QRect br = crop::bake(QRectF(1440, 810, 480, 270), k1080, crop::kPanMargin);
+        QCOMPARE(br.bottomRight(), QPoint(1919, 1079));
+    }
+    void nearlyTheWholeFrameIsNotCropped()
+    {
+        QVERIFY(crop::bake(QRectF(20, 10, 1880, 1060), k1080, 0).isEmpty());
+        QVERIFY(crop::bake(QRectF(192, 0, 1536, 1080), k1080, 0).isEmpty()); // full height needs the full width
+        QVERIFY(!crop::bake(QRectF(480, 270, 960, 540), k1080, crop::kPanMargin).isEmpty());
+    }
+    void servesWhileItHoldsTheVisiblePart()
+    {
+        const QRectF visible(480, 270, 960, 540);
+        const QRect c = crop::bake(visible, k1080, crop::kPanMargin);
+        QVERIFY(crop::serves(c, visible, k1080));
+        QVERIFY(crop::serves(c, visible.translated(100, 50), k1080)); // a small pan
+        QVERIFY(crop::serves(c, visible.translated(200, -100), k1080));
+        QVERIFY(!crop::serves(c, visible.translated(300, 0), k1080)); // past the margin
+        QVERIFY(!crop::serves(c, QRectF(0, 0, 1920, 1080), k1080));   // zoomed back out
+        QVERIFY(!crop::serves(c, QRectF(840, 472, 240, 135), k1080)); // zoomed far in
+        QVERIFY(crop::serves({}, QRectF(0, 0, 1920, 1080), k1080));
+        QVERIFY(!crop::serves({}, visible, k1080));
+    }
+    // mpv takes the crop for the whole frame: the compensated zoom and pan show the same part of the picture at the
+    // same place in the view, for any crop that holds it
+    void compensatedViewShowsTheSamePicture()
+    {
+        const QSizeF view(1280, 800);
+        for (const ZoomPan zp : {ZoomPan{1, 0, 0}, ZoomPan{2, 0.3, -0.2}, ZoomPan{3, -0.43, 0.4}, ZoomPan{1.5, 0.1, 0.05}}) {
+            const ZoomPan z = clamp(zp, QSizeF(k1080), view);
+            const ViewRects before = visibleRects(k1080, QSizeF(k1080), view, z);
+            const QRect c = crop::bake(before.source, k1080, crop::kPanMargin);
+            QVERIFY(!c.isEmpty());
+            const ViewRects after = visibleRects(k1080, QSizeF(k1080), view, crop::compensate(z, c, k1080));
+            const double kx = 1920.0 / c.width(), ky = 1080.0 / c.height();
+            const QRectF back(after.source.left() / kx + c.left(), after.source.top() / ky + c.top(),
+                              after.source.width() / kx, after.source.height() / ky);
+            QVERIFY2(near(back, before.source, 1.0), qPrintable(QString("zoom %1").arg(z.zoom)));
+            QVERIFY(near(after.target, before.target, 1.0));
+        }
+        QCOMPARE(crop::compensate({1, 0.2, 0.1}, {}, k1080), (ZoomPan{1, 0.2, 0.1}));
+    }
+    void splitMapsTheViewOntoTheTexture()
+    {
+        const ViewRects whole = visibleRects(k1080, QSizeF(k1080), {1920, 1200}, {});
+        QCOMPARE(crop::splitInTexture(960, whole, {}, k1080), 0.5);
+        QCOMPARE(crop::splitInTexture(-50, whole, {}, k1080), 0.0);
+        const ViewRects zoomed = visibleRects(k1080, QSizeF(k1080), QSizeF(k1080), {1, 0, 0});
+        // the view's middle is the frame's middle: half way across the whole frame, and across a centred crop
+        QCOMPARE(crop::splitInTexture(960, zoomed, {}, k1080), 0.5);
+        QCOMPARE(crop::splitInTexture(960, zoomed, QRect(360, 202, 1200, 675), k1080), 0.5);
+        // the view's left edge is the crop's 120th pixel
+        QCOMPARE(crop::splitInTexture(0, zoomed, QRect(360, 202, 1200, 675), k1080), 0.1);
+    }
+};
+
+QTEST_GUILESS_MAIN(TstVisibleCrop)
+#include "tst_visiblecrop.moc"

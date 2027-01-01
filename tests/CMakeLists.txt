@@ -15,6 +15,8 @@ set(MITEMITE_TESTS
     tst_effects
     tst_badges
     tst_history
+    tst_visiblecrop
+    tst_render
 )
 foreach(name IN LISTS MITEMITE_TESTS)
     add_executable(${name} ${name}.cpp testutil.h)

@@ -200,6 +200,57 @@ void MpvItem::itemChange(ItemChange change, const ItemChangeData &value)
     }
 }
 
+void MpvItem::geometryChange(const QRectF &newGeometry, const QRectF &oldGeometry)
+{
+    QQuickFramebufferObject::geometryChange(newGeometry, oldGeometry);
+    m_core->setViewSize(newGeometry.size() * devicePixelRatio());
+    updateCompare(m_core->compare()); // the split stays at the same item x
+}
+
+double MpvItem::devicePixelRatio() const
+{
+    return window() ? window()->effectiveDevicePixelRatio() : 1.0;
+}
+
+void MpvItem::updateCompare(MpvCore::Compare c)
+{
+    c.viewX = m_compareX * devicePixelRatio();
+    if (c == m_core->compare())
+        return;
+    m_core->setCompare(c);
+    emit compareChanged();
+}
+
+void MpvItem::setCompare(bool on)
+{
+    MpvCore::Compare c = m_core->compare();
+    c.on = on;
+    updateCompare(c);
+}
+
+void MpvItem::setCompareX(double x)
+{
+    if (x == m_compareX)
+        return;
+    m_compareX = x;
+    updateCompare(m_core->compare());
+    emit compareChanged();
+}
+
+void MpvItem::setCompareSwap(bool swap)
+{
+    MpvCore::Compare c = m_core->compare();
+    c.originalLeft = !swap;
+    updateCompare(c);
+}
+
+void MpvItem::setShowOriginal(bool on)
+{
+    MpvCore::Compare c = m_core->compare();
+    c.holdOriginal = on;
+    updateCompare(c);
+}
+
 // The preset picks its shaders for the picture at fullscreen on this screen, 补帧 its multiple by the refresh rate
 void MpvItem::trackScreen()
 {
@@ -208,6 +259,7 @@ void MpvItem::trackScreen()
         return;
     const QSize px = (QSizeF(s->size()) * s->devicePixelRatio()).toSize();
     m_core->setEnhanceScreen(px, s->refreshRate());
+    m_core->setViewSize(size() * devicePixelRatio());
 }
 
 QVariantList MpvItem::effects() const

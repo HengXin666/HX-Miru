@@ -1,6 +1,7 @@
 // The popup of the bar's effect status: one row per effect with what mpv runs now (or why it does not), a switch
 // and its choices; a pick is saved for the video's kind (anime vs other), as the settings page does, and shows on
-// the OSD. 设置… opens the settings at 画质与补帧.
+// the OSD. 对比 under 画质增强 splits the picture into original and enhanced (C; X held shows the original).
+// 设置… opens the settings at 画质与补帧.
 import QtQuick
 import QtQuick.Controls.Basic as B
 import HxUi
@@ -13,6 +14,7 @@ MediaPopup {
     required property string kind
     required property var osd
     signal settingsRequested()
+    signal compareRequested()
 
     property int rev: 0 // bumped on every saved change, so the reads below follow it
     Connections { target: App; function onEffectChanged() { ++popup.rev; } function onSettingsChanged() { ++popup.rev; } }
@@ -134,6 +136,25 @@ MediaPopup {
                             active: popup.value("level") === modelData.value
                             onClicked: popup.set("level", modelData.value)
                         }
+                    }
+                }
+                // 对比 under 画质增强: the picture split at a line into original and enhanced
+                Row {
+                    visible: row.key === "enhance"
+                    leftPadding: Theme.space3 + 8
+                    spacing: Theme.space2
+                    MediaTextButton {
+                        height: 26
+                        fontSize: Theme.fontSmall
+                        text: "对比 (C)"
+                        active: popup.mpv.compare
+                        onClicked: popup.compareRequested()
+                    }
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "拖动竖线比较, 按住 X 看原画"
+                        color: Theme.mediaInkMuted
+                        font.pixelSize: Theme.fontSmall
                     }
                 }
             }

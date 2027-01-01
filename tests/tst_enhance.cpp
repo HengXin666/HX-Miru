@@ -4,6 +4,7 @@
 #include "Interpolation.h"
 #include "VideoEnhance.h"
 
+#include <QDir>
 #include <QFileInfo>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -22,6 +23,40 @@ QByteArray value(const Options &o, const char *key)
     for (const auto &[k, v] : o)
         if (k == key)
             return v;
+    return {};
+}
+
+// mpv's RPN size expressions (user_shaders.c eval_szexpr) over the given texture sizes
+double evalRpn(const QByteArray &expr, const QHash<QByteArray, double> &vars)
+{
+    QList<double> st;
+    for (const QByteArray &t : expr.trimmed().split(' ')) {
+        if (t.isEmpty())
+            continue;
+        if (t.size() == 1 && QByteArray("+-*/<>").contains(t)) {
+            const double b = st.takeLast(), a = st.takeLast();
+            switch (t[0]) {
+            case '+': st << a + b; break;
+            case '-': st << a - b; break;
+            case '*': st << a * b; break;
+            case '/': st << a / b; break;
+            case '<': st << double(a < b); break;
+            case '>': st << double(a > b); break;
+            }
+        } else if (vars.contains(t)) {
+            st << vars.value(t);
+        } else {
+            st << t.toDouble();
+        }
+    }
+    return st.size() == 1 ? st.first() : qQNaN();
+}
+
+QByteArray lineOf(const QByteArray &glsl, const char *head)
+{
+    for (const QByteArray &l : glsl.split('\n'))
+        if (l.startsWith(head))
+            return l.mid(qstrlen(head)).trimmed();
     return {};
 }
 
@@ -75,6 +110,117 @@ private slots:
         QVERIFY(shaderNames(options(Preset::Live, Level::Standard, t)).isEmpty());
         // a 1080p source on a 1080p screen likewise
         QVERIFY(shaderNames(options(Preset::Anime, Level::Standard, {{1920, 1080}, {1920, 1080}, {}})).isEmpty());
+    }
+    // the screen alone decides at zoom 0; zoomed in, the view's own scale counts
+    void zoomCountsAsScalingUp()
+    {
+        Target t{{1920, 1080}, {1920, 1080}, QStringLiteral("/s")};
+        QVERIFY(shaderNames(options(Preset::Anime, Level::Standard, t)).isEmpty());
+        QVERIFY(describe(Preset::Anime, Level::Standard, t).contains(QStringLiteral("Ctrl+=")));
+        QVERIFY(describe(Preset::Anime, Level::Standard, t).contains(QStringLiteral("1920×1080")));
+        t.viewScale = 1.25 * 1.25;
+        QVERIFY(shaderNames(options(Preset::Anime, Level::Standard, t)).contains(QStringLiteral("Anime4K_Upscale_CNN_x2_M.glsl")));
+        QCOMPARE(describe(Preset::Anime, Level::Standard, t), QStringLiteral("Anime4K A"));
+        t.cropped = true;
+        QCOMPARE(describe(Preset::Anime, Level::Standard, t), QStringLiteral("Anime4K A · 只算可见区域"));
+        t.viewScale = 1.1;
+        QVERIFY(shaderNames(options(Preset::Live, Level::Standard, t)).isEmpty());
+        QCOMPARE(upscale({{1920, 1080}, k4k, {}, 0, 0, 1.5}), 2.0); // fullscreen is still the larger
+    }
+    void cropShaderKeepsTheRectangleAtNative()
+    {
+        const Shader s = cropShader(QRect(360, 202, 1200, 676));
+        QCOMPARE(s.fileName, QStringLiteral("crop-360-202-1200x676.glsl"));
+        QVERIFY(s.text.contains("//!HOOK NATIVE"));
+        QVERIFY(s.text.contains("//!WIDTH 1200\n//!HEIGHT 676\n"));
+        QVERIFY(!s.text.contains("OFFSET")); // mpv would move its scaler's source rectangle by it
+        QVERIFY(s.text.contains("vec2(1200.0, 676.0) + vec2(360.0, 202.0)"));
+        QVERIFY(cropShader(QRect(0, 0, 2, 2)).fileName != s.fileName); // mpv caches by path
+    }
+    void followViewFitsMpvsExpressionLimit()
+    {
+        // every bundled shader, rewritten: no size or WHEN expression over mpv 0.40's 32 terms (mpv drops the whole
+        // shader with "Error while parsing WHEN!"), anamorphic too
+        const QDir dir(bundledShaderDir());
+        const QStringList files = dir.entryList({QStringLiteral("*.glsl")});
+        QVERIFY(files.contains(QStringLiteral("Anime4K_AutoDownscalePre_x2.glsl")));
+        for (const QString &f : files) {
+            QFile in(dir.filePath(f));
+            QVERIFY(in.open(QIODevice::ReadOnly));
+            const QByteArray stock = in.readAll();
+            for (const double aspect : {1.0, 4.0 / 3, 0.75})
+                for (const QByteArray &l : followView(stock, aspect).split('\n'))
+                    if (l.startsWith("//!WHEN ") || l.startsWith("//!WIDTH ") || l.startsWith("//!HEIGHT "))
+                        QVERIFY2(expressionSize(l) <= kMaxExpression, qPrintable(f + QStringLiteral(": ") + l));
+        }
+    }
+    void followViewKeepsAutoDownscaleDecisions()
+    {
+        // the stock test on the visible part (NATIVE.w in it standing for the visible width in NATIVE's pixels)
+        // against the rewritten one, over zooms and both pixel aspects
+        for (const char *name : {"Anime4K_AutoDownscalePre_x2.glsl", "Anime4K_AutoDownscalePre_x4.glsl"}) {
+            QFile in(QDir(bundledShaderDir()).filePath(QString::fromLatin1(name)));
+            QVERIFY(in.open(QIODevice::ReadOnly));
+            const QByteArray stock = in.readAll();
+            const QByteArray stockWhen = lineOf(stock, "//!WHEN ");
+            QVERIFY(!stockWhen.isEmpty());
+            for (const double aspect : {1.0, 4.0 / 3}) {
+                const QByteArray when = lineOf(followView(stock, aspect), "//!WHEN ");
+                QVERIFY(!when.contains("NATIVE.w NATIVE.w")); // rewritten, not stacked
+                QVERIFY(expressionSize("//!WHEN " + when) <= kMaxExpression);
+                // 1920x1080 storage (crop 960x540 baked), chain doubled once (MAIN = 2x NATIVE)
+                const double nativeW = 960, nativeH = 540, mainW = 1920, mainH = 1080;
+                for (double visible = 100; visible <= 960; visible += 7) {
+                    const double visW = visible, visH = visible * 9 / 16;
+                    for (double zoom = 0.8; zoom < 5; zoom += 0.05) {
+                        const double outW = visW * zoom * aspect, outH = visH * zoom;
+                        const QHash<QByteArray, double> real = {{"OUTPUT.w", outW}, {"OUTPUT.h", outH},
+                                                                 {"NATIVE.w", visW}, {"NATIVE.h", visH}};
+                        const QHash<QByteArray, double> mpv = {{"OUTPUT.w", outW},
+                                                                {"OUTPUT.h", outH},
+                                                                {"NATIVE.w", nativeW},
+                                                                {"NATIVE.h", nativeH},
+                                                                {"MAIN.w", mainW},
+                                                                {"MAIN.h", mainH},
+                                                                {"NATIVE_CROPPED.w", visW * mainW / nativeW},
+                                                                {"NATIVE_CROPPED.h", visH * mainH / nativeH}};
+                        const double want = evalRpn(stockWhen, real), got = evalRpn(when, mpv);
+                        // a hair from a threshold rounding may go either way
+                        const double sw = outW / visW, sh = outH / visH;
+                        const bool edge = std::abs(sw - 2) < 1e-6 || std::abs(sh - 2) < 1e-6 ||
+                                          std::abs(sw - 1.2) < 1e-6 || std::abs(sh - 1.2) < 1e-6 ||
+                                          std::abs(sw - 4) < 1e-6 || std::abs(sh - 4) < 1e-6 ||
+                                          std::abs(sw - 2.4) < 1e-6 || std::abs(sh - 2.4) < 1e-6;
+                        if (!edge)
+                            QVERIFY2(want == got, qPrintable(QStringLiteral("%1 aspect %2 visible %3 zoom %4")
+                                                                 .arg(QString::fromLatin1(name)).arg(aspect)
+                                                                 .arg(visible).arg(zoom)));
+                    }
+                }
+            }
+        }
+        // anything else is substituted term by term
+        QCOMPARE(lineOf(followView("//!WHEN OUTPUT.w MAIN.w / 1.200 > OUTPUT.h MAIN.h / 1.200 > *\r\n"), "//!WHEN "),
+                 QByteArray("OUTPUT.w NATIVE_CROPPED.w / 1.200 > OUTPUT.h NATIVE_CROPPED.h / 1.200 > *"));
+        QCOMPARE(lineOf(followView("//!WIDTH OUTPUT.w 2 /\n"), "//!WIDTH "),
+                 QByteArray("MAIN.w OUTPUT.w * NATIVE_CROPPED.w / 2 /"));
+    }
+    void comparisonShadersHookThePresetsPlane()
+    {
+        QVERIFY(saveOriginal(Preset::Anime).text.contains("//!HOOK MAIN\n"));
+        QVERIFY(saveOriginal(Preset::Live).text.contains("//!HOOK LUMA\n"));
+        QVERIFY(saveOriginal(Preset::Anime).text.contains("//!SAVE MITEMITE_ORIG"));
+        const Shader left = mixShader(Preset::Anime, 0.5, true);
+        QVERIFY(left.text.contains("//!BIND MITEMITE_ORIG"));
+        QVERIFY(left.text.contains("HOOKED_pos.x < 0.500000"));
+        QVERIFY(left.text.contains("left == true"));
+        QVERIFY(mixShader(Preset::Anime, 0.5, false).text.contains("left == false"));
+        QVERIFY(mixShader(Preset::Anime, 0.5, false).fileName != left.fileName);
+        // a drag reuses programs: nearby positions share a step, and the line stays in the plane
+        QCOMPARE(mixShader(Preset::Anime, 0.5001, true).fileName, left.fileName);
+        QCOMPARE(quantizeSplit(1.7), 1.0);
+        QCOMPARE(quantizeSplit(-1), 0.0);
+        QCOMPARE(quantizeSplit(0.25), 0.25);
     }
     void liveUsesFsrcnnxAndDeband()
     {

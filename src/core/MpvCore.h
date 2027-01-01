@@ -7,12 +7,14 @@
 #include "MpvConfig.h"
 #include "PlaybackBadges.h"
 #include "VideoEnhance.h"
+#include "VisibleCrop.h"
 
 #include <QHash>
 #include <QImage>
 #include <QObject>
 #include <QSize>
 #include <QElapsedTimer>
+#include <QTemporaryDir>
 #include <QTimer>
 #include <QList>
 #include <QVariantList>
@@ -99,6 +101,25 @@ public:
     // screen in device pixels, refreshRate in Hz (0 when unknown)
     void setEnhanceScreen(QSize screen, double refreshRate = 0);
     QString enhanceInfo() const { return m_enhanceInfo; }
+    // The player's zoom and pan (video::ZoomPan, applied at once) and its size in device pixels. The zoom counts as
+    // scaling up; zoomed in, the anime preset runs on the visible part of the frame only (mpv then gets a zoom and
+    // pan compensated for the crop)
+    void setView(video::ZoomPan view);
+    void setViewSize(QSizeF devicePixels);
+    // 对比: the original left of the split line at view x (device pixels) and the enhanced picture right of it, or
+    // swapped; holdOriginal shows the original everywhere. Off when the preset sets no shaders for this view
+    struct Compare
+    {
+        bool on = false;
+        double viewX = 0;
+        bool originalLeft = true;
+        bool holdOriginal = false;
+        bool operator==(const Compare &) const = default;
+    };
+    void setCompare(const Compare &compare);
+    Compare compare() const { return m_compare; }
+    // The decoded frame's rectangle the shaders get now, empty for the whole frame
+    QRect enhanceCrop() const { return m_crop; }
 
     // Audio preset (音效): an `af` chain after the user's own, applied live
     audiofx::Preset audioFx() const { return m_audioFx; }
@@ -152,6 +173,12 @@ private:
     void setTracks(const QVariantList &list);
     static void onWakeup(void *ctx);
     bool applyEnhance(); // true when enhanceInfo changed
+    void viewMoved();    // applies a size or split change at most once per 60 ms
+    // the chain as it runs: each shader rewritten to follow the view, with the crop and comparison shaders around it
+    QByteArray localShaders(const QByteArray &chain);
+    QString shaderFile(const enhance::Shader &shader);
+    QString followingCopy(const QString &bundled);
+    void writeView(); // video-zoom / video-pan for m_view, compensated for the crop
     void applyAudioFx();
     bool updateAudioFxInfo(); // true when audioFxInfo changed
     void resetInterpolation();
@@ -209,6 +236,17 @@ private:
     badges::Signal m_signal;    // as mpv reported it
     badges::Signal m_effective; // with what the player adds and what the screen gets
     QVariantMap m_banner;
+    video::ZoomPan m_view;
+    QSizeF m_viewPx;
+    int m_rotate = 0;
+    QRect m_crop;           // what the crop shader keeps, empty for none
+    video::ZoomPan m_mpvView; // what mpv was last given
+    Compare m_compare;
+    QTimer m_viewThrottle;  // single shot; a change while it runs waits for it
+    bool m_viewPending = false;
+    std::unique_ptr<QTemporaryDir> m_generated; // the generated and rewritten shaders, removed with the player
+    QHash<QString, QString> m_following;        // bundled shader -> its view-following copy
+    QString m_chainDir;                         // where the running chain's shaders are
 };
 
 } // namespace mitemite
