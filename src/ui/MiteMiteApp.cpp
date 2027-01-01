@@ -2,6 +2,7 @@
 
 #include "Interpolation.h"
 #include "MediaTypes.h"
+#include "SpeedHold.h"
 #include "VideoGeometry.h"
 #include "WatchHistory.h"
 
@@ -349,6 +350,17 @@ bool MiteMiteApp::compareDefault() const
 void MiteMiteApp::setCompareDefault(bool on)
 {
     m_settings.setValue(QStringLiteral("player/compareDefault"), on);
+    emit settingsChanged();
+}
+
+double MiteMiteApp::holdSpeed() const
+{
+    return SpeedHold::snap(m_settings.value(QStringLiteral("player/holdSpeed"), 2.0).toDouble());
+}
+
+void MiteMiteApp::setHoldSpeed(double speed)
+{
+    m_settings.setValue(QStringLiteral("player/holdSpeed"), SpeedHold::snap(speed));
     emit settingsChanged();
 }
 

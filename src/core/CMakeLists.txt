@@ -29,6 +29,7 @@ add_library(mitemitecore STATIC
     ProgressStore.cpp ProgressStore.h
     SeekPreview.cpp SeekPreview.h
     SkipSegments.cpp SkipSegments.h
+    SpeedHold.cpp SpeedHold.h
     Thumbnailer.cpp Thumbnailer.h
     ThumbnailPaths.cpp ThumbnailPaths.h
     VideoEnhance.cpp VideoEnhance.h
