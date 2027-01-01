@@ -7,9 +7,12 @@
 //   --bench-open PATH         from a cold thumbnail cache: time to the first image and to every visible thumbnail
 //   --new-window              do not hand the file to a running HX-MiteMite
 //   --self-test [file...]     check QML, libvips and libmpv on the given images and videos without a window, then quit
+#include "DesktopBus.h"
 #include "LegacyDirs.h"
+#include "MediaSession.h"
 #include "MiteMiteTypes.h"
 #include "MpvItem.h"
+#include "QuitGuard.h"
 #include "ui/LoadBench.h"
 #include "ui/MiteMiteApp.h"
 #include "ui/SingleInstance.h"
@@ -33,6 +36,7 @@
 #include <QStandardPaths>
 
 #include <clocale>
+#include <memory>
 
 namespace {
 
@@ -181,6 +185,19 @@ int main(int argc, char *argv[])
     if (!tool && !cli.newWindow && single.listen())
         QObject::connect(&single, &mitemite::SingleInstance::received, &state, &mitemite::MiteMiteApp::handOff);
 
+    // the player as the desktop sees it (MPRIS2, idle inhibition, org.hx.MiteMite1); SIGTERM/SIGINT/SIGHUP and the
+    // session's commit save the watch position before quitting. Tools get the session but stay off the bus
+    mitemite::MediaSession media;
+    const auto quitApp = [&media, &state] { mitemite::quitSaving(media, state.recordHistory()); };
+    mitemite::QuitGuard quitGuard;
+    QObject::connect(&quitGuard, &mitemite::QuitGuard::quitRequested, &app, quitApp);
+    QObject::connect(&app, &QGuiApplication::commitDataRequest, &app,
+                     [&media, &state] { media.saveProgress(state.recordHistory()); });
+    std::unique_ptr<mitemite::DesktopBus> desktopBus;
+    if (!tool)
+        desktopBus = std::make_unique<mitemite::DesktopBus>(&media, mitemite::DesktopBus::Hooks{
+            [&state] { state.handOff({}, {}); }, quitApp, [&state](const QString &p) { state.handOff(p, {}); }});
+
     // 自动更新与更新日志 (设置 → 更新, the banner on top). Tools never read or write the user's update.ini
     hxui::HxUpdater updater;
     hxui::HxReleaseNotes releaseNotes;
@@ -189,6 +206,7 @@ int main(int argc, char *argv[])
     mitemite::installImageProvider(&engine);
     engine.rootContext()->setContextProperty(QStringLiteral("Updater"), &updater);
     engine.rootContext()->setContextProperty(QStringLiteral("ReleaseNotes"), &releaseNotes);
+    engine.rootContext()->setContextProperty(QStringLiteral("MediaSession"), &media);
     engine.rootContext()->setContextProperty(QStringLiteral("MiteMiteBuild"),
         QVariantMap{{QStringLiteral("version"), QStringLiteral(MITEMITE_VERSION)},
                     {QStringLiteral("commit"), QStringLiteral(MITEMITE_COMMIT)},

@@ -209,6 +209,7 @@ FocusScope {
         }
     }
     AnimeLibrary { id: library; folder: pane.path ? App.dirOf(pane.path) : "" }
+    MediaSessionLink { pane: pane } // MPRIS2, idle inhibition and org.hx.MiteMite1 follow this player
     // a few seconds between saves; runs only while playing
     Timer { interval: 5000; repeat: true; running: pane.visible && !mpv.paused && pane.path !== ""; onTriggered: pane.saveProgress() }
 

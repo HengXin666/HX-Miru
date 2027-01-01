@@ -31,7 +31,7 @@ target_compile_definitions(hx-mitemite PRIVATE MITEMITE_VERSION="${MITEMITE_BUIL
     MITEMITE_COMMIT="${MITEMITE_BUILD_COMMIT}" MITEMITE_BUILD_DATE="${MITEMITE_BUILD_DAY}"
     MITEMITE_REPO="${MITEMITE_BUILD_REPO}")
 target_compile_options(hx-mitemite PRIVATE $<$<CXX_COMPILER_ID:GNU,Clang>:-Wall -Wextra>)
-target_link_libraries(hx-mitemite PRIVATE MiteMite::Core PkgConfig::MPV Qt6::Network Qt6::Quick Qt6::QuickControls2)
+target_link_libraries(hx-mitemite PRIVATE MiteMite::Core MiteMite::Desktop PkgConfig::MPV Qt6::Network Qt6::Quick Qt6::QuickControls2)
 hxui_link(hx-mitemite)
 
 include(GNUInstallDirs)
