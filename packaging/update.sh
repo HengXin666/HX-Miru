@@ -7,7 +7,10 @@
 #   ~/Apps/.old/HX-MiteMite-*.AppImage           the builds it replaced, the newest 3 of this app (no other app's)
 #   ~/Apps/.old/HX-MiteMite.swap.json            the new build confirms itself once its window is up; two starts
 #                                                without that bring the previous build back and reject the version
-#   ~/.local/share/applications/<id>.desktop     the release's entry, Exec= the symlink; icons beside it
+#   ~/Apps/.HX-MiteMite/<ver>/                   the release unpacked, so a start mounts no squashfs (--extract of the
+#                                                installer, when it has it); the one in use and the previous one kept
+#   ~/Apps/.HX-MiteMite/run                      starts the unpacked build the symlink points at, or the AppImage
+#   ~/.local/share/applications/<id>.desktop     the release's entry, Exec= that launcher; icons beside it
 # ~/Apps/HX-Miru.AppImage (the name before HX-MiteMite) becomes a symlink to the new one, so its menu entry and
 # default apps keep working. A running HX-MiteMite keeps its file open and is not disturbed.
 # Usage: update.sh [--check] [--tag v<version>] [--force]
@@ -36,7 +39,7 @@ while (($#)); do
         --force) args+=(--force) ;;
         --tag) tag="${2:?--tag needs a tag}"; shift ;;
         --tag=*) tag="${1#--tag=}" ;;
-        -h | --help) sed -n '2,22p' "${BASH_SOURCE[0]:-$0}" 2>/dev/null | sed 's/^# \{0,1\}//'; exit 0 ;;
+        -h | --help) sed -n '2,25p' "${BASH_SOURCE[0]:-$0}" 2>/dev/null | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) die "unknown argument $1" ;;
     esac
     shift
@@ -68,6 +71,8 @@ case "${cmd}" in
     check) bash "${tmp}/${SCRIPT}" check --app "${APP}" --base "${base}"; exit ;;
 esac
 
+# an older release's installer (--tag) has no --extract and installs the AppImage as before
+grep -q -- '--extract)' "${tmp}/${SCRIPT}" && args+=(--extract)
 bash "${tmp}/${SCRIPT}" install --app "${APP}" --base "${base}" --self-test --desktop "${args[@]}"
 
 legacy="${APPS_DIR}/HX-Miru.AppImage"

@@ -95,7 +95,7 @@
 
 ## 快速开始
 
-安装和更新都只装 CI 产物, 本机不编译. CI 每次合入 main 都发 Release `v<版本>-r<提交数>`; 安装由 HX-UI-Qt 的共享脚本 `hx-appimage-install.sh` (随 Release 一起发) 做: 校验 SHA256, 先跑 `--self-test`, 切换 `~/Apps/HX-MiteMite.AppImage` 软链, 本应用换下的版本在 `~/Apps/.old` 留最新 3 份 (别的应用的不动); 新版两次启动都没出窗口, 下一次启动就自动回到上一版. 细节见 `docs/UPGRADE.md`
+安装和更新都只装 CI 产物, 本机不编译. CI 每次合入 main 都发 Release `v<版本>-r<提交数>`; 安装由 HX-UI-Qt 的共享脚本 `hx-appimage-install.sh` (随 Release 一起发) 做: 校验 SHA256, 先跑 `--self-test`, 切换 `~/Apps/HX-MiteMite.AppImage` 软链, 解开到 `~/Apps/.HX-MiteMite/<版本>/` 让菜单项不挂载直接启动, 本应用换下的版本在 `~/Apps/.old` 留最新 3 份 (别的应用的不动); 新版两次启动都没出窗口, 下一次启动就自动回到上一版. 细节见 `docs/UPGRADE.md`
 
 ```sh
 packaging/install-appimage.sh            # 首次: 装最新 Release, 加开始菜单项和图标, 设为图片和视频的默认打开方式

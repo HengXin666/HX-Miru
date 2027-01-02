@@ -12,7 +12,9 @@
 
 - `~/Apps/HX-MiteMite-<版本>-x86_64.AppImage`: 当前版本; `~/Apps/HX-MiteMite.AppImage` 是指向它的软链, 用一次 rename 切换
 - 换下来的版本进 `~/Apps/.old/`, 只剪本应用的, 留最新 3 份; 别的应用放在 `.old/` 的文件不动
-- `~/.local/share/applications/hx-mitemite.desktop` 的 `Exec=` 指向软链; 旧名 `~/Apps/HX-Miru.AppImage` 变成指向软链的软链
+- 新版同时解开到 `~/Apps/.HX-MiteMite/<版本>/` (安装脚本的 `--extract`), 启动不再挂载 squashfs: 本机无窗口测, 启动到窗口第一帧 AppImage 中位 743-972 ms, 解开直跑 465 ms (#83)
+- `~/.local/share/applications/hx-mitemite.desktop` 的 `Exec=` 指向 `~/Apps/.HX-MiteMite/run`: 它跟着软链找版本, 设好 `APPIMAGE` 等变量 (swap guard 和应用内更新照旧认 AppImage) 再跑解开的 `AppRun`; 那个版本没解开 (应用内更新后) 就跑 AppImage 本身并在后台解开. `~/Apps/HX-MiteMite.AppImage` 还是 AppImage, 直接跑也行; 旧名 `~/Apps/HX-Miru.AppImage` 变成指向软链的软链
+- 解开的版本只留在用的和换版记录里的上一版 (回退后仍是解开直跑), 有进程从里面跑着的不删; 每份约 440 MB
 - 换版记录 `~/Apps/.old/HX-MiteMite.swap.json` (HX-UI-Qt `swap_guard.h` 的格式, `"schema": 1`)
 - 新版先在临时目录校验 SHA256 并跑 `--self-test` (QML, libvips, libmpv), 不过就什么都不改
 
