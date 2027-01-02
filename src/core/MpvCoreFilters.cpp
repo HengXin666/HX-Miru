@@ -1,7 +1,9 @@
 // MpvCore's filters: picture enhancement (vf / shaders), 补帧 with its governor, and the audio preset (af)
 #include "MpvCore.h"
+#include "OpenTrace.h"
 
 #include <QDir>
+#include <QElapsedTimer>
 #include <QFile>
 #include <QFileInfo>
 
@@ -284,8 +286,12 @@ bool MpvCore::applyEnhance()
     for (auto it = want.cbegin(); it != want.cend(); ++it) {
         if (m_enhanceApplied.value(it.key()) == it.value())
             continue;
+        QElapsedTimer took;
+        took.start();
         if (mpv_set_property_string(h, it.key().constData(), it.value().constData()) < 0)
             qWarning("mpv: cannot set %s=%s", it.key().constData(), it.value().constData());
+        if (it.key() == "glsl-shaders" && !it.value().isEmpty())
+            trace::mark("glsl-shaders set", QByteArray::number(took.nsecsElapsed() / 1e6, 'f', 1).append(" ms").constData());
         m_enhanceApplied.insert(it.key(), it.value());
     }
     writeView(); // right after the shaders: a new crop moves mpv's zoom and pan with it

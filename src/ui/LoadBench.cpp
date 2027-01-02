@@ -1,5 +1,8 @@
 #include "LoadBench.h"
 
+#include "MediaTypes.h"
+#include "OpenTrace.h"
+
 #include <QFileInfo>
 #include <QQuickItem>
 #include <QQuickWindow>
@@ -11,6 +14,7 @@ namespace {
 
 constexpr int kPollMs = 10;
 constexpr int kPhaseTimeoutMs = 20000;
+constexpr int kEnhancedWaitMs = 3000; // after the first frame, how long an enhanced one may take
 
 bool isThumb(const QQuickItem *item)
 {
@@ -40,6 +44,13 @@ LoadBench::LoadBench(QQuickWindow *window, const QString &path, const QElapsedTi
 void LoadBench::start()
 {
     connect(m_window, SIGNAL(imageShown(QString, QString)), this, SLOT(onShown(QString, QString)));
+    if (kindOf(m_path) == MediaKind::Video) {
+        trace::enable();
+        m_phase = Phase::Video;
+        std::printf("load bench: %s\n", qPrintable(m_path));
+        m_poll.start();
+        return;
+    }
     m_phase = QFileInfo(m_path).isDir() ? Phase::Grid : Phase::Viewer;
     m_target = m_phase == Phase::Viewer ? m_path : QString();
     m_phaseStart = 0; // the first phase counts from process start
@@ -91,8 +102,29 @@ LoadBench::Thumbs LoadBench::countThumbs(QQuickItem *root) const
     return t;
 }
 
+void LoadBench::pollVideo()
+{
+    const qint64 now = m_clock.elapsed();
+    if (trace::seen("first frame") && m_firstAt < 0)
+        m_firstAt = now;
+    const bool enhanced = trace::seen("first enhanced frame");
+    const bool settled = m_firstAt >= 0 && (enhanced || now - m_firstAt > kEnhancedWaitMs);
+    if (!settled && now <= kPhaseTimeoutMs)
+        return;
+    m_stuck = m_firstAt < 0 ? 1 : 0;
+    std::printf("  %s\n", m_firstAt < 0 ? "no frame (stuck)" : enhanced ? "enhanced frame shown" : "no enhanced frame");
+    m_phase = Phase::Done;
+    m_poll.stop();
+    std::fflush(stdout);
+    emit finished(m_stuck);
+}
+
 void LoadBench::poll()
 {
+    if (m_phase == Phase::Video) {
+        pollVideo();
+        return;
+    }
     const qint64 now = m_clock.elapsed() - m_phaseStart;
     auto *pane = m_window->property(m_phase == Phase::Grid ? "grid" : "viewer").value<QQuickItem *>();
     const Thumbs t = pane ? countThumbs(pane) : Thumbs{};

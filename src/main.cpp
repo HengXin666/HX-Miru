@@ -12,6 +12,7 @@
 #include "MediaSession.h"
 #include "MiteMiteTypes.h"
 #include "MpvItem.h"
+#include "OpenTrace.h"
 #include "QuitGuard.h"
 #include "ui/LoadBench.h"
 #include "ui/MiteMiteApp.h"
@@ -141,6 +142,7 @@ int main(int argc, char *argv[])
     QElapsedTimer sinceStart;
     sinceStart.start();
     QGuiApplication app(argc, argv);
+    mitemite::trace::mark("qt app");
     QGuiApplication::setApplicationName(QStringLiteral("hx-mitemite"));
     QGuiApplication::setApplicationDisplayName(QStringLiteral("HX-MiteMite"));
     QGuiApplication::setApplicationVersion(QStringLiteral(MITEMITE_VERSION));
@@ -218,6 +220,8 @@ int main(int argc, char *argv[])
         return 1;
     hxui::update::confirmSwap(swapRecord);
     auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().constFirst());
+    mitemite::trace::mark("qml loaded");
+    QObject::connect(window, &QQuickWindow::frameSwapped, window, [] { mitemite::trace::mark("window frame"); });
 
     if (cli.start.shooting) {
         auto *shooter = new mitemite::Shooter(window, cli.shotDir, &app);

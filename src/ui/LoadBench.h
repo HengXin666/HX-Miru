@@ -1,6 +1,7 @@
 // Cold-load benchmark: from process start, when the first image reached the screen (and its sharp fit), and
 // when every thumbnail visible in the grid or the filmstrip had its picture. A directory is measured as the
-// grid first, then its first image is opened as from a double click, which measures the filmstrip
+// grid first, then its first image is opened as from a double click, which measures the filmstrip. A video prints
+// the open trace (OpenTrace.h) up to its first frame and, with 画质增强 on, its first enhanced frame
 #pragma once
 
 #include <QElapsedTimer>
@@ -33,10 +34,11 @@ private:
         int visible = 0;
         int ready = 0;
     };
-    enum class Phase { Grid, Viewer, Done };
+    enum class Phase { Grid, Viewer, Video, Done };
 
     Thumbs countThumbs(QQuickItem *root) const;
     void poll();
+    void pollVideo();
     void openFirstImage();
     void finishPhase(bool timedOut, const Thumbs &t);
 
