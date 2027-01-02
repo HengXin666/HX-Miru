@@ -299,7 +299,7 @@ private slots:
     }
 
     // A drag sets the view on every mouse move: that must not wait while mpv's playback loop is busy in a video
-    // filter (补帧 keeps it busy). Here a filter that holds each frame 0.4 s stands in for it
+    // filter (补帧's runs there). Here a filter that holds each frame 0.4 s stands in for a busy one
     void dragDoesNotWaitForPlayback()
     {
         if (m_video.isEmpty())
