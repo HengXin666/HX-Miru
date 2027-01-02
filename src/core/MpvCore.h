@@ -5,6 +5,7 @@
 #include "EffectStatus.h"
 #include "EnhanceGuard.h"
 #include "Interpolation.h"
+#include "LiveSr.h"
 #include "MpvConfig.h"
 #include "PlaybackBadges.h"
 #include "PlaybackError.h"
@@ -259,6 +260,8 @@ private:
     QTimer m_interpTimer;
     QElapsedTimer m_clock;
     QString m_interpModel; // label of the model the running rung uses
+    livesr::Tier m_liveSr; // 真人 + 高: SPAN on TensorRT
+    bool m_spanOn = false;  // its entry is in the vf set last
     effects::Readback m_readback;
     QList<effects::Status> m_effects;
     bool m_headless = false;

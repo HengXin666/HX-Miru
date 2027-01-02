@@ -165,7 +165,8 @@ verify_appdir() {
         usr/qml/QtQuick/Dialogs usr/qml/QtQuick/Layouts usr/share/applications/hx-mitemite.desktop \
         usr/share/icons/hicolor/scalable/apps/hx-mitemite.svg usr/share/hx-mitemite/shaders/Anime4K_Upscale_CNN_x2_M.glsl \
         usr/share/hx-mitemite/shaders/ArtCNN_C4F16_DS.glsl usr/share/hx-mitemite/shaders/Anime4K_Restore_CNN_VL.glsl \
-        usr/share/hx-mitemite/vs/interpolate.vpy usr/share/hx-mitemite/sofa/sadie2-d1-horizontal.sofa \
+        usr/share/hx-mitemite/vs/interpolate.vpy usr/share/hx-mitemite/vs/span.vpy \
+        usr/share/hx-mitemite/sofa/sadie2-d1-horizontal.sofa \
         usr/share/hx/hx-appimage-install.sh; do
         if [[ ! -e "${APPDIR}/${f}" ]]; then echo "missing: ${f}" >&2; missing=1; fi
     done

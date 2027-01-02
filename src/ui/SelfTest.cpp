@@ -3,6 +3,7 @@
 #include "ActionRegistry.h"
 #include "ImageDecoder.h"
 #include "Interpolation.h"
+#include "LiveSr.h"
 #include "MediaTypes.h"
 #include "MiteMiteApp.h"
 #include "MpvCore.h"
@@ -296,6 +297,88 @@ Check checkInterpolation(const QString &path)
     return {name, true, QStringLiteral("%1 fps in, %2 fps out (RIFE 4.6)").arg(source, 0, 'f', 2).arg(output, 0, 'f', 2)};
 }
 
+// 真人高档 end to end on one video when its runtime is installed: the engine for the video's size (built now when
+// missing), TensorRT loaded into this process, and mpv's vapoursynth filter turning out frames twice the size. The
+// real-time gate is left out (tst_livesr covers it). Skipped without the runtime or an NVIDIA driver, as in CI
+Check checkLiveSr(const QString &path)
+{
+    const QString name = QStringLiteral("live high ") + QFileInfo(path).fileName();
+    const livesr::Paths paths = livesr::defaultPaths();
+    if (!livesr::vapoursynthLinked() || !livesr::installed(paths.dataDir) || livesr::gpuName(paths.gpuInfo).isEmpty())
+        return {name, true, QStringLiteral("skipped: no TensorRT runtime in ") + paths.dataDir + QStringLiteral(" or no NVIDIA driver")};
+    if (!interp::prepareRuntime())
+        return {name, false, QStringLiteral("the bundled Python did not start")};
+    MpvOptions options;
+    options.headless = true;
+    MpvCore core(options);
+    mpv_handle *h = core.handle().get();
+    livesr::Tier tier(paths);
+    QEventLoop loop;
+    QString failure, note;
+    QSize source;
+    bool set = false;
+    int64_t outW = 0;
+    const auto tryPick = [&] {
+        if (set || source.isEmpty())
+            return;
+        const livesr::Pick p = tier.pick(source, 1);
+        note = p.note;
+        if (p.vf.isEmpty()) {
+            // the notes a later pick would not change
+            for (const char *end : {"TensorRT 引擎构建失败", "TensorRT 加载失败", "高档启动失败"})
+                if (note == QString::fromUtf8(end)) {
+                    failure = note;
+                    loop.quit();
+                }
+            return;
+        }
+        set = true;
+        if (mpv_set_property_string(h, "vf", p.vf.constData()) < 0) {
+            failure = QStringLiteral("mpv rejected vf=") + QString::fromUtf8(p.vf);
+            loop.quit();
+        }
+    };
+    QObject::connect(&tier, &livesr::Tier::changed, &loop, tryPick);
+    QTimer poll;
+    QObject::connect(&poll, &QTimer::timeout, &loop, [&] {
+        if (source.isEmpty()) {
+            int64_t w = 0, hh = 0;
+            mpv_get_property(h, "video-params/w", MPV_FORMAT_INT64, &w);
+            mpv_get_property(h, "video-params/h", MPV_FORMAT_INT64, &hh);
+            source = QSize(int(w), int(hh));
+            tryPick();
+        }
+        if (!set)
+            return;
+        mpv_get_property(h, "video-out-params/w", MPV_FORMAT_INT64, &outW);
+        if (outW == 2 * source.width())
+            loop.quit();
+        char *active = mpv_get_property_string(h, "vf");
+        if (!active || !QByteArray(active).contains(livesr::kLabel)) {
+            failure = QStringLiteral("mpv dropped the SPAN filter");
+            loop.quit();
+        }
+        mpv_free(active);
+    });
+    QObject::connect(&core, &MpvCore::endFile, &loop, [&](const QString &reason) {
+        failure = QStringLiteral("end-file (%1) before SPAN ran").arg(reason);
+        loop.quit();
+    });
+    QTimer::singleShot(240000, &loop, [&] {
+        failure = QStringLiteral("no 2x output after 240 s (%1)").arg(note);
+        loop.quit();
+    });
+    poll.start(200);
+    mpv_set_property_string(h, "loop-file", "inf");
+    core.load(path);
+    loop.exec();
+    if (!failure.isEmpty())
+        return {name, false, failure};
+    if (!set || outW != 2 * source.width())
+        return {name, false, note.isEmpty() ? QStringLiteral("no SPAN output") : note};
+    return {name, true, QStringLiteral("%1x%2 to %3 wide through 2xLiveActionV1_SPAN").arg(source.width()).arg(source.height()).arg(outW)};
+}
+
 } // namespace
 
 int runSelfTest(const QStringList &files)
@@ -311,6 +394,7 @@ int runSelfTest(const QStringList &files)
         case MediaKind::Video:
             checks.append(checkVideo(path));
             checks.append(checkInterpolation(path));
+            checks.append(checkLiveSr(path));
             break;
         case MediaKind::Other:
             checks.append({QFileInfo(path).fileName(), false, QStringLiteral("neither image nor video")});

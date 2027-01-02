@@ -54,12 +54,14 @@ SettingsSection {
             ToggleSwitch { checked: group.value("enhance") !== "off"; onToggled: group.setSwitch("enhance", checked) }
         }
         SettingRow {
-            visible: group.shown("enhance") === "anime"
+            visible: group.shown("enhance") !== "off"
             title: "增强强度"
-            text: "高: Anime4K VL, 显卡开销约为标准的 3 倍"
+            text: group.shown("enhance") === "live"
+                  ? "高: 2xLiveActionV1_SPAN (TensorRT, NVIDIA 显卡), 每个分辨率首次使用先在后台构建引擎约 1 分钟, 跟不上或未安装时用标准"
+                  : "高: Anime4K VL, 显卡开销约为标准的 3 倍"
             SegmentedControl {
                 size: "sm"
-                enabled: group.value("enhance") === "anime"
+                enabled: group.value("enhance") !== "off"
                 model: Fx.choices.level.map(c => c.text)
                 currentIndex: group.index("level", group.value("level"))
                 onActivated: i => App.setEffectFor(group.kind, "level", Fx.choices.level[i].value)
