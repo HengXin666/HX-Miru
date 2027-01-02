@@ -12,11 +12,14 @@
 #include <QFileInfo>
 #include <QKeySequence>
 #include <QQmlComponent>
+#include <QQmlContext>
 #include <QQmlEngine>
 #include <QTimer>
 #include <QUrl>
 
 #include <mpv/client.h>
+#include <update/release_feed.h>
+#include <update/updater.h>
 
 #include <cmath>
 #include <memory>
@@ -135,6 +138,48 @@ Item {
     return {name, true, QStringLiteral("EffectsPopup and 设置 → 画质与补帧 follow saved changes")};
 }
 
+// 设置 builds its groups when first shown (#83): none while hidden, all of them the moment it shows, so a caller that
+// opens it and looks a group up at once (Main.showReleaseNotes) finds it
+Check checkSettings()
+{
+    const QString name = QStringLiteral("settings");
+    MiteMiteApp state{StartOptions{}};
+    MiteMiteApp::setInstance(&state);
+    struct Unset { ~Unset() { MiteMiteApp::setInstance(nullptr); } } unset;
+    hxui::HxUpdater updater; // 设置 → 更新 reads them as main.cpp sets them; nothing is checked or fetched here
+    hxui::HxReleaseNotes notes;
+    QQmlEngine engine;
+    engine.rootContext()->setContextProperty(QStringLiteral("Updater"), &updater);
+    engine.rootContext()->setContextProperty(QStringLiteral("ReleaseNotes"), &notes);
+    engine.rootContext()->setContextProperty(QStringLiteral("MiteMiteBuild"), QVariantMap{});
+    QQmlComponent c(&engine);
+    c.setData(R"(import QtQuick
+import HxMiteMite.App
+Item {
+    SettingsPane { id: pane; visible: false }
+    function open(title) {
+        pane.show(title);
+        pane.visible = true;
+        const g = pane.groups.find(x => x.title === title);
+        return g && pane.shown === g ? pane.groups.length : -1;
+    }
+    property int hiddenGroups: pane.groups.length
+}
+)",
+              QUrl(QStringLiteral("file:///self-test/Settings.qml")));
+    std::unique_ptr<QObject> root(c.create());
+    if (!root)
+        return {name, false, c.errorString().trimmed()};
+    if (const int hidden = root->property("hiddenGroups").toInt(); hidden != 0)
+        return {name, false, QStringLiteral("%1 groups built before the page is shown").arg(hidden)};
+    QVariant shown;
+    QMetaObject::invokeMethod(root.get(), "open", Q_RETURN_ARG(QVariant, shown), Q_ARG(QVariant, QStringLiteral("快捷键")));
+    const int files = int(state.settingsGroupFiles().size());
+    if (shown.toInt() <= 0 || shown.toInt() > files)
+        return {name, false, QStringLiteral("opening 设置 on 快捷键 showed %1 of %2 groups").arg(shown.toInt()).arg(files)};
+    return {name, true, QStringLiteral("设置 builds its %1 groups when shown").arg(shown.toInt())};
+}
+
 Check checkImage(const QString &path)
 {
     const DecodeResult r = decoder::decodeFit(path, QSize(256, 256));
@@ -241,7 +286,8 @@ Check checkInterpolation(const QString &path)
 
 int runSelfTest(const QStringList &files)
 {
-    QList<Check> checks{{QStringLiteral("libvips"), true, decoder::backendInfo()}, checkQml(), checkActions(), checkEffects()};
+    QList<Check> checks{{QStringLiteral("libvips"), true, decoder::backendInfo()}, checkQml(), checkActions(), checkEffects(),
+                        checkSettings()};
     for (const QString &f : files) {
         const QString path = QFileInfo(f).absoluteFilePath();
         switch (kindOf(path)) {
