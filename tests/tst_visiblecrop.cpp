@@ -106,6 +106,35 @@ private slots:
         QVERIFY(crop::serves({}, QRectF(0, 0, 1920, 1080), k1080));
         QVERIFY(!crop::serves({}, visible, k1080));
     }
+    // A drag moves the picture exactly with the cursor: the frame point under the cursor before a move is under the
+    // cursor after it, at every zoom, in a view of any shape, and on a HiDPI screen where the pointer moves in
+    // logical pixels and mpv draws in device pixels. An axis where the picture fits the view does not move
+    void dragMovesThePictureWithTheCursor()
+    {
+        const auto frameAt = [](const ViewRects &r, QPointF p) {
+            return QPointF(r.source.left() + (p.x() - r.target.left()) / r.target.width() * r.source.width(),
+                           r.source.top() + (p.y() - r.target.top()) / r.target.height() * r.source.height());
+        };
+        for (const double dpr : {1.0, 1.25, 2.0})
+            for (const QSizeF view : {QSizeF(1280, 720), QSizeF(1000, 800), QSizeF(1600, 600)})
+                for (const double zoom : {0.5, 1.0, 2.0, 3.0}) {
+                    const ZoomPan start = clamp({zoom, 0, 0}, QSizeF(k1080), view);
+                    const QPointF cursor(view.width() * 0.4, view.height() * 0.55), delta(37, -23);
+                    const ZoomPan moved = panBy(start, delta, QSizeF(k1080), view);
+                    QVERIFY(moved != start);
+                    const QSizeF device = view * dpr;
+                    const QPointF before = frameAt(visibleRects(k1080, QSizeF(k1080), device, start), cursor * dpr);
+                    const QSizeF scaled = fitted(QSizeF(k1080), view) * std::exp2(start.zoom);
+                    const QPointF follow(scaled.width() > view.width() ? delta.x() : 0,
+                                         scaled.height() > view.height() ? delta.y() : 0);
+                    const QPointF after =
+                        frameAt(visibleRects(k1080, QSizeF(k1080), device, moved), (cursor + follow) * dpr);
+                    QVERIFY2((before - after).manhattanLength() < 1e-6,
+                             qPrintable(QString("dpr %1 view %2x%3 zoom %4: %5,%6 -> %7,%8")
+                                            .arg(dpr).arg(view.width()).arg(view.height()).arg(zoom)
+                                            .arg(before.x()).arg(before.y()).arg(after.x()).arg(after.y())));
+                }
+    }
     // mpv takes the crop for the whole frame: the compensated zoom and pan show the same part of the picture at the
     // same place in the view, for any crop that holds it
     void compensatedViewShowsTheSamePicture()

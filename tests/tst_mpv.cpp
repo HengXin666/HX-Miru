@@ -274,7 +274,7 @@ private slots:
         QVERIFY(crop.width() < 1920);
         const auto mpvView = mitemite::crop::compensate(zoomed, crop, frame);
         // mpv prints the property with its own rounding: compare to a few millionths, not digit for digit
-        QVERIFY2(qAbs(prop(core, "video-zoom").toDouble() - mpvView.zoom) < 1e-5, qPrintable(prop(core, "video-zoom")));
+        QTRY_VERIFY2(qAbs(prop(core, "video-zoom").toDouble() - mpvView.zoom) < 1e-5, qPrintable(prop(core, "video-zoom")));
         QVERIFY2(core.enhanceInfo().endsWith(QString::fromUtf8("只算可见区域")), qPrintable(core.enhanceInfo()));
         QTRY_VERIFY(core.effects().at(1).state == mitemite::effects::State::On);
 
@@ -295,7 +295,33 @@ private slots:
         core.setView({});
         QTRY_COMPARE_WITH_TIMEOUT(prop(core, "glsl-shaders"), QString(), 2000);
         QVERIFY(core.enhanceCrop().isEmpty());
-        QCOMPARE(prop(core, "video-zoom").toDouble(), 0.0);
+        QTRY_COMPARE(prop(core, "video-zoom").toDouble(), 0.0);
+    }
+
+    // A drag sets the view on every mouse move: that must not wait while mpv's playback loop is busy in a video
+    // filter (补帧 keeps it busy). Here a filter that holds each frame 0.4 s stands in for it
+    void dragDoesNotWaitForPlayback()
+    {
+        if (m_video.isEmpty())
+            QSKIP("ffmpeg not available to make a test video");
+        mitemite::MpvCore core(headless());
+        core.load(m_video);
+        QTRY_COMPARE_WITH_TIMEOUT(core.playbackSignal().size, QSize(64, 48), 10000);
+        mpv_handle *h = core.handle().get();
+        mpv_set_property_string(h, "loop-file", "inf");
+        mpv_set_property_string(h, "vf", "lavfi=[realtime=speed=0.1]");
+        mpv_set_property_string(h, "pause", "no");
+        QTest::qWait(300);
+        QElapsedTimer t;
+        qint64 worst = 0;
+        for (int i = 1; i <= 20; ++i) {
+            t.start();
+            core.setView({1, 0.01 * (i % 5), -0.01 * (i % 3)});
+            worst = std::max(worst, t.elapsed());
+            QTest::qWait(16);
+        }
+        QVERIFY2(worst < 50, qPrintable(QString("a view change waited %1 ms").arg(worst)));
+        QTRY_VERIFY(qAbs(prop(core, "video-pan-y").toDouble() + 0.02) < 1e-5); // the last one arrives (20 % 3 = 2)
     }
 
     void externalAssTrack()
