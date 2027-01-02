@@ -13,7 +13,7 @@ FocusScope {
     property alias grid: grid
     property alias confirmClear: confirmClear
     property bool selecting: false
-    readonly property bool active: visible
+    property bool active: visible
     signal playRequested(string path)
     signal folderRequested(string path)
 
@@ -177,16 +177,5 @@ FocusScope {
         danger: true
         onAccepted: pane.clearAll()
     }
-
-    AppAction {
-        actionId: "recent.remove"; title: "从最近播放移除"; iconName: "x"; group: "最近播放"; scopes: ["recent"]; defaultKeys: ["Del"]
-        enabled: pane.active && shelf.count > 0
-        onActivated: grid.selectionCount ? pane.removeSelected() : pane.removeRows(grid.currentIndex >= 0 ? [grid.currentIndex] : [])
-    }
-    // one Esc for the page: ends 选择 first, then leaves fullscreen
-    AppAction {
-        actionId: "recent.escape"; title: "退出选择 / 退出全屏"; group: "最近播放"; scopes: ["recent"]; defaultKeys: ["Esc"]
-        enabled: pane.active && ((pane.selecting && !confirmClear.opened) || pane.host.fullscreen)
-        onActivated: pane.selecting && !confirmClear.opened ? pane.selecting = false : pane.host.showNormal()
-    }
+    // its keys: PageActions.qml (registered before the page is made)
 }

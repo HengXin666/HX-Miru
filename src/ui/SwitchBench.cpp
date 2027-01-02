@@ -1,4 +1,5 @@
 #include "SwitchBench.h"
+#include "Pages.h"
 
 #include <QFileInfo>
 #include <QQuickWindow>
@@ -39,8 +40,8 @@ void SwitchBench::press(bool repeat)
 {
     Q_UNUSED(repeat)
     // what the → shortcut runs on each auto-repeat
-    auto *viewer = m_window->property("viewer").value<QObject *>();
-    QMetaObject::invokeMethod(viewer, "step", Q_ARG(QVariant, 1));
+    if (QObject *viewer = pageOf(m_window, "viewer"))
+        QMetaObject::invokeMethod(viewer, "step", Q_ARG(QVariant, 1));
     Step s;
     s.path = m_window->property("viewerPath").toString();
     s.pressedAt = m_clock.elapsed();

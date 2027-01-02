@@ -1,4 +1,6 @@
-// HX-MiteMite window: viewer, grid, player, anime list, recent and settings in one frameless window; also the shot hooks
+// HX-MiteMite window: viewer, grid, player, anime list, recent and settings in one frameless window, as pages of an
+// HxUi PageHost (made on first use, off the click; kept once made; a short crossfade between them); also the shot
+// hooks. A page is reached through `pages` (Pages.qml), never by id: it may not be made yet
 import QtQuick
 import QtQuick.Dialogs
 import QtQuick.Window
@@ -8,19 +10,16 @@ import HxMiteMite.App
 
 AppWindow {
     id: win
-    property string mode: "grid" // viewer | grid | player | anime | recent | settings | welcome
+    property string mode: "" // viewer | grid | player | anime | recent | settings | welcome; "" until the start page is picked
     property string backMode: "grid" // where the player returns: grid | anime | recent
     property string settingsReturn: "grid" // the mode the settings page was opened from (player included)
     readonly property bool fullscreen: visibility === Window.FullScreen
-    readonly property string viewerPath: viewer.path
-    property alias viewer: viewer
-    property alias grid: grid
-    property alias anime: anime
-    property alias recent: recent
-    property alias settings: settings
+    readonly property string viewerPath: pages.viewer ? pages.viewer.path : ""
+    readonly property Pages pages: Pages {} // the pages the PageHost made: pages.viewer, pages.withPage(key, fn)
+    property alias pageHost: pageHost
     property alias classify: classify
     property alias actionPalette: actionPalette
-    readonly property var player: playerLoader.item
+    readonly property var player: pages.player
     property point shotHover: Qt.point(-1, -1) // the shooter moves the pointer here (hover shots)
     property var shotUpdater: null // the shooter's stand-in for Updater (a source build has nothing to offer)
     signal imageShown(string path, string layer)
@@ -47,25 +46,25 @@ AppWindow {
     function showImage(p) {
         stopPlayer();
         ensureFolder(App.dirOf(p));
-        viewer.path = p;
+        pages.withPage("viewer", v => v.path = p);
         mode = "viewer";
-        viewer.forceActiveFocus();
+        focusPage();
     }
     // focusPath: the cell to land on, e.g. the folder just left by going up
     function openFolder(d, focusPath) {
         stopPlayer();
         ensureFolder(d);
         mode = "grid";
-        grid.focusPath(focusPath || "");
+        pages.withPage("grid", g => g.focusPath(focusPath || ""));
     }
     // back to the folder of what was open, on its cell
     function showGrid() {
         if (!dir.folder)
             return;
-        const from = mode === "viewer" ? viewer.path : mode === "player" && player ? player.path : "";
+        const from = mode === "viewer" ? viewerPath : mode === "player" && player ? player.path : "";
         stopPlayer();
         mode = "grid";
-        grid.focusPath(from);
+        pages.withPage("grid", g => g.focusPath(from));
     }
     function goUp() {
         const parent = App.parentDir(dir.folder);
@@ -74,15 +73,15 @@ AppWindow {
     }
     function showAnime() {
         stopPlayer();
-        anime.refresh();
+        pages.withPage("anime", a => a.refresh());
         mode = "anime";
-        anime.forceActiveFocus();
+        focusPage();
     }
     function showRecent() {
         stopPlayer();
-        recent.refresh();
+        pages.withPage("recent", r => r.refresh());
         mode = "recent";
-        recent.forceActiveFocus();
+        focusPage();
     }
     // 主页 as picked in 设置 → 通用 (App.homeView falls back to the folder when 番剧 is off or unset)
     function goHome() {
@@ -103,22 +102,22 @@ AppWindow {
             player.mpv.pause();
         }
         settingsReturn = mode;
-        settings.show(group);
+        pages.withPage("settings", s => s.show(group));
         mode = "settings";
-        settings.forceActiveFocus();
+        focusPage();
     }
     function closeSettings() {
         if (settingsReturn === "player" && player && player.path) {
             mode = "player";
-            player.forceActiveFocus();
+            focusPage();
         } else if (settingsReturn === "anime" && !App.animeEnabled)
             goHome();
         else if (settingsReturn === "anime")
             showAnime();
         else if (settingsReturn === "recent")
             showRecent();
-        else if (settingsReturn === "viewer" && viewer.path)
-            showImage(viewer.path);
+        else if (settingsReturn === "viewer" && viewerPath)
+            showImage(viewerPath);
         else if (dir.folder)
             showGrid();
         else
@@ -127,17 +126,17 @@ AppWindow {
     // 设置 → 更新 on 更新日志 (0) or 版本对比 (1)
     function showReleaseNotes(tab) {
         openSettings("更新");
-        const g = settings.groups.find(x => x.title === "更新");
-        if (g)
-            g.tab = tab;
+        pages.withPage("settings", s => {
+            const g = s.groups.find(x => x.title === "更新"); // built with the page: the section asked for comes first
+            if (g)
+                g.tab = tab;
+        });
     }
     // from: "anime" or "recent" when started from that shelf, so back returns there; else back to the video's folder
     function playVideo(p, from) {
         if (player && player.path === p) { // already open (a second launch, the file manager): on where it is
-            if (mode !== "player") {
-                mode = "player";
-                player.forceActiveFocus();
-            }
+            mode = "player";
+            focusPage();
             player.reopened();
             return;
         }
@@ -147,10 +146,14 @@ AppWindow {
         }
         if (from !== "anime")
             ensureFolder(App.dirOf(p));
-        playerLoader.active = true;
-        player.path = p;
+        pages.withPage("player", pl => pl.path = p); // mpv starts with the first video, as the page is made
         mode = "player";
-        player.forceActiveFocus();
+        focusPage();
+    }
+    // the keys to the page that shows; a page still on its way gets them when it arrives (pageHost.onSwitched)
+    function focusPage() {
+        if (pageHost.currentKey === mode && pageHost.currentItem)
+            pageHost.currentItem.forceActiveFocus();
     }
     function stopPlayer() {
         if (player && mode === "player") {
@@ -218,8 +221,8 @@ AppWindow {
     width: App.shooting ? 1280 : 1320
     height: App.shooting ? 800 : 860
     visible: true
-    title: mode === "viewer" && viewer.path ? viewer.path.split("/").pop() + " - HX-MiteMite" : "HX-MiteMite"
-    titleText: mode === "viewer" ? (viewer.path.split("/").pop() + (viewer.imageCount ? "   " + viewer.imageIndex + " / " + viewer.imageCount : ""))
+    title: mode === "viewer" && viewerPath ? viewerPath.split("/").pop() + " - HX-MiteMite" : "HX-MiteMite"
+    titleText: mode === "viewer" ? (viewerPath.split("/").pop() + (pages.viewer && pages.viewer.imageCount ? "   " + pages.viewer.imageIndex + " / " + pages.viewer.imageCount : ""))
              : mode === "grid" ? dir.folder : mode === "anime" ? "番剧" : mode === "recent" ? "最近播放"
              : mode === "settings" ? "设置" : mode === "welcome" ? "HX-MiteMite" : ""
     showTitleBar: !fullscreen && mode !== "player"
@@ -230,8 +233,8 @@ AppWindow {
         TitleBarButton { iconName: "arrow-up"; visible: win.mode === "grid" && App.parentDir(dir.folder) !== ""; tip: "上一级 (Backspace)"; onClicked: win.goUp() }
     ]
     titleActions: [
-        TitleBarButton { iconName: "info"; visible: win.mode === "viewer"; active: viewer.infoShown; tip: "信息 (I)"; onClicked: viewer.infoShown = !viewer.infoShown },
-        TitleBarButton { iconName: "layout-dashboard"; visible: dir.folder !== ""; active: win.mode === "grid"; tip: "网格 (Enter)"; onClicked: win.mode === "grid" && viewer.path ? win.showImage(viewer.path) : win.showGrid() },
+        TitleBarButton { iconName: "info"; visible: win.mode === "viewer" && win.pages.viewer !== null; active: win.pages.viewer !== null && win.pages.viewer.infoShown; tip: "信息 (I)"; onClicked: win.pages.viewer.infoShown = !win.pages.viewer.infoShown },
+        TitleBarButton { iconName: "layout-dashboard"; visible: dir.folder !== ""; active: win.mode === "grid"; tip: "网格 (Enter)"; onClicked: win.mode === "grid" && win.viewerPath ? win.showImage(win.viewerPath) : win.showGrid() },
         TitleBarButton { iconName: "house"; visible: win.mode !== "settings"; tip: "主页 (Alt+Home)"; onClicked: win.goHome() },
         TitleBarButton { iconName: "clock"; active: win.mode === "recent"; tip: "最近播放"; onClicked: win.showRecent() },
         TitleBarButton {
@@ -294,63 +297,114 @@ AppWindow {
     MediaListModel { id: media; dirModel: dir; active: win.mode === "grid" }
     MediaListModel { id: files; dirModel: dir; filesOnly: true; active: win.mode === "viewer" } // the filmstrip: no folders
 
-    ViewerPane {
-        id: viewer
+    // the pages: made on first use (incubated a few ms a frame while the old page stays up), then kept; the switch is
+    // a crossfade with a slight rise on render-thread animators (HxUi PageHost). `active`: the page that shows, not
+    // one still fading out, so only its keys run. Shots and reduced motion: made at once, no motion
+    PageHost {
+        id: pageHost
+        objectName: "pageHost" // --bench-pages reads settled
         anchors.fill: parent
-        visible: win.mode === "viewer"
-        active: visible && !classify.opened
-        host: win
-        dirModel: dir
-        mediaModel: files
-        onShown: (p, layer) => win.imageShown(p, layer)
-        onGridRequested: win.showGrid()
-        onVideoRequested: p => win.playVideo(p)
-        onFullscreenRequested: win.toggleFullscreen()
+        current: win.mode
+        order: ["welcome", "grid", "viewer", "player", "recent", "anime", "settings"]
+        cacheSize: order.length // every page once made stays: the player keeps its video under 设置, 设置 its sections
+        // the start page is made in the call that picks it, as before (a video's first frame does not wait on
+        // incubation); every later page off the click. Shots: always at once
+        asynchronous: !App.shooting && started
+        property bool started: false
+        pages: ({ viewer: viewerPage, grid: gridPage, player: playerPage, anime: animePage, recent: recentPage,
+                  settings: settingsPage, welcome: welcomePage })
+        onSwitched: key => {
+            started = true;
+            if (currentItem)
+                currentItem.forceActiveFocus();
+        }
     }
-    GridPane {
-        id: grid
-        anchors.fill: parent
-        visible: win.mode === "grid"
-        active: visible && !classify.opened
-        host: win
-        dirModel: dir
-        mediaModel: media
-        onOpenRequested: p => win.open(p)
-        onUpRequested: win.goUp()
-        onClassifyRequested: classify.show(dir.folder)
-    }
-    AnimePane {
-        id: anime
-        anchors.fill: parent
-        visible: win.mode === "anime"
-        host: win
-        onPlayRequested: p => win.playVideo(p, "anime")
-        onFolderRequested: p => win.openFolder(p)
-    }
-    RecentPane {
-        id: recent
-        anchors.fill: parent
-        visible: win.mode === "recent"
-        host: win
-        onPlayRequested: p => win.playVideo(p, "recent")
-        onFolderRequested: p => win.openFolder(p)
-    }
-    SettingsPane {
-        id: settings
-        anchors.fill: parent
-        visible: win.mode === "settings"
-    }
-    Loader {
-        id: playerLoader
-        anchors.fill: parent
-        active: false // mpv starts on the first video
-        visible: win.mode === "player"
-        sourceComponent: PlayerPane {
+    Component {
+        id: viewerPage
+        ViewerPane {
+            id: viewer
+            active: win.mode === "viewer" && !classify.opened
             host: win
-            active: visible
+            dirModel: dir
+            mediaModel: files
+            onShown: (p, layer) => win.imageShown(p, layer)
+            onGridRequested: win.showGrid()
+            onVideoRequested: p => win.playVideo(p)
+            onFullscreenRequested: win.toggleFullscreen()
+            Component.onCompleted: win.pages.register("viewer", viewer)
+            Component.onDestruction: win.pages.unregister("viewer", viewer)
+        }
+    }
+    Component {
+        id: gridPage
+        GridPane {
+            id: grid
+            active: win.mode === "grid" && !classify.opened
+            host: win
+            dirModel: dir
+            mediaModel: media
+            onOpenRequested: p => win.open(p)
+            onUpRequested: win.goUp()
+            onClassifyRequested: classify.show(dir.folder)
+            Component.onCompleted: win.pages.register("grid", grid)
+            Component.onDestruction: win.pages.unregister("grid", grid)
+        }
+    }
+    Component {
+        id: animePage
+        AnimePane {
+            id: anime
+            active: win.mode === "anime"
+            host: win
+            onPlayRequested: p => win.playVideo(p, "anime")
+            onFolderRequested: p => win.openFolder(p)
+            Component.onCompleted: win.pages.register("anime", anime)
+            Component.onDestruction: win.pages.unregister("anime", anime)
+        }
+    }
+    Component {
+        id: recentPage
+        RecentPane {
+            id: recent
+            active: win.mode === "recent"
+            host: win
+            onPlayRequested: p => win.playVideo(p, "recent")
+            onFolderRequested: p => win.openFolder(p)
+            Component.onCompleted: win.pages.register("recent", recent)
+            Component.onDestruction: win.pages.unregister("recent", recent)
+        }
+    }
+    Component {
+        id: settingsPage
+        SettingsPane {
+            id: settings
+            Component.onCompleted: win.pages.register("settings", settings)
+            Component.onDestruction: win.pages.unregister("settings", settings)
+        }
+    }
+    // mpv starts on the first video (the page is made then)
+    Component {
+        id: playerPage
+        PlayerPane {
+            id: player
+            host: win
+            active: win.mode === "player"
             onBackRequested: win.back()
             onFullscreenRequested: win.toggleFullscreen()
             onVideoSizeKnown: size => win.fitToVideo(size)
+            Component.onCompleted: win.pages.register("player", player)
+            Component.onDestruction: win.pages.unregister("player", player)
+        }
+    }
+    Component {
+        id: welcomePage
+        WelcomePane {
+            id: welcome
+            onOpenFileRequested: openDialogs.openFile()
+            onOpenFolderRequested: openDialogs.openFolder()
+            onBrowseRequested: win.goHome()
+            Component.onCompleted: win.pages.register("welcome", welcome)
+            Component.onDestruction: win.pages.unregister("welcome", welcome)
         }
     }
     // 有新版 / 下载中 / 重启生效, floating over the top of the page on HX-UI-Qt's floating surface (liquid glass under
@@ -375,13 +429,6 @@ AppWindow {
             onNotesRequested: win.showReleaseNotes(1)
         }
     }
-    WelcomePane {
-        anchors.fill: parent
-        visible: win.mode === "welcome"
-        onOpenFileRequested: openDialogs.openFile()
-        onOpenFolderRequested: openDialogs.openFolder()
-        onBrowseRequested: win.goHome()
-    }
     OpenDialogs { id: openDialogs; folder: dir.folder; onOpened: p => win.open(p) }
     // drag and drop: videos, images and folders open; subtitle files go to the player
     DropOpen {
@@ -402,6 +449,7 @@ AppWindow {
     Shots { id: shots; win: win }
 
     PlayerActions { pane: win.player }
+    PageActions { pages: win.pages; host: win }
     // 命令面板: HX-UI-Qt's CommandPalette over the action table (Actions): the actions that can run on this page, by
     // group, each with its keys as keycaps; fuzzy search over title, group, id and keys. AppWindow's own Ctrl+K opens it
     // (commandPaletteRequested), the window.palette action Ctrl+Shift+P

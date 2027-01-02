@@ -138,8 +138,9 @@ Item {
     return {name, true, QStringLiteral("EffectsPopup and 设置 → 画质与补帧 follow saved changes")};
 }
 
-// 设置 builds its groups when first shown (#83): none while hidden, all of them the moment it shows, so a caller that
-// opens it and looks a group up at once (Main.showReleaseNotes) finds it
+// 设置 builds its groups when first shown (#83): as Main hosts it, a page of an HxUi PageHost reached through the
+// Pages registry: nothing made before it is asked for, all of its groups the moment it shows, so a caller that opens
+// it and looks a group up at once (Main.showReleaseNotes, through pages.withPage) finds it
 Check checkSettings()
 {
     const QString name = QStringLiteral("settings");
@@ -154,16 +155,29 @@ Check checkSettings()
     engine.rootContext()->setContextProperty(QStringLiteral("MiteMiteBuild"), QVariantMap{});
     QQmlComponent c(&engine);
     c.setData(R"(import QtQuick
+import HxUi
 import HxMiteMite.App
 Item {
-    SettingsPane { id: pane; visible: false }
+    width: 900; height: 640
+    Pages { id: pages }
+    PageHost {
+        id: host
+        anchors.fill: parent
+        asynchronous: false // as in shots: made in the call that switches
+        pages: ({ settings: settingsPage })
+    }
+    Component {
+        id: settingsPage
+        SettingsPane { id: made; Component.onCompleted: pages.register("settings", made) }
+    }
     function open(title) {
-        pane.show(title);
-        pane.visible = true;
-        const g = pane.groups.find(x => x.title === title);
+        pages.withPage("settings", p => p.show(title));
+        host.current = "settings";
+        const pane = pages.settings;
+        const g = pane ? pane.groups.find(x => x.title === title) : null;
         return g && pane.shown === g ? pane.groups.length : -1;
     }
-    property int hiddenGroups: pane.groups.length
+    property int hiddenGroups: pages.settings ? pages.settings.groups.length : 0
 }
 )",
               QUrl(QStringLiteral("file:///self-test/Settings.qml")));
