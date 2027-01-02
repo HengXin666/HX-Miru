@@ -140,9 +140,9 @@ MediaPopup {
                             onClicked: popup.set(row.key, modelData.value)
                         }
                     }
-                    Item { visible: row.key === "enhance" && row.current === "anime"; width: Theme.space3; height: 1 }
+                    Item { visible: row.key === "enhance" && row.current !== "off"; width: Theme.space3; height: 1 }
                     Repeater {
-                        model: row.key === "enhance" && row.current === "anime" ? Fx.choices.level : []
+                        model: row.key === "enhance" && row.current !== "off" ? Fx.choices.level : []
                         MediaTextButton {
                             required property var modelData
                             height: 26

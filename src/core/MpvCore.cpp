@@ -150,6 +150,10 @@ MpvCore::MpvCore(const MpvOptions &options, QObject *parent) : QObject(parent)
         connect(&m_guardSettle, &QTimer::timeout, this, [this] { m_guard->disarm(); });
     }
     connect(&m_interpTimer, &QTimer::timeout, this, &MpvCore::sampleInterpolation);
+    connect(&m_liveSr, &livesr::Tier::changed, this, [this] {
+        if (applyEnhance())
+            emit enhanceChanged();
+    });
     for (auto signal : {&MpvCore::pathChanged, &MpvCore::videoSizeChanged, &MpvCore::tracksChanged,
                         &MpvCore::hwdecChanged, &MpvCore::hwdecCurrentChanged, &MpvCore::enhanceChanged,
                         &MpvCore::audioFxChanged})
@@ -328,6 +332,13 @@ void MpvCore::handleEvent(const mpv_event *ev)
         qWarning("mpv[%s] %s", m->prefix, QByteArray(m->text).trimmed().constData());
         if (m->log_level <= MPV_LOG_LEVEL_ERROR)
             m_lastErrorLog = QString::fromUtf8(QByteArray(m->text).trimmed());
+        // a vapoursynth filter could not start: SPAN, the newer one, goes first and the standard chain takes over
+        if (m->log_level <= MPV_LOG_LEVEL_ERROR && qstrcmp(m->prefix, "vapoursynth") == 0 && m_spanOn) {
+            m_liveSr.failed(m_enhanceTarget.source);
+            if (applyEnhance())
+                emit enhanceChanged();
+            break;
+        }
         // the filter could not start (no Vulkan device, the script failed): no point retrying lower rungs
         if (m->log_level <= MPV_LOG_LEVEL_ERROR && qstrcmp(m->prefix, "vapoursynth") == 0 && interpolationMultiplier() > 0) {
             m_interpRung = int(m_interpLadder.size());

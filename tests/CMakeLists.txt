@@ -27,6 +27,7 @@ set(MITEMITE_TESTS
     tst_externaltracks
     tst_seriesmemory
     tst_offlinerefine
+    tst_livesr
 )
 foreach(name IN LISTS MITEMITE_TESTS)
     add_executable(${name} ${name}.cpp testutil.h)

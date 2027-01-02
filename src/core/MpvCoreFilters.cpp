@@ -310,6 +310,31 @@ bool MpvCore::applyEnhance()
         const QByteArray base = m_enhanceBase.value("vf");
         want.insert("vf", base.isEmpty() ? rife : base + ',' + rife); // after the user's own filters
     }
+    // 真人 + 高: SPAN in place of the GLSL chain once its runtime, an engine for this size and the GPU time are there;
+    // after RIFE, which then finds its flow on the smaller frames
+    m_spanOn = false;
+    QString liveNote;
+    if (m_enhance == enhance::Preset::Live && m_level == enhance::Level::High && !held &&
+        enhance::upscale(m_enhanceTarget) > 1) {
+        const double fps = (m_enhanceTarget.sourceFps > 0 ? m_enhanceTarget.sourceFps : 24.0) *
+                           std::max(1, interpolationMultiplier());
+        livesr::Pick pick;
+        if (!livesr::vapoursynthLinked())
+            pick.note = QStringLiteral("此版本不含 vapoursynth");
+        else
+            pick = m_liveSr.pick(m_enhanceTarget.source, fps);
+        if (!pick.vf.isEmpty() && !interp::prepareRuntime())
+            pick = {{}, QStringLiteral("vapoursynth 启动失败")};
+        liveNote = pick.note;
+        if (!pick.vf.isEmpty()) {
+            m_spanOn = true;
+            m_crop = {};
+            m_enhanceTarget.cropped = false;
+            want.insert("glsl-shaders", m_enhanceBase.value("glsl-shaders"));
+            const QByteArray vf = want.value("vf");
+            want.insert("vf", vf.isEmpty() ? pick.vf : vf + ',' + pick.vf);
+        }
+    }
     if (interpolationMultiplier() > 0) {
         if (!m_interpTimer.isActive()) {
             m_governor.restart();
@@ -346,6 +371,11 @@ bool MpvCore::applyEnhance()
                 m_armedPasses = m_chainPasses;
             }
         }
+        // TensorRT coming into the player's process: a crash right after holds the next start on the original
+        if (it.key() == "vf" && it.value().contains(livesr::kLabel) && m_guard) {
+            m_guard->arm();
+            m_guardSettle.start();
+        }
         m_enhanceApplied.insert(it.key(), it.value());
     }
     writeView(); // right after the shaders: a new crop moves mpv's zoom and pan with it
@@ -357,6 +387,10 @@ bool MpvCore::applyEnhance()
     else if (!m_interpNote.isEmpty())
         motion = m_interpNote + QStringLiteral(", 已关");
     QString info = enhance::describe(m_enhance, m_level, m_enhanceTarget);
+    if (m_spanOn)
+        info = QStringLiteral("2xLiveActionV1_SPAN · TensorRT");
+    else if (!liveNote.isEmpty() && !info.isEmpty())
+        info += QStringLiteral(" · 高档: ") + liveNote;
     if (held)
         info = QStringLiteral("上次开启画质增强后播放器异常退出, 已改用原画; 关掉再打开画质增强可重试");
     else if (!m_enhanceProblem.isEmpty())

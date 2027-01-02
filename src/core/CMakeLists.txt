@@ -17,6 +17,7 @@ add_library(mitemitecore STATIC
     ImageMeta.cpp ImageMeta.h
     ImagePipeline.cpp ImagePipeline.h
     Interpolation.cpp Interpolation.h
+    LiveSr.cpp LiveSr.h
     LegacyDirs.cpp LegacyDirs.h
     MediaSniff.cpp MediaSniff.h
     MediaTypes.cpp MediaTypes.h
