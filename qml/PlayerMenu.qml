@@ -62,6 +62,7 @@ Menu {
                               act("player.clearMarks")]) },
             { text: "画面", icon: "sparkles",
               children: rows([act("player.enhance"), act("player.interpolation"), act("player.compare"), sep,
+                              act("player.refine", pane.refine.menuText), act("player.refineToggle"), sep,
                               act("player.zoomIn"), act("player.zoomOut"), act("player.zoomReset"), sep,
                               { id: "settings", text: "画质与补帧设置…", icon: "settings" }]) },
             sep,

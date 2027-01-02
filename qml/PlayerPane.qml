@@ -197,7 +197,9 @@ FocusScope {
     // ---- 补帧, 画质增强, 音效: App's per-kind settings, applied when the kind changes or a setting is saved ----
     readonly property string videoKind: path ? App.videoKind(path) : ""
     function applyEffect(setting) {
-        mpv[setting === "level" ? "enhanceLevel" : setting] = App.effectFor(videoKind, setting);
+        // the refined track already is the high quality picture: no real-time shaders on top of it
+        const v = setting === "enhance" && refinedOn ? "off" : App.effectFor(videoKind, setting);
+        mpv[setting === "level" ? "enhanceLevel" : setting] = v;
     }
     onVideoKindChanged: if (videoKind) ["enhance", "level", "interpolation", "audioFx"].forEach(applyEffect)
     Connections {
@@ -208,6 +210,12 @@ FocusScope {
         target: mpv
         function onInterpolationFellBack(message) { osd.show(message, "sparkles"); }
     }
+
+    // ---- 离线精修 (hx-refine): the refined video as a second video track, real-time shaders off while it plays ----
+    RefineTrack { id: refineTrack; pane: pane; mpv: mpv }
+    property alias refine: refineTrack
+    readonly property bool refinedOn: refineTrack.active
+    onRefinedOnChanged: applyEffect("enhance")
 
     // ---- 对比: original vs enhanced at a draggable line; the settings page picks whether it starts on ----
     readonly property var enhanceStatus: mpv.effects.find(e => e.key === "enhance") || ({ state: "off", text: "" })
@@ -301,6 +309,7 @@ FocusScope {
         if (!App.keepSpeed)
             mpv.speed = 1;
         abLoop.clear();
+        refineTrack.reset();
         upNextDismissed = false;
         loading = path !== "";
         wantPlay = true;
@@ -476,7 +485,7 @@ FocusScope {
             anchors.top: parent.top
             window: pane.host
             title: pane.titleText
-            subtitle: pane.episodeTitle
+            subtitle: [pane.episodeTitle, refineTrack.badge].filter(x => x).join("  ·  ")
             showWindowButtons: !pane.host.fullscreen
             backTip: "返回 (Esc)"
             onBackRequested: pane.leave()

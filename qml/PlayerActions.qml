@@ -133,6 +133,18 @@ Item {
         checkable: true; checked: root.effectOn("enhance")
         onActivated: root.toggleEffect("enhance")
     }
+    // 离线精修 (hx-refine, tools/hx-refine): queue this file; play the refined track or the original
+    PictureKey {
+        actionId: "player.refine"; title: "离线精修此视频"; iconName: "sparkles"
+        enabled: root.ready && root.pane.refine.canEnqueue
+        onActivated: root.pane.refine.enqueue()
+    }
+    PictureKey {
+        actionId: "player.refineToggle"; title: "播放离线精修版"
+        enabled: root.ready && root.pane.refine.job.finalPath !== ""
+        checkable: true; checked: root.pane !== null && root.pane.refinedOn
+        onActivated: root.pane.refine.toggle()
+    }
     PictureKey {
         actionId: "player.interpolation"; title: "补帧"; iconName: "gauge"
         enabled: root.ready && App.interpolationBuilt
