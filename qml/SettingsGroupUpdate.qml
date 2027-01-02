@@ -28,6 +28,7 @@ SettingsSection {
         }
         Text {
             Layout.fillWidth: true
+            Layout.bottomMargin: Theme.space3
             text: "提交 " + MiteMiteBuild.commit + " · 构建于 " + MiteMiteBuild.date
                   + (group.installable ? "" : " · 开发构建 (不是安装的 AppImage), 只能看更新日志")
             color: Theme.textFaint

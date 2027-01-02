@@ -83,6 +83,8 @@ jobs:
           host: linux
           target: desktop
           arch: linux_gcc_64
+          # HX-UI-Qt 0.25 compiles its effect shaders with qsb at build time
+          modules: qtshadertools
           cache: true
 
       - name: Cache the 补帧 stack (libmpv with VapourSynth, VapourSynth, RIFE)

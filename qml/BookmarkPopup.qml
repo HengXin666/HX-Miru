@@ -48,6 +48,7 @@ MediaPopup {
             interactive: contentHeight > height
             boundsBehavior: Flickable.StopAtBounds
             model: popup.bookmarks.list
+            HxSmoothScroll.duration: Theme.durBase // HX-UI-Qt smooth wheel, 1:1 touchpad
             delegate: B.AbstractButton {
                 id: row
                 required property var modelData

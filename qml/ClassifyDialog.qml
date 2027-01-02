@@ -40,6 +40,7 @@ Dialog {
         visible: dlg.plan.length > 0
         clip: true
         model: dlg.plan
+        HxSmoothScroll.duration: Theme.durBase // HX-UI-Qt smooth wheel, 1:1 touchpad
         boundsBehavior: Flickable.StopAtBounds
         delegate: RowLayout {
             required property var modelData

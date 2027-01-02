@@ -110,7 +110,7 @@ packaging/update.sh rollback             # 回到上一版
 
 `install-appimage.sh` 经 `packaging/default-apps.sh` 设默认程序: 每个类型连同它的别名一起写进 `~/.config/mimeapps.list` (KDE 双击按规范类型排名, 别名键留着别的程序就可能被抢走), 原值记在 `~/.config/hx-mitemite/default-apps.before` (旧名 HX-Miru 留下的 `~/.config/hx-miru/default-apps.before` 和指向 hx-miru.desktop 的键会一并接管); 撤销用 `packaging/default-apps.sh restore ~/.local/share/applications/hx-mitemite.desktop` (或 `install-appimage.sh --restore-default-apps`). Krita, GIMP, Photoshop 的工程文件仍归各自的编辑器
 
-依赖: Qt 6.8+, libmpv, libvips, ffmpeg (视频缩略图); 界面组件来自 HX-UI-Qt (CMake 按 tag 拉取)
+依赖: Qt 6.8+ (含 Qt Shader Tools), libmpv, libvips, ffmpeg (视频缩略图); 界面组件来自 HX-UI-Qt (CMake 按 tag 拉取)
 
 ## 用法
 

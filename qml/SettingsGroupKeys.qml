@@ -114,9 +114,12 @@ SettingsSection {
         Layout.fillWidth: true
         spacing: Theme.space2
 
-        Rectangle { visible: row.index > 0; Layout.fillWidth: true; implicitHeight: 1; color: Theme.border }
+        // the inset list's hairline (SettingsGroup draws it only for SettingRows)
+        Rectangle { visible: row.index > 0; Layout.fillWidth: true; implicitHeight: Theme.hairline; color: Theme.divider }
         RowLayout {
             Layout.fillWidth: true
+            Layout.topMargin: row.index > 0 ? 0 : Theme.space2
+            Layout.bottomMargin: Theme.space2
             spacing: Theme.space3
             Icon { name: row.modelData.iconName; size: 16; color: Theme.mutedForeground; Layout.preferredWidth: 16 }
             Text {

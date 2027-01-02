@@ -21,6 +21,8 @@ jobs:
       - uses: jurplel/install-qt-action@v4
         with:
           version: '6.8.*'
+          # HX-UI-Qt 0.25 compiles its effect shaders with qsb at build time
+          modules: qtshadertools
           cache: true
 
       - name: Configure
