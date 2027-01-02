@@ -9,7 +9,7 @@ import HxMiteMite.App
 SettingsSection {
     id: group
     title: "快捷键"
-    subtitle: "菜单, 命令面板和按键用的是同一份动作表; 改完立即生效"
+    description: "菜单, 命令面板和按键用的是同一份动作表; 改完立即生效"
     iconName: "keyboard"
     order: 60
 
@@ -60,7 +60,7 @@ SettingsSection {
     }
     onVisibleChanged: if (!visible) { recording = ""; pending = null; }
 
-    Card {
+    SettingsGroup {
         SettingRow {
             title: "搜索动作"
             text: group.customizedCount ? "已改过 " + group.customizedCount + " 个动作的快捷键" : "全部是默认快捷键"
@@ -77,7 +77,7 @@ SettingsSection {
 
     Repeater {
         model: group.groupNames
-        Card {
+        SettingsGroup {
             id: card
             required property string modelData
             title: modelData
@@ -111,12 +111,18 @@ SettingsSection {
         required property int index
         readonly property bool isRecording: group.recording === modelData.id
         readonly property bool isPending: group.pending !== null && group.pending.id === modelData.id
+        // what the settings page's search matches (SettingsGroup filters rows by title / keywords)
+        readonly property string title: modelData.title
+        readonly property string keywords: modelData.group + " " + modelData.id + " " + modelData.keys.join(" ")
         Layout.fillWidth: true
         spacing: Theme.space2
 
-        Rectangle { visible: row.index > 0; Layout.fillWidth: true; implicitHeight: 1; color: Theme.border }
+        // the inset list's hairline (SettingsGroup draws it only for SettingRows)
+        Rectangle { visible: row.index > 0; Layout.fillWidth: true; implicitHeight: Theme.hairline; color: Theme.divider }
         RowLayout {
             Layout.fillWidth: true
+            Layout.topMargin: row.index > 0 ? 0 : Theme.space2
+            Layout.bottomMargin: Theme.space2
             spacing: Theme.space3
             Icon { name: row.modelData.iconName; size: 16; color: Theme.mutedForeground; Layout.preferredWidth: 16 }
             Text {

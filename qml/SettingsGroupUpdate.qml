@@ -9,7 +9,7 @@ import HxMiteMite.App
 SettingsSection {
     id: group
     title: "更新"
-    subtitle: "检查新版本, 看每个版本改了什么"
+    description: "检查新版本, 看每个版本改了什么"
     iconName: "download"
     order: 90
 
@@ -21,13 +21,15 @@ SettingsSection {
         { text: "每周", hours: 168 }
     ]
 
-    Card {
+    SettingsGroup {
         title: "版本"
+        visible: true // UpdateStatus is not a SettingRow: always shown with its section
         UpdateStatus {
             updater: Updater // its currentVersion is MITEMITE_VERSION (main.cpp)
         }
         Text {
             Layout.fillWidth: true
+            Layout.bottomMargin: Theme.space3
             text: "提交 " + MiteMiteBuild.commit + " · 构建于 " + MiteMiteBuild.date
                   + (group.installable ? "" : " · 开发构建 (不是安装的 AppImage), 只能看更新日志")
             color: Theme.textFaint
@@ -35,9 +37,9 @@ SettingsSection {
             wrapMode: Text.Wrap
         }
     }
-    Card {
+    SettingsGroup {
         title: "自动更新"
-        subtitle: group.installable ? "新版下载并校验后在顶部提示, 重启由你决定; 旧版本保留 3 个, 视频和设置不受影响"
+        description: group.installable ? "新版下载并校验后在顶部提示, 重启由你决定; 旧版本保留 3 个, 视频和设置不受影响"
                                     : "开发构建不会被替换; 用安装的 AppImage 打开时这些设置才生效"
         SettingRow {
             title: "启动后自动检查"
@@ -49,7 +51,6 @@ SettingsSection {
             }
         }
         SettingRow {
-            divider: true
             title: "检查频率"
             SegmentedControl {
                 size: "sm"
@@ -60,7 +61,6 @@ SettingsSection {
             }
         }
         SettingRow {
-            divider: true
             title: "自动下载"
             text: "发现新版就下载并校验, 下次启动生效; 不会自己重启"
             ToggleSwitch {
@@ -70,20 +70,23 @@ SettingsSection {
             }
         }
     }
-    Card {
+    SettingsGroup {
         title: group.tab === 0 ? "更新日志" : "版本对比"
-        subtitle: group.tab === 0 ? "每个版本的改动, 最新的在上面"
+        description: group.tab === 0 ? "每个版本的改动, 最新的在上面"
                                   : "两个版本之间的全部改动, 按类型合并; 默认从当前版本到最新"
-        actions: [
+        SettingRow {
+            title: "显示"
+            property string keywords: "更新日志 版本对比 changelog"
             SegmentedControl {
                 size: "sm"
                 model: [{ text: "更新日志", icon: "file-text" }, { text: "版本对比", icon: "list" }]
                 currentIndex: group.tab
                 onActivated: i => group.tab = i
             }
-        ]
+        }
         Loader {
             Layout.fillWidth: true
+            Layout.margins: Theme.space3
             active: group.visible // the notes are fetched when this page is first shown, not at every start
             sourceComponent: group.tab === 0 ? notesView : compareView
         }

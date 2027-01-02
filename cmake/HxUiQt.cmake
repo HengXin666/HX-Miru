@@ -22,6 +22,6 @@ endif()
 include(FetchContent)
 FetchContent_Declare(HxUiQt
     GIT_REPOSITORY ${HXUI_GIT}
-    GIT_TAG        v0.24.0
+    GIT_TAG        v0.25.0
     GIT_SHALLOW    TRUE)
 FetchContent_MakeAvailable(HxUiQt)

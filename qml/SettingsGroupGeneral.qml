@@ -8,7 +8,7 @@ import HxMiteMite.App
 SettingsSection {
     id: group
     title: "通用"
-    subtitle: "打开 HX-MiteMite 时先看到什么"
+    description: "打开 HX-MiteMite 时先看到什么"
     iconName: "settings"
     order: 10
 
@@ -18,7 +18,7 @@ SettingsSection {
         { key: "anime", text: "番剧", icon: "library" }
     ]
 
-    Card {
+    SettingsGroup {
         title: "主页"
         SettingRow {
             title: "启动和返回主页时打开"
@@ -32,7 +32,6 @@ SettingsSection {
             }
         }
         SettingRow {
-            divider: true
             title: "文件夹浏览打开"
             text: App.homeFolder || "上次打开的文件夹"
             Button {
@@ -50,12 +49,11 @@ SettingsSection {
             }
         }
         SettingRow {
-            divider: true
             title: "从播放页返回"
             text: "回到视频所在的文件夹; 从番剧或最近播放点开的, 回到那里"
         }
     }
-    Card {
+    SettingsGroup {
         title: "外观"
         SettingRow {
             title: "主题"

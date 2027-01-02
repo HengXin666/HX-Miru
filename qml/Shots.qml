@@ -162,7 +162,7 @@ QtObject {
             break;
         case "palette":
             win.openFolder(data + "/photos");
-            after(500, () => { win.commandPalette.show(); win.commandPalette.field.text = "全"; });
+            after(500, () => { win.actionPalette.show("全"); });
             break;
         case "settings-keys":
             win.openSettings("快捷键");
@@ -261,8 +261,7 @@ QtObject {
         } else if (view === "player-menu") {
             p.showMenu(p.width * 0.42, p.height * 0.18);
         } else if (view === "player-palette") {
-            win.commandPalette.show();
-            win.commandPalette.field.text = "章";
+            win.actionPalette.show("章");
         } else if (view === "player-compare" || view === "player-zoom-compare") {
             // unzoomed, a 1080p film in this window is not scaled up: the line shows why nothing differs. Zoomed
             // 4x on the lower left, Anime4K runs on the visible part and the halves differ
@@ -281,7 +280,7 @@ QtObject {
     }
     function finish(s) {
         win.shotUpdater = null;
-        win.commandPalette.close();
+        win.actionPalette.close();
         if (s.view === "settings-keys")
             Actions.resetAll();
         if (s.view.startsWith("settings"))

@@ -110,7 +110,7 @@ packaging/update.sh rollback             # 回到上一版
 
 `install-appimage.sh` 经 `packaging/default-apps.sh` 设默认程序: 每个类型连同它的别名一起写进 `~/.config/mimeapps.list` (KDE 双击按规范类型排名, 别名键留着别的程序就可能被抢走), 原值记在 `~/.config/hx-mitemite/default-apps.before` (旧名 HX-Miru 留下的 `~/.config/hx-miru/default-apps.before` 和指向 hx-miru.desktop 的键会一并接管); 撤销用 `packaging/default-apps.sh restore ~/.local/share/applications/hx-mitemite.desktop` (或 `install-appimage.sh --restore-default-apps`). Krita, GIMP, Photoshop 的工程文件仍归各自的编辑器
 
-依赖: Qt 6.8+, libmpv, libvips, ffmpeg (视频缩略图); 界面组件来自 HX-UI-Qt (CMake 按 tag 拉取)
+依赖: Qt 6.8+ (含 Qt Shader Tools), libmpv, libvips, ffmpeg (视频缩略图); 界面组件来自 HX-UI-Qt (CMake 按 tag 拉取)
 
 ## 用法
 
@@ -158,7 +158,7 @@ packaging/update.sh rollback             # 回到上一版
 | Esc | 关闭弹出菜单 / 退出全屏 / 返回 |
 | 右键 / Menu | 右键菜单: 打开文件, A-B 循环, 书签, 音轨 (加载外挂音轨), 字幕 (加载字幕, 字幕调节: 延迟 / 字号 / 位置 / 复位), 倍速, 章节与片头 (上一章, 下一章, 跳过, 标记片头片尾), 画面 (画质增强, 补帧, 缩放, 对比), 截图, 全屏, 属性信息 (I) |
 
-任何页面 `Ctrl+Shift+P` 或 `Ctrl+K` 打开命令面板, 搜索并执行当前页面能用的动作; 上面所有快捷键都可在 设置 → 快捷键 改绑 (冲突会提示, 可恢复默认), 存在 `~/.config/hx-mitemite/keys.ini`. 新功能怎么接入见 `docs/actions.md`
+任何页面 `Ctrl+K` 或 `Ctrl+Shift+P` 打开命令面板, 搜索并执行当前页面能用的动作; 上面所有快捷键都可在 设置 → 快捷键 改绑 (冲突会提示, 可恢复默认), 存在 `~/.config/hx-mitemite/keys.ini`. 新功能怎么接入见 `docs/actions.md`
 
 外挂字幕与音轨: 同目录或 Subs / 字幕 / SC / TC 子目录里名字相同或集数相同的字幕和 .mka 随视频加载, `.sc` / `.tc` / `.chs` / `.cht` / `.jp` / `[简日]` 显示成 简体 / 繁体 / 日文 / 简日双语, 简体排最前; 字幕或音轨文件拖进窗口即加载. 按番剧记住: 一集里换过的音轨语言, 字幕轨, 字幕延迟, 音量, 倍速, 同一文件夹的下一集自动套用 (设置 → 字幕与音轨 可关). 细节见 `docs/subtitles.md`
 

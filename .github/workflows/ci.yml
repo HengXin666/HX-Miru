@@ -21,6 +21,8 @@ jobs:
       - uses: jurplel/install-qt-action@v4
         with:
           version: '6.8.*'
+          # HX-UI-Qt 0.25 compiles its effect shaders with qsb at build time
+          modules: qtshadertools
           cache: true
 
       - name: Configure
@@ -35,6 +37,21 @@ jobs:
         run: ctest --test-dir build --output-on-failure
         env:
           QT_QPA_PLATFORM: offscreen
+
+      # every view in dark and light, offscreen, as an artifact: the before / after pictures of a UI change
+      - name: Screenshots (offscreen, dark and light)
+        run: |
+          scripts/shot-data.sh "${RUNNER_TEMP}/shot-data"
+          build/src/ui/hx-mitemite --screenshot-all --screenshot-dir shots --shot-data "${RUNNER_TEMP}/shot-data"
+        env:
+          QT_QPA_PLATFORM: offscreen
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: shots/
+          if-no-files-found: ignore
 
       - name: update.sh with the pinned HX-UI-Qt installer
         run: packaging/tests/update-test.sh build/_deps/hxuiqt-src/packaging/hx-appimage-install.sh

@@ -8,7 +8,7 @@ import HxMiteMite.App
 SettingsSection {
     id: group
     title: "隐私"
-    subtitle: "最近播放记下了什么, 以及怎么清掉; 只删记录, 不删视频"
+    description: "最近播放记下了什么, 以及怎么清掉; 只删记录, 不删视频"
     iconName: "shield"
     order: 50
 
@@ -37,7 +37,7 @@ SettingsSection {
     RecentShelf { id: shelf }
     onVisibleChanged: if (visible) shelf.refresh()
 
-    Card {
+    SettingsGroup {
         title: "播放历史"
         SettingRow {
             title: "记录播放历史"
@@ -45,7 +45,7 @@ SettingsSection {
             ToggleSwitch { checked: App.recordHistory; onToggled: App.recordHistory = checked }
         }
     }
-    Card {
+    SettingsGroup {
         title: "清除"
         SettingRow {
             title: "同时清除续播位置"
@@ -53,13 +53,11 @@ SettingsSection {
             CheckBox { checked: group.alsoResume; onToggled: group.alsoResume = checked }
         }
         SettingRow {
-            divider: true
             title: "同时清除缩略图缓存"
             text: "最近播放里这些视频的封面缩略图, 下次用到时重新生成; 悬停帧预览只在内存里, 关掉程序就没了"
             CheckBox { checked: group.alsoThumbnails; onToggled: group.alsoThumbnails = checked }
         }
         SettingRow {
-            divider: true
             title: "清空播放历史"
             text: group.historyCount ? "最近播放里有 " + group.historyCount + " 条记录" : "最近播放是空的"
             Button {
