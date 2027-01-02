@@ -355,10 +355,10 @@ private slots:
         mpv_handle *h = core.handle().get();
         mpv_set_property_string(h, "deband", "no");
         core.setEnhanceScreen(k4k);
-        core.setEnhance(Preset::Live);
-        QCOMPARE(prop(h, "deband"), QByteArray("yes"));
+        core.setEnhance(Preset::Live); // set without waiting for mpv: the value lands shortly after
+        QTRY_COMPARE_WITH_TIMEOUT(prop(h, "deband"), QByteArray("yes"), 2000);
         core.setEnhance(Preset::Off);
-        QCOMPARE(prop(h, "deband"), QByteArray("no"));
+        QTRY_COMPARE_WITH_TIMEOUT(prop(h, "deband"), QByteArray("no"), 2000);
         QCOMPARE(prop(h, "glsl-shaders"), QByteArray(""));
         QCOMPARE(core.enhanceInfo(), QStringLiteral("原画"));
     }

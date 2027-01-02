@@ -6,7 +6,8 @@
     LD_LIBRARY_PATH=$R/lib timeout 10 nice -n 19 python3 bench/open_bench.py --usr $R --file a.mkv --enhance anime
 
 --apply 选着色器什么时候设:
-  late   播放器 (修复前) 的做法: 等 video-out-params 有了片源尺寸再设 glsl-shaders
+  late   播放器 (修复前) 的做法: 等 video-out-params 有了片源尺寸再同步设 glsl-shaders
+  async  同 late, 但用 mpv_set_property_async, 设的线程不等 mpv
   early  loadfile 之前就设好
   after  先画出第一帧原画, 再设 glsl-shaders
 --gl-cache DIR 把 NVIDIA 驱动的着色器磁盘缓存指到 DIR (空目录 = 冷), --mpv-cache DIR 设 mpv 的 gpu-shader-cache-dir.
@@ -105,7 +106,7 @@ def main():
     ap.add_argument("--usr", required=True, help="the AppImage's usr directory")
     ap.add_argument("--file", required=True)
     ap.add_argument("--enhance", choices=["off", "anime", "live"], default="anime")
-    ap.add_argument("--apply", choices=["late", "early", "after"], default="late")
+    ap.add_argument("--apply", choices=["late", "async", "early", "after"], default="late")
     ap.add_argument("--size", default="3840x2160", help="the player's pixels (FBO)")
     ap.add_argument("--hwdec", default="auto-safe")
     ap.add_argument("--seek", type=float, default=0, help="exact seek on file-loaded, as the player's resume does")
@@ -144,6 +145,7 @@ def main():
         getattr(m, f).restype = C.c_int
     m.mpv_set_option_string.argtypes = [C.c_void_p, C.c_char_p, C.c_char_p]
     m.mpv_set_property_string.argtypes = [C.c_void_p, C.c_char_p, C.c_char_p]
+    m.mpv_set_property_async.argtypes = [C.c_void_p, C.c_uint64, C.c_char_p, C.c_int, C.c_void_p]
     m.mpv_initialize.argtypes = [C.c_void_p]
     m.mpv_command.argtypes = [C.c_void_p, C.POINTER(C.c_char_p)]
     m.mpv_observe_property.argtypes = [C.c_void_p, C.c_uint64, C.c_char_p, C.c_int]
@@ -185,7 +187,12 @@ def main():
     shaders = ":".join(os.path.join(a.usr, "share/hx-mitemite/shaders", s) for s in CHAINS.get(a.enhance, []))
 
     def set_shaders():
-        if shaders:
+        if not shaders:
+            return
+        if a.apply == "async":
+            value = C.c_char_p(shaders.encode())
+            m.mpv_set_property_async(hnd, 7, b"glsl-shaders", MPV_FORMAT_STRING, C.cast(C.pointer(value), C.c_void_p))
+        else:
             m.mpv_set_property_string(hnd, b"glsl-shaders", shaders.encode())
 
     m.mpv_observe_property(hnd, 1, b"video-out-params/dw", MPV_FORMAT_INT64)
@@ -200,7 +207,13 @@ def main():
     renders = []  # (ms since loadfile, duration ms, shaders set then)
     shaders_set = a.apply == "early" or not shaders
     frames = 0
+    gap = 0.0  # the longest the loop (the thread that sets options and renders) was held up after the first frame
+    last = time.monotonic()
     while time.monotonic() - t_proc < a.budget and frames < a.frames:
+        now = time.monotonic()
+        if frames:
+            gap = max(gap, now - last)
+        last = now
         while True:
             ev = m.mpv_wait_event(hnd, 0).contents
             if ev.event_id == 0:
@@ -220,7 +233,7 @@ def main():
                 p = C.cast(ev.data, C.POINTER(MpvEventProperty)).contents
                 if p.format == MPV_FORMAT_INT64 and C.cast(p.data, C.POINTER(C.c_int64)).contents.value > 0:
                     marks.setdefault("video_out_params", ms(now))
-                    if a.apply == "late" and not shaders_set:
+                    if a.apply in ("late", "async") and not shaders_set:
                         set_shaders()
                         shaders_set = True
                         marks["shaders_set"] = ms(time.monotonic())
@@ -248,7 +261,8 @@ def main():
            "gl_cache": os.environ.get("__GL_SHADER_DISK_CACHE_PATH", "default"), "mpv_cache": a.mpv_cache or "default",
            "seek": a.seek, "setup_ms": {"egl": round((t_egl - t_proc) * 1000, 1), "mpv_init": round((t_mpv - t_egl) * 1000, 1),
                                         "render_ctx": round((t_render_ctx - t_mpv) * 1000, 1)},
-           **marks, "renders": renders[:8], "slowest_render": max((r[1] for r in renders), default=None), "frames": frames}
+           **marks, "renders": renders[:8], "slowest_render": max((r[1] for r in renders), default=None),
+           "longest_stall": round(gap * 1000, 1), "frames": frames}
     print(json.dumps(row, ensure_ascii=False), flush=True)
     m.mpv_render_context_free(rctx)
     os._exit(0)

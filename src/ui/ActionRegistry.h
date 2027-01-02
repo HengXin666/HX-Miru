@@ -19,11 +19,16 @@ class ActionRegistry : public QObject
     Q_OBJECT
     QML_NAMED_ELEMENT(Actions)
     QML_SINGLETON
-    // properties rather than calls, so a binding on them follows every registration and rebinding
+    // properties rather than calls, so a binding on them follows every registration and rebinding. Registrations
+    // are told once the event loop runs again: the ~50 AppActions register while the window is created, and a
+    // notification each made every binding on these (each Shortcut, 设置 → 快捷键's rows) run ~50 times (#81)
     // [{id, title, group, iconName, keys, defaults, customized, enabled, checkable, checked}], by group
     Q_PROPERTY(QVariantList entries READ list NOTIFY changed)
-    // id -> the keys in force; what each AppAction's Shortcut binds to
+    // id -> the keys in force
     Q_PROPERTY(QVariantMap keymap READ keymap NOTIFY changed)
+    // id -> the keys the user rebound it to (an empty list: unbound); what each AppAction's Shortcut binds to, over
+    // its defaultKeys. Changes only when the user rebinds, never when an action registers
+    Q_PROPERTY(QVariantMap overrides READ overrides NOTIFY overridesChanged)
 
 public:
     // file: the ini that keeps the rebound keys; empty: nothing persists
@@ -36,6 +41,7 @@ public:
     Q_INVOKABLE void add(QObject *action);
     QVariantList list() const;
     QVariantMap keymap() const;
+    QVariantMap overrides() const;
     // runs the action when it is enabled; false when it is unknown or disabled
     Q_INVOKABLE bool trigger(const QString &id);
     Q_INVOKABLE QObject *action(const QString &id) const;
@@ -58,6 +64,7 @@ public:
 
 signals:
     void changed();
+    void overridesChanged();
 
 private:
     struct Entry
@@ -69,10 +76,12 @@ private:
     };
     const Entry *find(const QString &id) const;
     void save();
+    void changedLater(); // one changed() for everything registered before the event loop runs again
 
     QList<Entry> m_entries;
     QHash<QString, QStringList> m_overrides;
     QString m_file;
+    bool m_changedQueued = false;
 };
 
 } // namespace mitemite

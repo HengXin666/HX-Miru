@@ -11,6 +11,7 @@
 #include <mpv/client.h>
 
 #include <algorithm>
+#include <iterator>
 #include <clocale>
 #include <cmath>
 #include <vector>
@@ -264,6 +265,12 @@ void MpvCore::handleEvent(const mpv_event *ev)
     case MPV_EVENT_PROPERTY_CHANGE: {
         const auto *p = static_cast<const mpv_event_property *>(ev->data);
         handleProperty(ev->reply_userdata, p->format == MPV_FORMAT_NONE ? nullptr : p->data);
+        break;
+    }
+    case MPV_EVENT_SET_PROPERTY_REPLY: {
+        const quint64 index = ev->reply_userdata - kEnhanceReply;
+        if (ev->error < 0 && ev->reply_userdata >= kEnhanceReply && index < std::size(enhance::kManaged))
+            qWarning("mpv: cannot set %s: %s", enhance::kManaged[index], mpv_error_string(ev->error));
         break;
     }
     case MPV_EVENT_START_FILE:

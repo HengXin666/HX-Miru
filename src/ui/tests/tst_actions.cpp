@@ -69,6 +69,35 @@ private slots:
         QCOMPARE(l.last().toMap().value("id").toString(), QStringLiteral("window.fullscreen"));
     }
 
+    // The window registers ~50 actions while it is built: the bindings on entries and keymap hear of them once,
+    // after the event loop runs again, and registering rebinds nothing, so no Shortcut re-reads its keys (#81)
+    void registrationsNotifyOnce()
+    {
+        ActionRegistry r(file());
+        QSignalSpy changed(&r, &ActionRegistry::changed);
+        QSignalSpy rebound(&r, &ActionRegistry::overridesChanged);
+        auto acts = sample();
+        for (auto &a : acts)
+            r.add(a.get());
+        QCOMPARE(r.list().size(), 4); // the table itself is current at once
+        QCOMPARE(changed.count(), 0);
+        QTRY_COMPARE(changed.count(), 1);
+        QCoreApplication::processEvents();
+        QCOMPARE(changed.count(), 1);
+        QCOMPARE(rebound.count(), 0);
+        QVERIFY(r.overrides().isEmpty());
+
+        r.setKeys("player.mute", {"k"});
+        QCOMPARE(rebound.count(), 1);
+        QCOMPARE(changed.count(), 2); // rebinding is told at once
+        QCOMPARE(r.overrides().value("player.mute").toStringList(), QStringList{"K"});
+        r.setKeys("window.fullscreen", {});
+        QVERIFY(r.overrides().contains("window.fullscreen")); // unbound on purpose stays an empty override
+        r.reset("player.mute");
+        QCOMPARE(rebound.count(), 3);
+        QVERIFY(!r.overrides().contains("player.mute"));
+    }
+
     void rebindSurvivesRestart()
     {
         {

@@ -264,6 +264,7 @@ private slots:
 
         const mitemite::video::ZoomPan zoomed{1, 0, 0}; // 200% at the centre
         core.setView(zoomed);
+        QTRY_VERIFY_WITH_TIMEOUT(!shaders(core).isEmpty(), 2000); // set without waiting for mpv
         QStringList chain = shaders(core);
         QVERIFY2(QFileInfo(chain.first()).fileName().startsWith("crop-"), qPrintable(chain.join(' ')));
         QVERIFY(QFile::exists(chain.first()));
