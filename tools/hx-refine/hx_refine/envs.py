@@ -1,10 +1,15 @@
 """Runtime envs a backend needs beyond hx-refine itself, installed with uv from pinned wheels (no source builds)
 
+rife: the player's RIFE (librife.so, ncnn Vulkan, and its models) copied out of the installed HX-MiteMite AppImage
+into $XDG_DATA_HOME/hx-refine/rife; runs under the system python's vapoursynth.
 gpu: torch + nvidia-vfx (RTX VSR) + TensorRT, for vsr and span, in $XDG_DATA_HOME/hx-refine/gpu-venv. uv hardlinks
 from its cache, so a machine that already has these wheels spends no extra disk"""
 
+import os
 import shutil
 import subprocess
+import tempfile
+from pathlib import Path
 
 from . import paths
 
@@ -29,7 +34,37 @@ def venv(name: str):
     return paths.data_dir() / f"{name}-venv"
 
 
+def rife_dir() -> Path:
+    return paths.data_dir() / "rife"
+
+
+def appimage() -> Path:
+    apps = Path(os.environ.get("APPS_DIR") or Path.home() / "Apps")
+    return apps / "HX-MiteMite.AppImage"
+
+
+def install_rife(log=print) -> Path:
+    img = appimage()
+    if not img.is_file():
+        raise EnvError(f"rife: {img} not found; install HX-MiteMite first (packaging/update.sh)")
+    dest = rife_dir()
+    with tempfile.TemporaryDirectory(dir=paths.ensure(paths.data_dir())) as d:
+        for pat in ("usr/lib/vapoursynth/librife.so", "usr/share/hx-mitemite/vs/models/*"):
+            r = subprocess.run([str(img), "--appimage-extract", pat], cwd=d, capture_output=True, check=False)
+            if r.returncode != 0:
+                raise EnvError(f"rife: extracting {pat} from {img} failed")
+        root = Path(d) / "squashfs-root" / "usr"
+        shutil.rmtree(dest, ignore_errors=True)
+        dest.mkdir(parents=True)
+        shutil.move(str(root / "lib/vapoursynth/librife.so"), dest / "librife.so")
+        shutil.move(str(root / "share/hx-mitemite/vs/models"), dest / "models")
+    log(f"rife: {dest}")
+    return dest
+
+
 def install(name: str, log=print):
+    if name == "rife":
+        return install_rife(log)
     reqs = ENVS.get(name)
     if reqs is None:
         raise EnvError(f"unknown env {name}; known: {', '.join(ENVS)}")

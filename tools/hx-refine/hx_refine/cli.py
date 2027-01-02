@@ -64,6 +64,29 @@ def cmd_cancel(a, q):
     q.update(a.id, state="cancelled")
 
 
+def cmd_still(a, q):
+    """A paused frame through ID4.6 to a PNG (about 20 s at 1440p); prints the path"""
+    from .backends import comfy
+
+    b = backends.get("id46")
+    b.check({"height": str(a.height)})
+    s = b.settings({"height": str(a.height)})
+    src = Path(a.file).resolve()
+    out = Path(a.output) if a.output else paths.cache_dir() / "stills" / f"{src.stem}_{a.timestamp}_{a.height}p.png"
+    secs = comfy.still(
+        str(src),
+        a.timestamp,
+        out,
+        a.height,
+        s["api"],
+        s["workflow"],
+        s["restore_cond"],
+        s.get("comfyui"),
+        s.get("comfy_python"),
+    )
+    _print({"path": str(out), "seconds": round(secs, 1)}, a.json)
+
+
 def cmd_backends(a, q):
     if a.json:
         print(runner.dumps([b.describe() for b in backends.registry().values()]))
@@ -124,6 +147,13 @@ def main(argv=None) -> int:
     c = sub.add_parser("cancel")
     c.add_argument("id", type=int)
     c.set_defaults(fn=cmd_cancel)
+    st = sub.add_parser("still", help="refine one paused frame with ID4.6 to a PNG")
+    st.add_argument("file")
+    st.add_argument("timestamp", help="seconds or hh:mm:ss.ms")
+    st.add_argument("--height", type=int, default=1440)
+    st.add_argument("-o", "--output")
+    st.add_argument("--json", action="store_true")
+    st.set_defaults(fn=cmd_still)
     bk = sub.add_parser("backends", help="what can run here; --json for the toolbox page")
     bk.add_argument("--json", action="store_true")
     bk.set_defaults(fn=cmd_backends)

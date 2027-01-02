@@ -7,6 +7,7 @@ tools/hx-refine/install.sh                       # 装进 $XDG_DATA_HOME/hx-refi
 hx-refine enqueue video.mp4 [--backend reference] [--param height=1080] [--json]
 hx-refine run [--wait] [--once] [--ignore-pause] # 干活; 暂停时退出码 75 (--wait 则等条件解除)
 hx-refine status [video.mp4] [--json]            # 播放器轮询这个
+hx-refine still video.mp4 12.5 [--height 1440] [-o out.png]   # 暂停帧 ID4.6 精修成 PNG (约 20 s)
 hx-refine backends [--json] | models | install <backend|model> | cancel <id>
 ```
 
@@ -28,7 +29,8 @@ hx-refine backends [--json] | models | install <backend|model> | cancel <id>
 | `reference` | 可用, CPU | ffmpeg (lanczos 缩放到 `height`) |
 | `vsr` | 可用, NVIDIA RTX | `install vsr` (GPU venv: torch, nvidia-vfx 0.2.1.0, TensorRT); params `height` (1080/1440), `quality` (low..ultra, highbitrate-*, streaming-medium/ultra), `clean` (none, denoise-*, deblur-*: 先做一遍 1x) |
 | `span` | 可用, NVIDIA + TensorRT | `install span` 同一 GPU venv; settings `span_onnx` (2xLiveActionV1_SPAN fp16 ONNX), 引擎按输入尺寸首次生成进 `$XDG_CACHE_HOME/hx-refine/trt` |
-| `id46` | 已接线, 待 s17 实测定工作流 | `install id46-restore-lora`; settings: `comfyui`, `comfy_python`, `workflow` (API 格式图, LoadImage 的输入写 `{{input_image}}`) |
+| `rife60` | 后处理, 任何后端之后 | `install rife60` 从已装的 HX-MiteMite AppImage 取出播放器的 librife.so 与模型; 系统 python 的 vapoursynth; 任务参数 `fps=60` 打开 (NTSC 源到 59.94), 段长和上下文自动对齐, 每段多取 1 帧给插帧 |
+| `id46` | 静帧 (`still`), 也可当视频后端但约 20 s/帧 | `install id46-restore-lora`; settings: `comfyui`, `comfy_python`, `restore_cond` (提示词只编码一次的 .pt); 图用自带 `workflows/id46_restore.json`, 参考图取 32 的倍数且保持原片比例 (720p/1080p 为 1536x864), 否则画面被拉伸 |
 | `seedvr2` | 已接线, 待 s17 实测定参数 | `install seedvr2-3b`; settings: `seedvr2_python`, `inference_cli` (numz 仓库) |
 
 ```json
