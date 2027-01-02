@@ -4,6 +4,8 @@
 //   --screenshot-all          in dark and light to DIR/<theme>-<NN>-<name>.png, then quit
 //   --shot-data DIR           fixtures for the shots (scripts/shot-data.sh makes them)
 //   --bench-switch DIR        hold → through the images of DIR and print time to first pixels and to sharp
+//   --bench-pages DIR         switch the main pages (看图, 网格, 最近播放, 番剧, 设置) every second over the images of DIR
+//                             and print each switch's frame times (PageBench.h); --bench-rounds N (3)
 //   --bench-open PATH         from a cold thumbnail cache: time to the first image and to every visible thumbnail;
 //                             a video prints the open trace (HX_MITEMITE_TRACE_OPEN, src/core/OpenTrace.h)
 //   --new-window              do not hand the file to a running HX-MiteMite
@@ -17,6 +19,7 @@
 #include "QuitGuard.h"
 #include "ui/LoadBench.h"
 #include "ui/MiteMiteApp.h"
+#include "ui/PageBench.h"
 #include "ui/SingleInstance.h"
 #include "ui/SelfTest.h"
 #include "ui/Shooter.h"
@@ -48,6 +51,8 @@ struct Cli
     QString shotDir;
     QString benchDir;
     QString loadBench;
+    QString pageBench;
+    int benchRounds = 3;
     int benchSteps = 20;
     int benchIntervalMs = 150;
     bool selfTest = false;
@@ -71,6 +76,10 @@ Cli parseCli(const QGuiApplication &app)
                                    QStringLiteral("dir"));
     const QCommandLineOption loadBench(QStringLiteral("bench-open"), QStringLiteral("cold-load benchmark of a file or dir"),
                                        QStringLiteral("path"));
+    const QCommandLineOption pageBench(QStringLiteral("bench-pages"), QStringLiteral("page-switch benchmark over dir"),
+                                       QStringLiteral("dir"));
+    const QCommandLineOption rounds(QStringLiteral("bench-rounds"), QStringLiteral("rounds of page switches"),
+                                    QStringLiteral("n"), QStringLiteral("3"));
     const QCommandLineOption steps(QStringLiteral("bench-steps"), QStringLiteral("steps"), QStringLiteral("n"),
                                    QStringLiteral("20"));
     const QCommandLineOption interval(QStringLiteral("bench-interval"), QStringLiteral("ms per step"),
@@ -78,7 +87,7 @@ Cli parseCli(const QGuiApplication &app)
     const QCommandLineOption selfTest(QStringLiteral("self-test"),
                                       QStringLiteral("check QML, libvips and libmpv on the files and quit"));
     const QCommandLineOption newWindow(QStringLiteral("new-window"), QStringLiteral("start a separate instance"));
-    p.addOptions({theme, shotDir, shotAll, shotData, bench, loadBench, steps, interval, selfTest, newWindow});
+    p.addOptions({theme, shotDir, shotAll, shotData, bench, loadBench, pageBench, rounds, steps, interval, selfTest, newWindow});
     p.addPositionalArgument(QStringLiteral("path"), QStringLiteral("image, video or directory to open"));
     p.process(app);
 
@@ -96,6 +105,10 @@ Cli parseCli(const QGuiApplication &app)
     c.newWindow = p.isSet(newWindow);
     c.files = p.positionalArguments();
     c.loadBench = p.value(loadBench);
+    c.pageBench = p.value(pageBench);
+    c.benchRounds = p.value(rounds).toInt();
+    if (!c.pageBench.isEmpty())
+        c.start.path = QDir(c.pageBench).absolutePath();
     if (!c.benchDir.isEmpty())
         c.start.path = QDir(c.benchDir).absolutePath();
     if (!c.loadBench.isEmpty())
@@ -152,7 +165,8 @@ int main(int argc, char *argv[])
 
     const Cli cli = parseCli(app);
     // tools (shots, benches, self-test) run on their own; a normal launch joins the running instance
-    const bool tool = cli.start.shooting || !cli.benchDir.isEmpty() || !cli.loadBench.isEmpty() || cli.selfTest;
+    const bool tool = cli.start.shooting || !cli.benchDir.isEmpty() || !cli.loadBench.isEmpty() || !cli.pageBench.isEmpty()
+        || cli.selfTest;
     mitemite::SingleInstance single(mitemite::SingleInstance::defaultSocketPath());
     if (!tool && !cli.newWindow && single.handOff(cli.start.path, qEnvironmentVariable("XDG_ACTIVATION_TOKEN")))
         return 0;
@@ -168,6 +182,8 @@ int main(int argc, char *argv[])
         qputenv("HXUI_REDUCED_MOTION", "1"); // each shot is the end state
     } else if (!cli.benchDir.isEmpty()) {
         isolateState(QStringLiteral("bench"));
+    } else if (!cli.pageBench.isEmpty()) {
+        isolateState(QStringLiteral("page-bench"));
     } else if (!cli.loadBench.isEmpty()) {
         isolateState(QStringLiteral("load-bench")); // a fresh cache each run unless MITEMITE_KEEP_CACHE
         if (qEnvironmentVariableIsEmpty("MITEMITE_KEEP_CACHE"))
@@ -231,6 +247,10 @@ int main(int argc, char *argv[])
     } else if (!cli.benchDir.isEmpty()) {
         auto *bench = new mitemite::SwitchBench(window, cli.benchSteps, cli.benchIntervalMs, &app);
         QObject::connect(bench, &mitemite::SwitchBench::finished, &app, [] { QCoreApplication::exit(0); });
+        bench->start();
+    } else if (!cli.pageBench.isEmpty()) {
+        auto *bench = new mitemite::PageBench(window, cli.start.path, cli.benchRounds, &app);
+        QObject::connect(bench, &mitemite::PageBench::finished, &app, [] { QCoreApplication::exit(0); });
         bench->start();
     } else if (!cli.loadBench.isEmpty()) {
         auto *bench = new mitemite::LoadBench(window, cli.start.path, sinceStart, &app);

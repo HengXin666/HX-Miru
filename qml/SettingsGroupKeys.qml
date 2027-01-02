@@ -30,6 +30,13 @@ SettingsSection {
         return out;
     }
     readonly property int customizedCount: rows.filter(r => r.customized).length
+    // keys the window owns (AppWindow), shown read-only: they cannot be rebound or given to an action
+    readonly property var windowKeys: [{ id: "window.commandPaletteK", title: "命令面板", group: "窗口", iconName: "search",
+                                         keys: ["Ctrl+K"], defaults: ["Ctrl+K"], customized: false }]
+    function matches(r) {
+        const q = query.trim().toLowerCase();
+        return !q || (r.title + " " + r.group + " " + r.keys.join(" ")).toLowerCase().includes(q);
+    }
 
     function titleOf(id) {
         const r = rows.find(x => x.id === id);
@@ -42,6 +49,10 @@ SettingsSection {
         recording = "";
         if (Actions.keys(id).includes(key))
             return;
+        if (windowKeys.some(w => w.keys.includes(key))) { // the window takes it before any action would
+            pending = { id: id, key: key, others: [], windowOwned: true };
+            return;
+        }
         const others = Actions.conflicts(id, key);
         if (others.length)
             pending = { id: id, key: key, others: others };
@@ -75,15 +86,42 @@ SettingsSection {
         }
     }
 
-    Repeater {
-        model: group.groupNames
-        SettingsGroup {
-            id: card
-            required property string modelData
-            title: modelData
+    // the window's own keys, not in the action table: AppWindow's Ctrl+K opens the command palette on every page
+    SettingsGroup {
+        title: "窗口自带"
+        visible: group.windowKeys.some(r => group.matches(r))
+        Repeater {
+            model: group.windowKeys.filter(r => group.matches(r))
+            KeyRow { fixed: true }
+        }
+    }
+
+    // every registered action (about 80 rows): built after the page has arrived (HxUi Staged), so 设置 shows at
+    // once and the list fills in; at once in shots. filter(): the page's search reaches the rows inside
+    Staged {
+        id: actionList
+        stage: 1
+        function filter(query) { return item ? item.filter(query) : 0; }
+        ColumnLayout {
+            spacing: Theme.space5
+            function filter(query) {
+                let n = 0;
+                for (let i = 0; i < children.length; ++i)
+                    if (typeof children[i].filter === "function")
+                        n += children[i].filter(query);
+                return n;
+            }
             Repeater {
-                model: group.shown.filter(r => r.group === card.modelData)
-                KeyRow {}
+                model: group.groupNames
+                SettingsGroup {
+                    id: card
+                    required property string modelData
+                    title: modelData
+                    Repeater {
+                        model: group.shown.filter(r => r.group === card.modelData)
+                        KeyRow {}
+                    }
+                }
             }
         }
     }
@@ -109,8 +147,10 @@ SettingsSection {
         id: row
         required property var modelData
         required property int index
+        property bool fixed: false // a window-owned key: shown, not editable
         readonly property bool isRecording: group.recording === modelData.id
         readonly property bool isPending: group.pending !== null && group.pending.id === modelData.id
+        readonly property bool windowOwned: isPending && group.pending.windowOwned === true
         // what the settings page's search matches (SettingsGroup filters rows by title / keywords)
         readonly property string title: modelData.title
         readonly property string keywords: modelData.group + " " + modelData.id + " " + modelData.keys.join(" ")
@@ -133,6 +173,7 @@ SettingsSection {
                 elide: Text.ElideRight
             }
             Badge { visible: row.modelData.customized; text: "已改"; tone: "brand" }
+            Badge { visible: row.fixed; text: "窗口自带" }
             Text {
                 visible: !row.modelData.keys.length && !row.isRecording
                 text: "未绑定"
@@ -144,7 +185,7 @@ SettingsSection {
                 Tag {
                     required property string modelData
                     text: Actions.keyText(modelData)
-                    removable: true
+                    removable: !row.fixed
                     onRemoved: group.removeKey(row.modelData.id, modelData)
                 }
             }
@@ -176,6 +217,7 @@ SettingsSection {
                 onVisibleChanged: if (visible) catcher.forceActiveFocus()
             }
             IconButton {
+                visible: !row.fixed
                 iconName: "plus"
                 tip: "添加快捷键"
                 active: row.isRecording
@@ -184,6 +226,7 @@ SettingsSection {
             IconButton {
                 iconName: "rotate-ccw"
                 tip: "恢复默认" + (row.modelData.defaults.length ? " (" + row.modelData.defaults.map(k => Actions.keyText(k)).join(", ") + ")" : "")
+                visible: !row.fixed
                 opacity: row.modelData.customized ? 1 : 0
                 enabled: row.modelData.customized
                 onClicked: Actions.reset(row.modelData.id)
@@ -198,13 +241,14 @@ SettingsSection {
             Icon { name: "triangle-alert"; size: 14; color: Theme.warning }
             Text {
                 Layout.fillWidth: true
-                text: row.isPending ? "「" + Actions.keyText(group.pending.key) + "」已经给了「" + group.pending.others.map(o => group.titleOf(o)).join("」「") + "」" : ""
+                text: !row.isPending ? "" : row.windowOwned ? "「" + Actions.keyText(group.pending.key) + "」是窗口自带的命令面板键, 不能给动作"
+                    : "「" + Actions.keyText(group.pending.key) + "」已经给了「" + group.pending.others.map(o => group.titleOf(o)).join("」「") + "」"
                 color: Theme.warning
                 font.pixelSize: Theme.fontSmall
                 wrapMode: Text.Wrap
             }
-            Button { size: "sm"; kind: "soft"; text: "改给这里"; onClicked: group.takeOver() }
-            Button { size: "sm"; kind: "ghost"; text: "取消"; onClicked: group.pending = null }
+            Button { visible: !row.windowOwned; size: "sm"; kind: "soft"; text: "改给这里"; onClicked: group.takeOver() }
+            Button { size: "sm"; kind: "ghost"; text: row.windowOwned ? "知道了" : "取消"; onClicked: group.pending = null }
         }
     }
 }

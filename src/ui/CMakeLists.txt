@@ -5,6 +5,8 @@ qt_add_executable(hx-mitemite
     Shooter.cpp Shooter.h
     SwitchBench.cpp SwitchBench.h
     LoadBench.cpp LoadBench.h
+    PageBench.cpp PageBench.h
+    Pages.h
     SingleInstance.cpp SingleInstance.h
 )
 

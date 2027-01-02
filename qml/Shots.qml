@@ -1,4 +1,5 @@
-// Shot script for --screenshot-all: which view each shot shows, over the fixtures in App.shotDataDir
+// Shot script for --screenshot-all: which view each shot shows, over the fixtures in App.shotDataDir. Pages through
+// win.pages (Pages.qml); the PageHost makes them at once while shooting (asynchronous: false, no motion)
 import QtQuick
 import HxUi
 import HxMiteMite.App
@@ -81,16 +82,17 @@ QtObject {
     function prepare(s) {
         Theme.mode = s.theme;
         win.clearToasts();
-        win.viewer.infoShown = false;
+        if (win.pages.viewer)
+            win.pages.viewer.infoShown = false;
         switch (s.view) {
         case "viewer":
         case "viewer-info":
             win.showImage(data + "/photos/03-晚霞.jpg");
-            win.viewer.infoShown = s.view === "viewer-info";
+            win.pages.withPage("viewer", v => v.infoShown = s.view === "viewer-info");
             break;
         case "grid":
             win.openFolder(data + "/photos");
-            after(600, () => { win.grid.grid.select(1, 0); win.grid.grid.select(4, Qt.ControlModifier); win.grid.grid.select(6, Qt.ControlModifier); });
+            after(600, () => { const g = win.pages.grid.grid; g.select(1, 0); g.select(4, Qt.ControlModifier); g.select(6, Qt.ControlModifier); });
             break;
         case "classify":
             win.openFolder(data + "/mixed");
@@ -169,7 +171,7 @@ QtObject {
             // a rebound key and a conflict waiting for an answer, in the shooter's scratch keys.ini
             after(300, () => {
                 Actions.setKeys("player.screenshot", ["S", "Ctrl+Shift+S"]);
-                const g = win.settings.groups.find(x => x.title === "快捷键");
+                const g = win.pages.settings.groups.find(x => x.title === "快捷键");
                 if (g)
                     g.record("player.info", "M");
             });
@@ -190,21 +192,22 @@ QtObject {
         shows.forEach(v => { if (App.fileInfo(v[0]).exists) lib.saveProgress(v[0], v[1] * 3, 3); });
     }
     function actRecent(view) {
-        const g = win.recent.grid;
+        const r = win.pages.recent;
+        const g = r.grid;
         if (view === "recent-hover") {
             g.positionViewAtBeginning();
             win.shotHover = g.mapToItem(null, g.leftMargin + g.cellWidth * 1.5, g.topMargin + g.cellHeight * 0.4);
         } else if (view === "recent-select") {
-            win.recent.selecting = true;
+            r.selecting = true;
             g.setSelection([0, 2]);
         } else if (view === "recent-menu") {
             g.select(1, 0);
             g.contextRequested(1, g.leftMargin + g.cellWidth * 1.5, g.topMargin + g.cellHeight * 0.5);
         } else if (view === "recent-clear") {
-            win.recent.confirmClear.open();
+            r.confirmClear.open();
         } else if (view === "recent-undo") {
             g.clearSelection();
-            win.recent.removeRows([1]); // the toast with 撤销
+            r.removeRows([1]); // the toast with 撤销
         }
     }
     // the 30 s episode paused on a frame with all three ASS styles (6.2 s), or near its end for the up-next chip
@@ -290,8 +293,8 @@ QtObject {
             App.subtitleOffset = 0;
         }
         if (s.view.startsWith("recent")) {
-            win.recent.selecting = false;
-            win.recent.closePopups();
+            win.pages.recent.selecting = false;
+            win.pages.recent.closePopups();
         }
         if (s.view === "classify")
             win.classify.close();

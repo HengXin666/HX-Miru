@@ -117,9 +117,5 @@ FocusScope {
         acceptedButtons: Qt.BackButton
         onClicked: pane.upRequested()
     }
-
-    component Key: AppAction { enabled: pane.active; group: "文件夹"; scopes: ["grid"] }
-    Key { actionId: "grid.up"; title: "上一级"; iconName: "arrow-up"; defaultKeys: ["Backspace", "Alt+Up"]; onActivated: pane.upRequested() }
-    Key { actionId: "grid.trash"; title: "选中的移到回收站"; iconName: "trash-2"; enabled: pane.active && grid.selectionCount > 0; defaultKeys: ["Del"]; onActivated: pane.trashSelected() }
-    Key { actionId: "grid.classify"; title: "整理分类"; iconName: "folder-tree"; defaultKeys: ["Ctrl+L"]; onActivated: pane.classifyRequested() }
+    // its keys: PageActions.qml (registered before the page is made)
 }

@@ -1,4 +1,5 @@
 #include "LoadBench.h"
+#include "Pages.h"
 
 #include "MediaTypes.h"
 #include "OpenTrace.h"
@@ -126,7 +127,7 @@ void LoadBench::poll()
         return;
     }
     const qint64 now = m_clock.elapsed() - m_phaseStart;
-    auto *pane = m_window->property(m_phase == Phase::Grid ? "grid" : "viewer").value<QQuickItem *>();
+    auto *pane = qobject_cast<QQuickItem *>(pageOf(m_window, m_phase == Phase::Grid ? "grid" : "viewer"));
     const Thumbs t = pane ? countThumbs(pane) : Thumbs{};
     const bool imageDone = m_phase != Phase::Viewer || m_sharpAt >= 0;
     if (t.visible > 0 && t.ready == t.visible && imageDone)
@@ -158,8 +159,9 @@ void LoadBench::finishPhase(bool timedOut, const Thumbs &t)
 
 void LoadBench::openFirstImage()
 {
-    auto *viewer = m_window->property("viewer").value<QObject *>();
-    QObject *dirModel = viewer ? viewer->property("dirModel").value<QObject *>() : nullptr;
+    // the window's DirModel as the pages get it (the viewer page may not be made yet)
+    QObject *grid = pageOf(m_window, "grid");
+    QObject *dirModel = grid ? grid->property("dirModel").value<QObject *>() : nullptr;
     QString first;
     if (dirModel) {
         int row = -1;
