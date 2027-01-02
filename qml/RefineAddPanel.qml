@@ -21,6 +21,9 @@ Item {
             y: Theme.space4
             width: panel.width - 2 * Theme.space4
             spacing: Theme.space4
+            enabled: panel.pane.available
+            opacity: enabled ? 1 : 0.5
+            Behavior on opacity { NumberAnimation { duration: Theme.durBase } }
 
             DropZone {
                 Layout.fillWidth: true
@@ -66,7 +69,7 @@ Item {
                     Text {
                         Layout.fillWidth: true
                         elide: Text.ElideRight
-                        text: !panel.pane.chosen ? "这个预设还没有可用后端"
+                        text: !panel.pane.available ? "先装好 hx-refine" : !panel.pane.chosen ? "这个预设还没有可用后端"
                             : panel.pane.chosen.label + (panel.pane.chosen.ready ? " 就绪" : " 未就绪: " + panel.pane.chosen.reason)
                         color: Theme.foreground
                         font.pixelSize: Theme.fontCaption

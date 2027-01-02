@@ -132,7 +132,10 @@ Item {
             }
         }
 
+        // a fixed slot, so every row's bar ends at the same x whatever its actions
         Row {
+            Layout.preferredWidth: 4 * 28 + 3 * 2
+            layoutDirection: Qt.RightToLeft
             spacing: 2
             readonly property bool shown: row.hovered || row.selected || row.activeFocus
             opacity: shown ? 1 : 0

@@ -195,6 +195,7 @@ QtObject {
         r.demo = withJobs;
         r.board.program = withJobs ? r.board.program : "";
         r.jobs.clear();
+        r.backends = [];
         if (!withJobs)
             return;
         r.backends = [
