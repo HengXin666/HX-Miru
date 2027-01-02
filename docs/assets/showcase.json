@@ -59,7 +59,7 @@
       {
         "icon": "spark",
         "title": "画质, 补帧, 音效",
-        "sub": "Anime4K · FSRCNNX · RIFE · HRIR",
+        "sub": "Anime4K · ArtCNN · RIFE · HRIR",
         "points": [
           "补帧档位按实测筛, 掉帧就自动降一档",
           "番剧与真人视频分别记住各自的选择"

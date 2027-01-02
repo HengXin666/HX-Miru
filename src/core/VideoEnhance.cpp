@@ -13,8 +13,8 @@ namespace {
 // variants (M, then S for a second doubling), from its mpv instructions: measured on an RTX 4080 Laptop at 4K output
 // they add about 3.5 ms a frame and no dropped frames, where the VL variants add about 10 ms and load the shared GPU
 // enough to make the desktop stutter, so VL is the opt-in 高 level. The second x2 runs only when one doubling is not
-// enough (AutoDownscalePre and the shaders' own WHEN lines decide by the output size). FSRCNNX (8 filters) doubles
-// luma only when the picture is scaled up 1.3x or more
+// enough (AutoDownscalePre and the shaders' own WHEN lines decide by the output size). Live: ArtCNN_C4F16_DS doubles
+// luma and lowers 8x8 block edges, KrigBilateral brings chroma up to it by the luma
 struct Chain
 {
     const char *label;
@@ -38,13 +38,20 @@ const Chain kAnimeSoftHigh{"Anime4K B 高",
                            {"Anime4K_Clamp_Highlights.glsl", "Anime4K_Restore_CNN_Soft_VL.glsl",
                             "Anime4K_Upscale_CNN_x2_VL.glsl", "Anime4K_AutoDownscalePre_x2.glsl",
                             "Anime4K_AutoDownscalePre_x4.glsl", "Anime4K_Upscale_CNN_x2_M.glsl"}};
-const Chain kLive{"FSRCNNX", {"FSRCNNX_x2_8-0-4-1.glsl"}};
+const Chain kLive{"ArtCNN + KrigBilateral", {"ArtCNN_C4F16_DS.glsl", "KrigBilateral.glsl"}};
 
 constexpr int kSoftBelow = 900; // sources under 900 lines take Anime4K's mode B
 
+// Live runs at any upscale (its deblocking pays off below 1.2x too); at 1:1 the double would only be scaled back down
+bool scaledUp(Preset p, const Target &t)
+{
+    const double s = upscale(t);
+    return p == Preset::Live ? s > 1 : s >= kNativeBelow;
+}
+
 const Chain *chainFor(Preset p, Level l, const Target &t)
 {
-    if (p == Preset::Off || upscale(t) < kNativeBelow)
+    if (p == Preset::Off || !scaledUp(p, t))
         return nullptr;
     if (p == Preset::Live)
         return &kLive;
@@ -128,7 +135,9 @@ QString describe(Preset preset, Level level, const Target &target)
     if (const Chain *c = chainFor(preset, level, target))
         return QString::fromLatin1(c->label) + (target.cropped ? QStringLiteral(" · 只算可见区域") : QString());
     // the reason it is off, with the sizes behind it: a 1080p film on a 1080p screen is never scaled up until zoomed
-    QString why = QStringLiteral("放大不到 %1 倍 (片源 %2").arg(kNativeBelow).arg(sizeText(target.source));
+    QString why = preset == Preset::Live
+                      ? QStringLiteral("没有放大 (片源 %1").arg(sizeText(target.source))
+                      : QStringLiteral("放大不到 %1 倍 (片源 %2").arg(kNativeBelow).arg(sizeText(target.source));
     if (!target.screen.isEmpty())
         why += QStringLiteral(", 全屏 ") + sizeText(target.screen);
     return why + QStringLiteral("), 放大画面 (Ctrl+=) 后生效");
@@ -233,7 +242,8 @@ QByteArray followView(const QByteArray &glsl, double pixelAspect)
     for (QByteArray &line : lines) {
         const bool isWhen = line.startsWith("//!WHEN ");
         const bool isSize = line.startsWith("//!WIDTH ") || line.startsWith("//!HEIGHT ");
-        if (!isWhen && !isSize)
+        // a WHEN without OUTPUT compares planes (KrigBilateral's CHROMA.w LUMA.w <), not the view
+        if ((!isWhen && !isSize) || (isWhen && !line.contains("OUTPUT")))
             continue;
         const bool cr = line.endsWith('\r'); // the Anime4K files have CRLF line ends
         const int head = line.indexOf(' ') + 1;

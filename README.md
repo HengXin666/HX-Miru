@@ -14,7 +14,7 @@
 </p>
 
 <p align="center"><b>图片查看与番剧播放, 给 KDE Plasma (Wayland) 用: 大图秒开, 按住方向键连翻不卡; libmpv 播放, ASS 字幕原样渲染, 番剧记进度</b><br>
-<sub>Anime4K 与 FSRCNNX 画质增强 · RIFE 实时补帧按实测选档 · 番剧, 真人, 环绕三种音效 · 图片视频一键分类, 可撤销</sub></p>
+<sub>Anime4K 与 ArtCNN 画质增强 · RIFE 实时补帧按实测选档 · 番剧, 真人, 环绕三种音效 · 图片视频一键分类, 可撤销</sub></p>
 
 <p align="center">
   <img src="docs/assets/shots/light-09-grid.jpg" width="49%" alt="明亮主题的网格页: 一个目录里的图片与视频缩略图, 顶上是全部, 图片, 视频筛选和分类整理按钮">
@@ -130,7 +130,7 @@ packaging/update.sh rollback             # 回到上一版
 
 播放器为 B 站式: 画面铺满, 鼠标一动底部控制栏 (进度条, 播放, 下一集, 时间, 画质, 音效, 选集, 倍速, 字幕, 音量, 设置, 全屏) 和顶部标题淡入, 静止 2 秒连同光标淡出; 控制栏出现时底部字幕自动上移, ASS 样式不变. 进度条悬停显示时间和预览帧, 片尾右下角出现 "即将播放"
 
-画质增强 (控制栏「画质」): 番剧增强 (Anime4K, 1080p 及以上片源用模式 A, 更低用模式 B), 真人增强 (FSRCNNX 放大亮度 + 去色带), 原画; 只在画面放大 1.2 倍以上时启用着色器, 4K 屏上 1080p 片源每帧约多 3.5 ms GPU. 番剧目录 (番剧根目录下, 或文件夹名含 番剧 / 001-番 / アニメ / anime 等) 默认番剧增强, 其他视频默认真人增强, 选择按这两类分别记住. 着色器随包装在 `share/hx-mitemite/shaders` (许可证见 `third_party/shaders`)
+画质增强 (控制栏「画质」): 番剧增强 (Anime4K, 1080p 及以上片源用模式 A, 更低用模式 B), 真人增强 (ArtCNN_C4F16_DS 放大亮度并压块边, KrigBilateral 按亮度放大色度, 去色带), 原画; 番剧在画面放大 1.2 倍以上, 真人只要放大就启用着色器, 4K 屏上 1080p 片源每帧约多 3.5 ms GPU. 番剧目录 (番剧根目录下, 或文件夹名含 番剧 / 001-番 / アニメ / anime 等) 默认番剧增强, 其他视频默认真人增强, 选择按这两类分别记住. 着色器随包装在 `share/hx-mitemite/shaders` (许可证见 `third_party/shaders`)
 
 强度 (番剧增强时出现): 标准, 高 (Anime4K VL, GPU 约为标准的 3 倍). 补帧 (AppImage 才有): 关, 2x, 满帧 (按屏幕刷新率取最大整数倍, 最多 8 倍); 用 RIFE (番剧 rife-v4.6, 其他 rife-v4.25-lite, ncnn Vulkan) 经 mpv 的 vapoursynth 滤镜实时插帧, 镜头切换处不插. 档位按 `bench/rife_bench.py` 在 RTX 4080 Laptop 上的实测 (`docs/rife-bench.md`) 先筛掉跟不上的倍数: 23.976 fps 的番剧 1080p 只开 2x, 720p 最多 3x, 1440p 与 4K 不开 (显示「此分辨率显卡跟不上」); 其他视频的 rife-v4.25-lite 在 1080p 跟不上 2x, 改用 rife-v4.6. 掉帧超过一成或音画差 0.2 秒以上连续 4 秒, 自动降一档 (满帧 → 减半 → 2x → 关), 重新选择或换分辨率后再试. 这套依赖 (带 VapourSynth 的 libmpv v0.41.0, VapourSynth R73, RIFE 插件与模型, Python 标准库) 由 `packaging/build-deps.sh` 从钉死的提交构建并随 AppImage 打包, 许可证在 `share/hx-mitemite/licenses`. 强度和补帧同样按番剧 / 其他视频分别记住
 
@@ -173,7 +173,7 @@ packaging/update.sh rollback             # 回到上一版
 - [x] 第一版: 看图 + 番剧播放 (#2)
 - [x] AppImage 进 ~/Apps 与开始菜单 (#5)
 - [x] 返回到所在文件夹, 单实例, 视频窗口贴合与缩放, 设为默认程序 (#7, #8)
-- [x] 画质增强: 番剧 (Anime4K) / 真人 (FSRCNNX) 两档预设 (#11)
+- [x] 画质增强: 番剧 (Anime4K) / 真人 (ArtCNN + KrigBilateral) 两档预设 (#11, #91)
 - [x] 缩略图按就绪逐张显示, 隐藏面板不抢缩略图队列 (#12)
 - [x] 实时补帧 (RIFE) 与 Anime4K 高档 (#17)
 - [x] 音效预设: 番剧 / 真人 / 环绕 / 原声 (#18)

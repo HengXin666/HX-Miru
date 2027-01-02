@@ -45,7 +45,7 @@ SettingsSection {
         SettingRow {
             divider: true
             title: "画质增强"
-            text: "番剧: Anime4K, 线条锐利; 真人: FSRCNNX 放大. 画面放大不到 1.2 倍 (全屏或 Ctrl+= 缩放后) 时不跑; 番剧放大局部时只算看得见的部分"
+            text: "番剧: Anime4K, 线条锐利; 真人: ArtCNN 放大并压块边, KrigBilateral 放大色度. 番剧在画面放大不到 1.2 倍, 真人在没有放大 (全屏或 Ctrl+= 缩放后) 时不跑; 番剧放大局部时只算看得见的部分"
             SegmentedControl {
                 size: "sm"
                 enabled: group.value("enhance") !== "off"

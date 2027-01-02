@@ -137,7 +137,7 @@ QByteArray MpvCore::localShaders(const QByteArray &chain)
 {
     const QSize frame = m_signal.size;
     const video::ViewRects view = video::visibleRects(frame, QSizeF(m_videoSize), m_viewPx, m_view);
-    // a crop only for Anime4K (FSRCNNX works on the luma plane, before NATIVE), and for frames the geometry
+    // a crop only for Anime4K (the live chain works on the planes, before NATIVE), and for frames the geometry
     // describes; it is kept while it holds the visible part, so small pans move mpv's zoom alone
     QRect crop;
     if (m_enhance == enhance::Preset::Anime && !view.isEmpty() && m_rotate % 180 == 0)

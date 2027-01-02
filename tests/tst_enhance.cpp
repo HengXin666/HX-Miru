@@ -123,8 +123,13 @@ private slots:
         QCOMPARE(describe(Preset::Anime, Level::Standard, t), QStringLiteral("Anime4K A"));
         t.cropped = true;
         QCOMPARE(describe(Preset::Anime, Level::Standard, t), QStringLiteral("Anime4K A · 只算可见区域"));
+        // Anime4K waits for 1.2x; the live chain runs at any upscale, and not at 1:1
         t.viewScale = 1.1;
+        QVERIFY(shaderNames(options(Preset::Anime, Level::Standard, t)).isEmpty());
+        QVERIFY(shaderNames(options(Preset::Live, Level::Standard, t)).contains(QStringLiteral("ArtCNN_C4F16_DS.glsl")));
+        t.viewScale = 1;
         QVERIFY(shaderNames(options(Preset::Live, Level::Standard, t)).isEmpty());
+        QVERIFY(describe(Preset::Live, Level::Standard, t).startsWith(QStringLiteral("没有放大")));
         QCOMPARE(upscale({{1920, 1080}, k4k, {}, 0, 0, 1.5}), 2.0); // fullscreen is still the larger
     }
     void cropShaderKeepsTheRectangleAtNative()
@@ -204,6 +209,8 @@ private slots:
                  QByteArray("OUTPUT.w NATIVE_CROPPED.w / 1.200 > OUTPUT.h NATIVE_CROPPED.h / 1.200 > *"));
         QCOMPARE(lineOf(followView("//!WIDTH OUTPUT.w 2 /\n"), "//!WIDTH "),
                  QByteArray("MAIN.w OUTPUT.w * NATIVE_CROPPED.w / 2 /"));
+        // a plane test (KrigBilateral) is not about the view and stays
+        QCOMPARE(lineOf(followView("//!WHEN CHROMA.w LUMA.w <\n"), "//!WHEN "), QByteArray("CHROMA.w LUMA.w <"));
     }
     void comparisonShadersHookThePresetsPlane()
     {
@@ -222,11 +229,22 @@ private slots:
         QCOMPARE(quantizeSplit(-1), 0.0);
         QCOMPARE(quantizeSplit(0.25), 0.25);
     }
-    void liveUsesFsrcnnxAndDeband()
+    void liveUsesArtcnnKrigAndDeband()
     {
         const Options o = options(Preset::Live, Level::Standard, {{1920, 1080}, k4k, QStringLiteral("/s")});
-        QCOMPARE(shaderNames(o), QStringList{QStringLiteral("FSRCNNX_x2_8-0-4-1.glsl")});
+        const QStringList chain{QStringLiteral("ArtCNN_C4F16_DS.glsl"), QStringLiteral("KrigBilateral.glsl")};
+        QCOMPARE(shaderNames(o), chain);
         QCOMPARE(value(o, "deband"), QByteArray("yes"));
+        // the bundled ArtCNN, rewritten to follow the view, doubles as soon as the visible part is scaled up at all
+        QFile in(QDir(bundledShaderDir()).filePath(QStringLiteral("ArtCNN_C4F16_DS.glsl")));
+        QVERIFY(in.open(QIODevice::ReadOnly));
+        const QByteArray when = lineOf(followView(in.readAll()), "//!WHEN ");
+        const auto runs = [&](double scale) {
+            return evalRpn(when, {{"OUTPUT.w", 1920 * scale}, {"OUTPUT.h", 1080 * scale},
+                                  {"NATIVE_CROPPED.w", 1920}, {"NATIVE_CROPPED.h", 1080}});
+        };
+        QCOMPARE(runs(1.0), 0.0);
+        QCOMPARE(runs(1.05), 1.0);
     }
     void everyBundledShaderExists()
     {
@@ -247,7 +265,7 @@ private slots:
         QVERIFY(!sharp.contains(QStringLiteral("Anime4K_Restore_CNN_M.glsl")));
         const QStringList soft = shaderNames(options(Preset::Anime, Level::High, {{1280, 720}, k4k, QStringLiteral("/s")}));
         QVERIFY(soft.contains(QStringLiteral("Anime4K_Restore_CNN_Soft_VL.glsl")));
-        // FSRCNNX has one level
+        // the live chain has one level
         const Target live{{1920, 1080}, k4k, QStringLiteral("/s")};
         QCOMPARE(options(Preset::Live, Level::High, live), options(Preset::Live, Level::Standard, live));
     }
