@@ -1,6 +1,6 @@
 # HX-MiteMite: image viewer and anime player. mitemitecore is the core library, hx-mitemite the Qt Quick app on HX-UI-Qt
 cmake_minimum_required(VERSION 3.21)
-project(hx-mitemite VERSION 0.1.0 LANGUAGES CXX
+project(hx-mitemite VERSION 0.2.0 LANGUAGES CXX
     DESCRIPTION "Image viewer and anime player for KDE")
 
 set(CMAKE_CXX_STANDARD 20)
