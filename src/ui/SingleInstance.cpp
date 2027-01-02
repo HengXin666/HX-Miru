@@ -1,8 +1,20 @@
 #include "SingleInstance.h"
 
+#include <QDeadlineTimer>
 #include <QDir>
+#include <QFile>
 #include <QLocalSocket>
+#include <QScopeGuard>
 #include <QStandardPaths>
+
+#include <algorithm>
+#include <cerrno>
+#include <cstring>
+
+#include <poll.h>
+#include <sys/socket.h>
+#include <sys/un.h>
+#include <unistd.h>
 
 namespace mitemite {
 namespace {
@@ -29,19 +41,58 @@ QString SingleInstance::defaultSocketPath()
     return QDir(QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation)).filePath(QStringLiteral("hx-mitemite.sock"));
 }
 
-bool SingleInstance::handOff(const QString &path, const QString &activationToken) const
+bool SingleInstance::handOff(const QString &socketPath, const QString &path, const QString &activationToken)
 {
-    QLocalSocket s;
-    s.connectToServer(m_socketPath);
-    if (!s.waitForConnected(kConnectMs))
+    const QByteArray name = QFile::encodeName(socketPath);
+    sockaddr_un addr{};
+    if (name.isEmpty() || size_t(name.size()) >= sizeof(addr.sun_path))
         return false;
-    s.write(request(path, activationToken));
-    if (!s.waitForBytesWritten(kReplyMs))
+    addr.sun_family = AF_UNIX;
+    std::memcpy(addr.sun_path, name.constData(), size_t(name.size()));
+    const int fd = ::socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC | SOCK_NONBLOCK, 0);
+    if (fd < 0)
         return false;
-    while (!s.canReadLine())
-        if (!s.waitForReadyRead(kReplyMs))
+    const auto done = qScopeGuard([fd] { ::close(fd); });
+    QDeadlineTimer deadline(kConnectMs);
+    // a listening socket connects at once (ENOENT or ECONNREFUSED: nobody runs); EAGAIN when its backlog is full
+    while (::connect(fd, reinterpret_cast<const sockaddr *>(&addr), sizeof(addr)) < 0) {
+        if (errno == EISCONN) // an interrupted connect finished meanwhile
+            break;
+        if ((errno != EAGAIN && errno != EINTR) || deadline.hasExpired())
             return false;
-    return s.readLine() == "ok\n";
+        ::usleep(2000);
+    }
+    const auto wait = [fd](short events, const QDeadlineTimer &until) {
+        pollfd p{fd, events, 0};
+        int r;
+        do
+            r = ::poll(&p, 1, int(std::max<qint64>(0, until.remainingTime())));
+        while (r < 0 && errno == EINTR);
+        return r > 0 && (p.revents & events);
+    };
+    deadline.setRemainingTime(kReplyMs);
+    const QByteArray out = request(path, activationToken);
+    for (qsizetype sent = 0; sent < out.size();) {
+        const ssize_t n = ::send(fd, out.constData() + sent, size_t(out.size() - sent), MSG_NOSIGNAL);
+        if (n > 0)
+            sent += n;
+        else if (n < 0 && errno != EAGAIN && errno != EINTR)
+            return false;
+        else if (!wait(POLLOUT, deadline))
+            return false;
+    }
+    QByteArray reply;
+    while (!reply.contains('\n')) {
+        char buf[16];
+        const ssize_t n = ::recv(fd, buf, sizeof(buf), 0);
+        if (n > 0)
+            reply.append(buf, n);
+        else if (n == 0 || (errno != EAGAIN && errno != EINTR))
+            return false;
+        else if (!wait(POLLIN, deadline))
+            return false;
+    }
+    return reply.left(reply.indexOf('\n') + 1) == "ok\n";
 }
 
 bool SingleInstance::listen()

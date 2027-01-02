@@ -46,7 +46,7 @@ ViewRects visibleRects(QSize frame, QSizeF display, QSizeF view, ZoomPan zp)
 
 namespace mitemite::crop {
 
-QRect bake(QRectF visible, QSize frame, double margin)
+QRect bake(QRectF visible, QSize frame, double margin, QRect previous)
 {
     if (visible.isEmpty() || frame.isEmpty())
         return {};
@@ -65,8 +65,18 @@ QRect bake(QRectF visible, QSize frame, double margin)
         ch = int(std::ceil(in.height()));
         cw = std::min(frame.width(), int(std::ceil(ch * aspect / 2)) * 2);
     }
-    const int x = std::clamp(int(std::lround(in.center().x() - cw / 2.0)), 0, frame.width() - cw);
-    const int y = std::clamp(int(std::lround(in.center().y() - ch / 2.0)), 0, frame.height() - ch);
+    QPointF centre = in.center();
+    if (!previous.isEmpty()) {
+        // a pan leaves the old crop with the view's centre about a margin past the crop's; a zoom barely moves it
+        const QPointF moved = in.center() - QRectF(previous).center();
+        const double lead = kLead * margin;
+        if (std::abs(moved.x()) > lead * in.width())
+            centre.rx() += std::copysign(lead * in.width(), moved.x());
+        if (std::abs(moved.y()) > lead * in.height())
+            centre.ry() += std::copysign(lead * in.height(), moved.y());
+    }
+    const int x = std::clamp(int(std::lround(centre.x() - cw / 2.0)), 0, frame.width() - cw);
+    const int y = std::clamp(int(std::lround(centre.y() - ch / 2.0)), 0, frame.height() - ch);
     return QRect(x, y, cw, ch);
 }
 

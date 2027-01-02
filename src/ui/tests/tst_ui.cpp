@@ -440,6 +440,8 @@ private slots:
         QVERIFY(ok);
         QCOMPARE(got.at(0).at(0).toString(), QStringLiteral("/pics/a\tb.png"));
         QCOMPARE(got.at(0).at(1).toString(), QStringLiteral("tok"));
+        first.close(); // gone: the launch opens its own window
+        QVERIFY(!mitemite::SingleInstance::handOff(sock, QStringLiteral("/x"), {}));
     }
 
     void shelfLabels()

@@ -65,7 +65,8 @@ public:
                                      {MPV_RENDER_PARAM_INVALID, nullptr}};
         mpv_render_context_render(m_ctx, params);
         QQuickOpenGLUtils::resetOpenGLState();
-        if (frame && trace::enabled()) {
+        // after file loaded: a restarted trace (a handed-over file) must not count the last file's frames
+        if (frame && trace::seen("file loaded")) {
             trace::mark("first frame");
             if (trace::seen("glsl-shaders set"))
                 trace::mark("first enhanced frame");

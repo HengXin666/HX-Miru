@@ -2,6 +2,7 @@
 
 #include "Interpolation.h"
 #include "MediaTypes.h"
+#include "OpenTrace.h"
 #include "SpeedHold.h"
 #include "VideoGeometry.h"
 #include "WatchHistory.h"
@@ -521,6 +522,8 @@ QVariantMap MiteMiteApp::videoPanBy(const QVariantMap &state, QPointF delta, QSi
 
 void MiteMiteApp::handOff(const QString &path, const QString &activationToken)
 {
+    if (!path.isEmpty()) // a file opened in this window: its trace starts here
+        trace::restart("handoff received");
     // Qt's Wayland window hands this token to the compositor on requestActivate, so the raise is allowed
     if (!activationToken.isEmpty())
         qputenv("XDG_ACTIVATION_TOKEN", activationToken.toUtf8());
