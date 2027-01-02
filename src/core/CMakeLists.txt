@@ -10,6 +10,7 @@ add_library(mitemitecore STATIC
     DirModel.cpp DirModel.h
     DirScan.cpp DirScan.h
     EffectStatus.cpp EffectStatus.h
+    EnhanceGuard.cpp EnhanceGuard.h
     EpisodeParser.cpp EpisodeParser.h
     ExternalTracks.cpp ExternalTracks.h
     ImageDecoder.cpp ImageDecoder.h

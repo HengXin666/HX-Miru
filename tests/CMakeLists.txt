@@ -10,6 +10,7 @@ set(MITEMITE_TESTS
     tst_mpv
     tst_videogeometry
     tst_enhance
+    tst_enhanceguard
     tst_audiofx
     tst_legacydirs
     tst_effects

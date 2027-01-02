@@ -143,6 +143,12 @@ MpvCore::MpvCore(const MpvOptions &options, QObject *parent) : QObject(parent)
     // libmpv refuses to start under a locale whose decimal point is not '.'
     std::setlocale(LC_NUMERIC, "C");
     initHandle(options);
+    if (!m_headless && m_handle) {
+        m_guard = std::make_unique<enhance::CrashGuard>();
+        m_guardSettle.setSingleShot(true);
+        m_guardSettle.setInterval(4000);
+        connect(&m_guardSettle, &QTimer::timeout, this, [this] { m_guard->disarm(); });
+    }
     connect(&m_interpTimer, &QTimer::timeout, this, &MpvCore::sampleInterpolation);
     for (auto signal : {&MpvCore::pathChanged, &MpvCore::videoSizeChanged, &MpvCore::tracksChanged,
                         &MpvCore::hwdecChanged, &MpvCore::hwdecCurrentChanged, &MpvCore::enhanceChanged,
@@ -168,6 +174,8 @@ MpvCore::MpvCore(const MpvOptions &options, QObject *parent) : QObject(parent)
 
 MpvCore::~MpvCore()
 {
+    if (m_guard)
+        m_guard->disarm();
     if (m_handle)
         mpv_set_wakeup_callback(m_handle.get(), nullptr, nullptr);
 }

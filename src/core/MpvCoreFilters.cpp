@@ -18,6 +18,8 @@ void MpvCore::setEnhance(enhance::Preset preset)
     if (preset == m_enhance)
         return;
     m_enhance = preset;
+    if (preset == enhance::Preset::Off && m_guard)
+        m_guard->reset();
     applyEnhance();
     emit enhanceChanged();
 }
@@ -133,8 +135,27 @@ QString MpvCore::followingCopy(const QString &bundled)
     return copy;
 }
 
+QString MpvCore::shaderProblem(const QString &bundled)
+{
+    if (const auto it = m_shaderProblems.constFind(bundled); it != m_shaderProblems.cend())
+        return *it;
+    QFile in(bundled);
+    const QString bad = in.open(QIODevice::ReadOnly) ? enhance::planeOverflow(in.readAll()) : QString();
+    m_shaderProblems.insert(bundled, bad);
+    return bad;
+}
+
 QByteArray MpvCore::localShaders(const QByteArray &chain)
 {
+    // a pass vo_gpu would abort on leaves the whole chain out: the original plays
+    for (const QString &s : QString::fromUtf8(chain).split(u':', Qt::SkipEmptyParts))
+        if (const QString bad = shaderProblem(s); !bad.isEmpty()) {
+            qWarning("enhance: %s left out: %s", qPrintable(QFileInfo(s).fileName()), qPrintable(bad));
+            m_enhanceProblem = bad;
+            m_crop = {};
+            m_chainDir.clear();
+            return m_enhanceBase.value("glsl-shaders");
+        }
     const QSize frame = m_signal.size;
     const video::ViewRects view = video::visibleRects(frame, QSizeF(m_videoSize), m_viewPx, m_view);
     // a crop only for Anime4K (the live chain works on the planes, before NATIVE), and for frames the geometry
@@ -250,12 +271,18 @@ bool MpvCore::applyEnhance()
     QHash<QByteArray, QByteArray> want = m_enhanceBase;
     m_enhanceTarget.viewScale =
         video::visibleRects(m_signal.size, QSizeF(m_videoSize), m_viewPx, m_view).scale;
+    m_enhanceTarget.quarterTurn = m_rotate % 180 != 0;
+    m_enhanceProblem.clear();
+    // the last run died right after a chain was set: this version plays the original until 画质增强 is turned off
+    // and on again
+    const bool held = m_enhance != enhance::Preset::Off && m_guard && m_guard->tripped();
     bool chain = false;
-    for (const auto &[key, value] : enhance::options(m_enhance, m_level, m_enhanceTarget)) {
+    const enhance::Options set = held ? enhance::Options{} : enhance::options(m_enhance, m_level, m_enhanceTarget);
+    for (const auto &[key, value] : set) {
         chain = chain || key == "glsl-shaders";
         want.insert(key, key == "glsl-shaders" ? localShaders(value) : value);
     }
-    if (!chain)
+    if (!chain || !m_enhanceProblem.isEmpty())
         m_crop = {};
     m_enhanceTarget.cropped = !m_crop.isEmpty();
     const interp::Model model = interp::pick(
@@ -297,6 +324,10 @@ bool MpvCore::applyEnhance()
         mpv_set_property_async(h, kEnhanceReply + quint64(index), it.key().constData(), MPV_FORMAT_STRING, &value);
         if (it.key() == "glsl-shaders" && !it.value().isEmpty())
             trace::mark("glsl-shaders set");
+        if (it.key() == "glsl-shaders" && it.value() != m_enhanceBase.value("glsl-shaders") && m_guard) {
+            m_guard->arm();
+            m_guardSettle.start();
+        }
         m_enhanceApplied.insert(it.key(), it.value());
     }
     writeView(); // right after the shaders: a new crop moves mpv's zoom and pan with it
@@ -307,7 +338,11 @@ bool MpvCore::applyEnhance()
         motion = QStringLiteral("×%1 %2").arg(m).arg(interp::modelLabel(model));
     else if (!m_interpNote.isEmpty())
         motion = m_interpNote + QStringLiteral(", 已关");
-    const QString info = enhance::describe(m_enhance, m_level, m_enhanceTarget);
+    QString info = enhance::describe(m_enhance, m_level, m_enhanceTarget);
+    if (held)
+        info = QStringLiteral("上次开启画质增强后播放器异常退出, 已改用原画; 关掉再打开画质增强可重试");
+    else if (!m_enhanceProblem.isEmpty())
+        info = QStringLiteral("画质增强与当前渲染不兼容 (%1), 已改用原画").arg(m_enhanceProblem);
     const bool changed = info != m_enhanceInfo || motion != m_interpInfo;
     m_enhanceInfo = info;
     m_interpInfo = motion;
