@@ -5,7 +5,7 @@
 <p align="center">
   <a href="https://github.com/HengXin666/HX-MiteMite/actions/workflows/ci.yml"><img alt="ci" src="https://img.shields.io/github/actions/workflow/status/HengXin666/HX-MiteMite/ci.yml?branch=main&style=flat-square&label=ci&labelColor=120a0f&color=fb7299"></a>
   <a href="https://github.com/HengXin666/HX-MiteMite/actions/workflows/appimage.yml"><img alt="appimage" src="https://img.shields.io/github/actions/workflow/status/HengXin666/HX-MiteMite/appimage.yml?branch=main&style=flat-square&label=appimage&labelColor=120a0f&color=62d6ff"></a>
-  <img alt="version 0.1.0" src="https://img.shields.io/badge/version-0.1.0-bc8cff?style=flat-square&labelColor=120a0f">
+  <img alt="version 0.2.0" src="https://img.shields.io/badge/version-0.2.0-bc8cff?style=flat-square&labelColor=120a0f">
   <img alt="KDE Plasma Wayland" src="https://img.shields.io/badge/KDE_Plasma-Wayland-1D99F3?style=flat-square&logo=kde&logoColor=white">
   <img alt="Qt 6.8+" src="https://img.shields.io/badge/Qt-6.8%2B-41CD52?style=flat-square&logo=qt&logoColor=white">
   <img alt="libmpv libvips" src="https://img.shields.io/badge/libmpv-libvips-691F69?style=flat-square&logo=mpv&logoColor=white">
