@@ -1,0 +1,21 @@
+{
+  "seedvr2-3b": {
+    "about": "SeedVR2-3B fp8 DiT and its VAE, for the seedvr2 backend (numz inference_cli.py)",
+    "files": [
+      {"path": "seedvr2_ema_3b_fp8_e4m3fn.safetensors", "size": 3391544696,
+       "url": "https://huggingface.co/numz/SeedVR2_comfyUI/resolve/main/seedvr2_ema_3b_fp8_e4m3fn.safetensors",
+       "sha256": "3bf1e43ebedd570e7e7a0b1b60d6a02e105978f505c8128a241cde99a8240cff"},
+      {"path": "ema_vae_fp16.safetensors", "size": 501324814,
+       "url": "https://huggingface.co/numz/SeedVR2_comfyUI/resolve/main/ema_vae_fp16.safetensors",
+       "sha256": "20678548f420d98d26f11442d3528f8b8c94e57ee046ef93dbb7633da8612ca1"}
+    ]
+  },
+  "id46-restore-lora": {
+    "about": "ID4.6 Restore LoRA for Ideogram 4.6 dev in ComfyUI (id46 backend); the base model comes with the ComfyUI setup",
+    "files": [
+      {"path": "ID4.6_Up_lora.safetensors", "size": 99639576,
+       "url": "https://huggingface.co/Mayradai/ID4.6_Upscale_lora/resolve/main/ID4.6_Up_lora.safetensors",
+       "sha256": "ef9eb42d86ed5645d36a48113b1fa91ad2be775d247617a22453541e9eb9e374"}
+    ]
+  }
+}
