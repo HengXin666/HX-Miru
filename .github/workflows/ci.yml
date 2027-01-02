@@ -46,6 +46,12 @@ jobs:
         env:
           QT_QPA_PLATFORM: offscreen
 
+      # the gallery's page-switch bench on this window (PageBench.h): frame times of each switch between the main pages
+      - name: Page switch bench (offscreen)
+        run: build/src/ui/hx-mitemite --bench-pages "${RUNNER_TEMP}/shot-data/photos" --bench-rounds 3 | tee shots/page-bench.txt
+        env:
+          QT_QPA_PLATFORM: offscreen
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
