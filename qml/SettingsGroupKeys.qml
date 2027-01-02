@@ -111,6 +111,9 @@ SettingsSection {
         required property int index
         readonly property bool isRecording: group.recording === modelData.id
         readonly property bool isPending: group.pending !== null && group.pending.id === modelData.id
+        // what the settings page's search matches (SettingsGroup filters rows by title / keywords)
+        readonly property string title: modelData.title
+        readonly property string keywords: modelData.group + " " + modelData.id + " " + modelData.keys.join(" ")
         Layout.fillWidth: true
         spacing: Theme.space2
 

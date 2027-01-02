@@ -2,6 +2,7 @@
 import QtQuick
 import HxUi
 import HxMiteMite.Core
+import HxMiteMite.App
 
 SettingsSection {
     id: section

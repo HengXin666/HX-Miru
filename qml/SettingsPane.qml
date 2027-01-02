@@ -34,7 +34,7 @@ FocusScope {
                 continue;
             }
             const g = c.createObject(pane); // pane stays its QObject parent (ownership); the page's column its visual one
-            if (g && g.available)
+            if (g && g.available !== false)
                 made.push(g);
             else if (g)
                 g.destroy();

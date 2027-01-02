@@ -14,6 +14,7 @@ SettingsSection {
 
     SettingsGroup {
         title: "主题"
+        visible: true // no SettingRows to filter: always shown with its section
         ThemeEditor {
             Layout.fillWidth: true
             Layout.margins: Theme.space3

@@ -23,6 +23,7 @@ SettingsSection {
 
     SettingsGroup {
         title: "版本"
+        visible: true // UpdateStatus is not a SettingRow: always shown with its section
         UpdateStatus {
             updater: Updater // its currentVersion is MITEMITE_VERSION (main.cpp)
         }
