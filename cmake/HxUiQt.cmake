@@ -1,4 +1,4 @@
-# HX-UI-Qt pinned by tag (for now the modern-UI commit, see TODO(pin) below). It lives next to HX-MiteMite under the same GitHub owner: the URL comes from this repo's
+# HX-UI-Qt pinned by tag. It lives next to HX-MiteMite under the same GitHub owner: the URL comes from this repo's
 # origin, so no owner name is written here. CI passes -DHXUI_GIT; a local checkout: -DFETCHCONTENT_SOURCE_DIR_HXUIQT=...
 # found here, before HX-UI-Qt, so its targets are not defined twice
 find_package(Qt6 6.8 REQUIRED COMPONENTS Network Quick QuickControls2)
@@ -22,8 +22,6 @@ endif()
 include(FetchContent)
 FetchContent_Declare(HxUiQt
     GIT_REPOSITORY ${HXUI_GIT}
-    # TODO(pin): feat/modern-ui (HX-UI-Qt #60, 0.25.0 "modern UI phase 1") until its release tag exists; then the tag
-    # and GIT_SHALLOW TRUE again. A bare commit cannot be fetched shallow, so the whole history is cloned meanwhile
-    GIT_TAG        f9fa25518d250596bcd6c1f93836908fa0960f3a
-    GIT_SHALLOW    FALSE)
+    GIT_TAG        v0.25.0
+    GIT_SHALLOW    TRUE)
 FetchContent_MakeAvailable(HxUiQt)
