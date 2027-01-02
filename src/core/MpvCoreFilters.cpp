@@ -84,10 +84,13 @@ void MpvCore::writeView()
     if (!m_handle || v == m_mpvView)
         return;
     m_mpvView = v;
+    // not waited for: this runs on every mouse move of a drag, and a waited set holds the UI thread until mpv's
+    // playback loop is free, up to 30 ms on an idle player and the whole frame time of a busy video filter (tst_mpv
+    // dragDoesNotWaitForPlayback). mpv runs a client's requests in order, after the shaders set just before
     mpv_handle *h = m_handle.get();
-    mpv_set_property(h, "video-zoom", MPV_FORMAT_DOUBLE, &m_mpvView.zoom);
-    mpv_set_property(h, "video-pan-x", MPV_FORMAT_DOUBLE, &m_mpvView.panX);
-    mpv_set_property(h, "video-pan-y", MPV_FORMAT_DOUBLE, &m_mpvView.panY);
+    mpv_set_property_async(h, 0, "video-zoom", MPV_FORMAT_DOUBLE, &m_mpvView.zoom);
+    mpv_set_property_async(h, 0, "video-pan-x", MPV_FORMAT_DOUBLE, &m_mpvView.panX);
+    mpv_set_property_async(h, 0, "video-pan-y", MPV_FORMAT_DOUBLE, &m_mpvView.panY);
 }
 
 QString MpvCore::shaderFile(const enhance::Shader &shader)
