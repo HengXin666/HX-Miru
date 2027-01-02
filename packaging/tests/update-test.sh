@@ -68,6 +68,35 @@ check "rollback" upd 1.5.0 rollback
 check "link back to 1.4.0" linked 1.4.0
 check "1.5.0 rejected" grep -q '"1.5.0"' "${A}/.old/HX-MiteMite.swap.json"
 
+# a release whose AppImage unpacks (a script with the type 2 magic at offset 8): started unpacked from the menu
+xrelease() {
+    local dir="${d}/rel/$1" f
+    mkdir -p "${dir}"
+    f="${dir}/HX-MiteMite-$1-${ARCH}.AppImage"
+    printf ": 'xxxxxAI\002'\n" > "${f}"
+    cat >> "${f}" <<EOF
+case "\$1" in
+--appimage-extract)
+    mkdir -p squashfs-root/usr/share/applications
+    printf '#!/bin/sh\necho "unpacked-$1 \$APPIMAGE"\n' > squashfs-root/AppRun
+    chmod +x squashfs-root/AppRun
+    printf '[Desktop Entry]\nName=HX-MiteMite\nExec=hx-mitemite %%%%f\n' > squashfs-root/usr/share/applications/hx-mitemite.desktop ;;
+*) echo "appimage-$1" ;;
+esac
+EOF
+    cp "${INSTALLER}" "${dir}/hx-appimage-install.sh"
+    (cd "${dir}" && sha256sum HX-MiteMite-*.AppImage hx-appimage-install.sh > SHA256SUMS)
+}
+if grep -q -- '--extract)' "${INSTALLER}"; then
+    xrelease 2.0.0
+    check "unpacking release" upd 2.0.0 --force
+    entry="${XDG_DATA_HOME}/applications/hx-mitemite.desktop"
+    run="$(sed -n 's/^Exec=\(.*\) %f$/\1/p' "${entry}")"
+    check "menu entry starts the launcher" [ "${run}" = "${A}/.HX-MiteMite/run" ]
+    check "menu entry starts the unpacked build" [ "$("${run}")" = "unpacked-2.0.0 ${A}/HX-MiteMite-2.0.0-${ARCH}.AppImage" ]
+    check "HX-MiteMite.AppImage still runs" [ "$("${A}/HX-MiteMite.AppImage")" = appimage-2.0.0 ]
+fi
+
 check "no temporary directory left" [ -z "$(ls -A "${TMPDIR}")" ]
 
 echo "${fails} failed"
