@@ -7,7 +7,7 @@
 | 文件 | 作用 |
 |---|---|
 | `src/ui/ActionRegistry.{h,cpp}` | QML 单例 `Actions`: 登记表, 用户改绑, 冲突检查, 持久化到 `~/.config/hx-mitemite/keys.ini` |
-| `qml/AppAction.qml` | 一个动作. 它本身就是 `Shortcut`, 键绑 `Actions.keymap[actionId]`, 创建时自己登记 |
+| `qml/AppAction.qml` | 一个动作. 它本身就是 `Shortcut`, 键绑 `Actions.overrides[actionId] ?? defaultKeys` (改绑才变, 不随别的动作登记重算), 创建时自己登记 |
 | `qml/PlayerActions.qml` | 播放器的动作 (含字幕延迟/字号/位置 Z G R, 字幕复位 Shift+Backspace, 加载外挂音轨). 放在 `Main.qml` 里而不是播放器里, 没放过视频时设置页也能列出它们 |
 | `qml/PlayerMenu.qml` | 画面右键菜单 (也可按 `Menu` 或 `Shift+F10` 打开); 字幕 → 字幕调节 子菜单列出延迟/字号/位置/复位 |
 | `qml/CommandPalette.qml` | 命令面板: 只列当前页面能用 (`enabled`) 的动作 |
@@ -57,7 +57,7 @@ Key { actionId: "player.abLoop"; title: "AB 循环"; defaultKeys: ["L"]; onActiv
 
 ## 测试
 
-`ctest` 里的 `app_self_test` 跑 `hx-mitemite --self-test`: 用 qmlcachegen 编译后的 QML, 先建设置 → 快捷键页和 `PlayerActions`, 断言 `player.playPause` 绑到 Space, 改绑后 `Shortcut` 跟上, 设置页列出全部动作. 绑定一律读 `Actions.keymap` / `Actions.entries` 这类带 NOTIFY 的属性; 别写 `{ Actions.revision; return Actions.keys(id) }`, AOT 会把没用到值的那句读取优化掉, 绑定就不再更新. 同理 `EffectsPopup.value()` 这类靠计数器 `rev` 刷新的函数要真的用到它的值 (`rev < 0 ? "" : ...`), `app_self_test` 的 effects 项检查 rev 变了绑定会重跑.
+`ctest` 里的 `app_self_test` 跑 `hx-mitemite --self-test`: 用 qmlcachegen 编译后的 QML, 先建设置 → 快捷键页和 `PlayerActions`, 断言 `player.playPause` 绑到 Space, 改绑后 `Shortcut` 跟上, 设置页列出全部动作. 绑定一律读 `Actions.overrides` / `Actions.keymap` / `Actions.entries` 这类带 NOTIFY 的属性 (登记引起的 `changed` 攒到下一轮事件循环只发一次, 改绑立即发); 别写 `{ Actions.revision; return Actions.keys(id) }`, AOT 会把没用到值的那句读取优化掉, 绑定就不再更新. 同理 `EffectsPopup.value()` 这类靠计数器 `rev` 刷新的函数要真的用到它的值 (`rev < 0 ? "" : ...`), `app_self_test` 的 effects 项检查 rev 变了绑定会重跑.
 
 ## 以后
 

@@ -4,7 +4,8 @@
 //   --screenshot-all          in dark and light to DIR/<theme>-<NN>-<name>.png, then quit
 //   --shot-data DIR           fixtures for the shots (scripts/shot-data.sh makes them)
 //   --bench-switch DIR        hold → through the images of DIR and print time to first pixels and to sharp
-//   --bench-open PATH         from a cold thumbnail cache: time to the first image and to every visible thumbnail
+//   --bench-open PATH         from a cold thumbnail cache: time to the first image and to every visible thumbnail;
+//                             a video prints the open trace (HX_MITEMITE_TRACE_OPEN, src/core/OpenTrace.h)
 //   --new-window              do not hand the file to a running HX-MiteMite
 //   --self-test [file...]     check QML, libvips and libmpv on the given images and videos without a window, then quit
 #include "DesktopBus.h"
@@ -12,6 +13,7 @@
 #include "MediaSession.h"
 #include "MiteMiteTypes.h"
 #include "MpvItem.h"
+#include "OpenTrace.h"
 #include "QuitGuard.h"
 #include "ui/LoadBench.h"
 #include "ui/MiteMiteApp.h"
@@ -141,6 +143,7 @@ int main(int argc, char *argv[])
     QElapsedTimer sinceStart;
     sinceStart.start();
     QGuiApplication app(argc, argv);
+    mitemite::trace::mark("qt app");
     QGuiApplication::setApplicationName(QStringLiteral("hx-mitemite"));
     QGuiApplication::setApplicationDisplayName(QStringLiteral("HX-MiteMite"));
     QGuiApplication::setApplicationVersion(QStringLiteral(MITEMITE_VERSION));
@@ -218,6 +221,8 @@ int main(int argc, char *argv[])
         return 1;
     hxui::update::confirmSwap(swapRecord);
     auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().constFirst());
+    mitemite::trace::mark("qml loaded");
+    QObject::connect(window, &QQuickWindow::frameSwapped, window, [] { mitemite::trace::mark("window frame"); });
 
     if (cli.start.shooting) {
         auto *shooter = new mitemite::Shooter(window, cli.shotDir, &app);

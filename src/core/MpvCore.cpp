@@ -2,6 +2,7 @@
 
 #include "ExternalTracks.h"
 #include "MpvNode.h"
+#include "OpenTrace.h"
 
 #include <QFile>
 #include <QFileInfo>
@@ -10,6 +11,7 @@
 #include <mpv/client.h>
 
 #include <algorithm>
+#include <iterator>
 #include <clocale>
 #include <cmath>
 #include <vector>
@@ -265,6 +267,12 @@ void MpvCore::handleEvent(const mpv_event *ev)
         handleProperty(ev->reply_userdata, p->format == MPV_FORMAT_NONE ? nullptr : p->data);
         break;
     }
+    case MPV_EVENT_SET_PROPERTY_REPLY: {
+        const quint64 index = ev->reply_userdata - kEnhanceReply;
+        if (ev->error < 0 && ev->reply_userdata >= kEnhanceReply && index < std::size(enhance::kManaged))
+            qWarning("mpv: cannot set %s: %s", enhance::kManaged[index], mpv_error_string(ev->error));
+        break;
+    }
     case MPV_EVENT_START_FILE:
         m_lastErrorLog.clear();
         if (!m_error.isEmpty()) {
@@ -273,6 +281,7 @@ void MpvCore::handleEvent(const mpv_event *ev)
         }
         break;
     case MPV_EVENT_FILE_LOADED: {
+        trace::mark("file loaded");
         // the tracks as they are now, so fileLoaded handlers pick among this file's tracks, not the last one's
         NodeGuard tracks;
         if (mpv_get_property(m_handle.get(), "track-list", MPV_FORMAT_NODE, &tracks.node) >= 0)
@@ -383,6 +392,8 @@ void MpvCore::handleProperty(quint64 id, const void *data)
         const QVariantMap m = node().toMap();
         const QSize s(m.value(QStringLiteral("dw")).toInt(), m.value(QStringLiteral("dh")).toInt());
         if (s != m_videoSize) {
+            if (!s.isEmpty())
+                trace::mark("video size");
             m_videoSize = s;
             emit videoSizeChanged();
             if (!s.isEmpty() && s != m_enhanceTarget.source) {
@@ -486,6 +497,7 @@ void MpvCore::load(const QString &path)
         mpv_set_property(m_handle.get(), "sub-delay", MPV_FORMAT_DOUBLE, &m_subDelayBase);
     if (m_externalTracks)
         setExternalFiles(path);
+    trace::mark("loadfile");
     command({QStringLiteral("loadfile"), path, QStringLiteral("replace")});
 }
 

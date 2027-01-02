@@ -1,5 +1,7 @@
 #include "MpvItem.h"
 
+#include "OpenTrace.h"
+
 #include <QGuiApplication>
 #include <QOpenGLContext>
 #include <QOpenGLFramebufferObject>
@@ -54,7 +56,7 @@ public:
         if (!m_ctx)
             return;
         // consume the update mpv signalled (and run work its VO queued for this thread) before drawing
-        mpv_render_context_update(m_ctx);
+        const bool frame = mpv_render_context_update(m_ctx) & MPV_RENDER_UPDATE_FRAME;
         QOpenGLFramebufferObject *fbo = framebufferObject();
         mpv_opengl_fbo target{static_cast<int>(fbo->handle()), fbo->width(), fbo->height(), 0};
         int flipY = 0; // an FBO wants GL orientation: the item shows it upright as is
@@ -63,6 +65,11 @@ public:
                                      {MPV_RENDER_PARAM_INVALID, nullptr}};
         mpv_render_context_render(m_ctx, params);
         QQuickOpenGLUtils::resetOpenGLState();
+        if (frame && trace::enabled()) {
+            trace::mark("first frame");
+            if (trace::seen("glsl-shaders set"))
+                trace::mark("first enhanced frame");
+        }
     }
 
 private:
@@ -88,6 +95,7 @@ private:
             return;
         }
         mpv_render_context_set_update_callback(m_ctx, &MpvRenderer::onUpdate, this);
+        trace::mark("render context");
         // a file loaded before this point would open without video, so the item loads only now
         QMetaObject::invokeMethod(
             qGuiApp,
@@ -123,6 +131,7 @@ private:
 
 MpvItem::MpvItem(QQuickItem *parent) : QQuickFramebufferObject(parent), m_core(new MpvCore(playerOptions(), this))
 {
+    trace::mark("player created"); // QML 的播放页和 mpv_initialize
     forwardSignals();
 }
 
@@ -144,6 +153,7 @@ void MpvItem::setPath(const QString &path)
     if (path == m_path)
         return;
     m_path = path;
+    trace::mark("player path");
     emit pathChanged();
     if (path.isEmpty())
         m_core->stop();

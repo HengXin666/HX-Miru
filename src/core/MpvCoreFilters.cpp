@@ -1,5 +1,6 @@
 // MpvCore's filters: picture enhancement (vf / shaders), 补帧 with its governor, and the audio preset (af)
 #include "MpvCore.h"
+#include "OpenTrace.h"
 
 #include <QDir>
 #include <QFile>
@@ -284,8 +285,15 @@ bool MpvCore::applyEnhance()
     for (auto it = want.cbegin(); it != want.cend(); ++it) {
         if (m_enhanceApplied.value(it.key()) == it.value())
             continue;
-        if (mpv_set_property_string(h, it.key().constData(), it.value().constData()) < 0)
-            qWarning("mpv: cannot set %s=%s", it.key().constData(), it.value().constData());
+        // not waited for: setting a new chain while a file plays blocked the caller 0.17-0.37 s before mpv drew
+        // the next frame (bench/open_bench.py --apply late vs async, #81). mpv runs a client's requests in order,
+        // so a later set or read sees this one; a refusal comes back in handleEvent
+        const char *value = it.value().constData();
+        const auto index = std::find(std::begin(enhance::kManaged), std::end(enhance::kManaged), it.key()) -
+                           std::begin(enhance::kManaged);
+        mpv_set_property_async(h, kEnhanceReply + quint64(index), it.key().constData(), MPV_FORMAT_STRING, &value);
+        if (it.key() == "glsl-shaders" && !it.value().isEmpty())
+            trace::mark("glsl-shaders set");
         m_enhanceApplied.insert(it.key(), it.value());
     }
     writeView(); // right after the shaders: a new crop moves mpv's zoom and pan with it

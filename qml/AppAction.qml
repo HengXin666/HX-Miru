@@ -23,6 +23,7 @@ Shortcut {
     }
 
     context: Qt.WindowShortcut
-    sequences: Actions.keymap[actionId] || []
+    // the user's rebinding, else the defaults: not keymap, which fills in only once the action has registered
+    sequences: Actions.overrides[actionId] ?? defaultKeys
     Component.onCompleted: Actions.add(action)
 }

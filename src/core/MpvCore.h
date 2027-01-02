@@ -187,6 +187,8 @@ private:
     void setTracks(const QVariantList &list);
     static void onWakeup(void *ctx);
     bool applyEnhance(); // true when enhanceInfo changed
+    // reply_userdata of applyEnhance's sets: this plus the option's index in enhance::kManaged
+    static constexpr quint64 kEnhanceReply = 1000;
     void viewMoved();    // applies a size or split change at most once per 60 ms
     // the chain as it runs: each shader rewritten to follow the view, with the crop and comparison shaders around it
     QByteArray localShaders(const QByteArray &chain);

@@ -104,9 +104,20 @@ void ActionRegistry::add(QObject *action)
     m_entries.append(added);
     connect(action, &QObject::destroyed, this, [this, action] {
         m_entries.removeIf([&](const Entry &e) { return e.object == action || !e.object; });
-        emit changed();
+        changedLater();
     });
-    emit changed();
+    changedLater();
+}
+
+void ActionRegistry::changedLater()
+{
+    if (m_changedQueued)
+        return;
+    m_changedQueued = true;
+    QMetaObject::invokeMethod(this, [this] {
+        m_changedQueued = false;
+        emit changed();
+    }, Qt::QueuedConnection);
 }
 
 QVariantList ActionRegistry::list() const
@@ -146,6 +157,14 @@ QVariantMap ActionRegistry::keymap() const
     return out;
 }
 
+QVariantMap ActionRegistry::overrides() const
+{
+    QVariantMap out;
+    for (auto it = m_overrides.cbegin(); it != m_overrides.cend(); ++it)
+        out.insert(it.key(), it.value());
+    return out;
+}
+
 bool ActionRegistry::trigger(const QString &id)
 {
     const Entry *e = find(id);
@@ -181,6 +200,7 @@ void ActionRegistry::setKeys(const QString &id, const QStringList &keys)
     else
         m_overrides.insert(id, n);
     save();
+    emit overridesChanged();
     emit changed();
 }
 
@@ -188,6 +208,7 @@ void ActionRegistry::reset(const QString &id)
 {
     if (m_overrides.remove(id)) {
         save();
+        emit overridesChanged();
         emit changed();
     }
 }
@@ -198,6 +219,7 @@ void ActionRegistry::resetAll()
         return;
     m_overrides.clear();
     save();
+    emit overridesChanged();
     emit changed();
 }
 
