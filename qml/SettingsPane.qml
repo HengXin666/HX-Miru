@@ -9,6 +9,10 @@ FocusScope {
     id: pane
     property string current: "" // a group's title; empty: the first
     property var groups: [] // the loaded SettingsSections, by order
+    // the groups load when the page is first shown: building them (快捷键 lists every action) took about half of
+    // the window's first frame on a start that opens a video (#83)
+    property bool opened: false
+    onVisibleChanged: if (visible) opened = true
     function collect() {
         const out = [];
         for (let i = 0; i < loaders.count; ++i) {
@@ -58,6 +62,7 @@ FocusScope {
                 Loader {
                     required property string modelData
                     anchors.fill: parent
+                    active: pane.opened
                     source: modelData
                     visible: item !== null && pane.shown === item
                     onLoaded: pane.collect()
