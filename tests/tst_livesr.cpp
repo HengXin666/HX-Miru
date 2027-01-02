@@ -87,16 +87,26 @@ private slots:
                  QStringLiteral("/c/span_NVIDIA-GeForce-RTX-4080-Laptop-GPU_trt11.5.0_1280x720.engine"));
     }
 
-    // 720p film keeps up, 1080p film and 720p at 补帧 x2 do not (kPixelRate from the 4080 bench)
+    // 720p film keeps up, 1080p film and 720p at 补帧 x2 or 60 fps do not (kPixelRate from the 4080 bench)
     void realTimeGate()
     {
         QVERIFY(keepsUp({1280, 720}, 23.976));
         QVERIFY(keepsUp({1280, 720}, 30));
+        QVERIFY(!keepsUp({1280, 720}, 60));
         QVERIFY(!keepsUp({1920, 1080}, 23.976));
         QVERIFY(!keepsUp({1280, 720}, 2 * 23.976));
         QVERIFY(keepsUp({854, 480}, 60));
         QVERIFY(!keepsUp({}, 24));
         QVERIFY(!keepsUp({1280, 720}, 0));
+    }
+
+    void onlySmallSources()
+    {
+        QVERIFY(smallEnough({1280, 720}));
+        QVERIFY(smallEnough({720, 1280})); // a phone video on its side
+        QVERIFY(smallEnough({854, 480}));
+        QVERIFY(!smallEnough({1920, 1080}));
+        QVERIFY(!smallEnough({1440, 810}));
     }
 
     void filterEntry()
@@ -157,7 +167,8 @@ private slots:
         QTemporaryDir d;
         fakeRuntime(d.path(), "echo engine > \"$2\"\n");
         Tier tier(pathsIn(d.path()));
-        QVERIFY(tier.pick({1920, 1080}, 23.976).note.startsWith(QStringLiteral("显卡跟不上 1920x1080")));
+        QCOMPARE(tier.pick({1920, 1080}, 10).note, QStringLiteral("只用于 720p 及以下片源"));
+        QVERIFY(tier.pick({1280, 720}, 60).note.startsWith(QStringLiteral("显卡跟不上 1280x720")));
         QVERIFY(!QDir(d.path() + QStringLiteral("/cache")).exists()); // no build for a size that would not run
         QVERIFY(!settle(tier, {1280, 720}, 24).vf.isEmpty());
         tier.failed({1280, 720});

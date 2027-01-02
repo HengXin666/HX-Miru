@@ -88,6 +88,11 @@ QString engineFile(const QString &cacheDir, const QString &gpu, const QString &t
     return QDir(cacheDir).filePath(QStringLiteral("span_%1_trt%2_%3.engine").arg(g, trtVersion, sizeKey(input)));
 }
 
+bool smallEnough(QSize source)
+{
+    return !source.isEmpty() && std::min(source.width(), source.height()) <= kMaxLines;
+}
+
 bool keepsUp(QSize source, double fps)
 {
     return !source.isEmpty() && fps > 0 && fps * double(source.width()) * source.height() <= kPixelRate;
@@ -129,6 +134,8 @@ Pick Tier::pick(QSize source, double fps)
         return {{}, QStringLiteral("高档要 NVIDIA 显卡驱动")};
     if (source.isEmpty())
         return {};
+    if (!smallEnough(source))
+        return {{}, QStringLiteral("只用于 720p 及以下片源")};
     if (!keepsUp(source, fps))
         return {{}, QStringLiteral("显卡跟不上 %1 × %2 fps").arg(sizeKey(source)).arg(fps, 0, 'f', 0)};
     if (const auto it = m_failed.constFind(sizeKey(source)); it != m_failed.cend())

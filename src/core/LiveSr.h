@@ -51,6 +51,9 @@ QString engineFile(const QString &cacheDir, const QString &gpu, const QString &t
 // Source pixels a second SPAN turns out on an RTX 4080 Laptop (driver 620.85, TensorRT 11.5 fp16): the engine alone
 // took 23.5 ms for a 720p frame and 48.4 ms for 1080p (#88), about 40 MP/s; this leaves room for the conversions
 inline constexpr double kPixelRate = 37e6;
+// SPAN is only for sources up to 720 lines (its 2x then stays within 1440p, the screens it is for)
+inline constexpr int kMaxLines = 720;
+bool smallEnough(QSize source);
 // fps: frames a second reaching SPAN, the 补帧 multiplier included
 bool keepsUp(QSize source, double fps);
 

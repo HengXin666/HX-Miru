@@ -310,26 +310,21 @@ bool MpvCore::applyEnhance()
         const QByteArray base = m_enhanceBase.value("vf");
         want.insert("vf", base.isEmpty() ? rife : base + ',' + rife); // after the user's own filters
     }
-    // 真人 + 高: SPAN in place of the GLSL chain once its runtime, an engine for this size and the GPU time are there;
-    // after RIFE, which then finds its flow on the smaller frames
+    // 真人 + 高: SPAN for the GLSL chain when it is installed, built and keeps up; after RIFE (flow on small frames)
     m_spanOn = false;
     QString liveNote;
     if (m_enhance == enhance::Preset::Live && m_level == enhance::Level::High && !held &&
         enhance::upscale(m_enhanceTarget) > 1) {
         const double fps = (m_enhanceTarget.sourceFps > 0 ? m_enhanceTarget.sourceFps : 24.0) *
                            std::max(1, interpolationMultiplier());
-        livesr::Pick pick;
-        if (!livesr::vapoursynthLinked())
-            pick.note = QStringLiteral("此版本不含 vapoursynth");
-        else
-            pick = m_liveSr.pick(m_enhanceTarget.source, fps);
+        livesr::Pick pick = livesr::vapoursynthLinked() ? m_liveSr.pick(m_enhanceTarget.source, fps)
+                                                         : livesr::Pick{{}, QStringLiteral("此版本不含 vapoursynth")};
         if (!pick.vf.isEmpty() && !interp::prepareRuntime())
             pick = {{}, QStringLiteral("vapoursynth 启动失败")};
         liveNote = pick.note;
         if (!pick.vf.isEmpty()) {
             m_spanOn = true;
             m_crop = {};
-            m_enhanceTarget.cropped = false;
             want.insert("glsl-shaders", m_enhanceBase.value("glsl-shaders"));
             const QByteArray vf = want.value("vf");
             want.insert("vf", vf.isEmpty() ? pick.vf : vf + ',' + pick.vf);
