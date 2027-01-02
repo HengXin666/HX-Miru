@@ -48,3 +48,16 @@ def test_file_setting_keys_by_content(tmp_path):
     k1 = b.identity({"workflow": str(w)})
     w.write_text('{"a": 1}')
     assert b.identity({"workflow": str(w)}) != k1
+
+
+def test_stream_hash_ignores_container_and_audio(clip, tmp_path):
+    from hx_refine import media
+
+    mkv = tmp_path / "same.mkv"
+    import subprocess
+
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-nostdin", "-i", str(clip), "-map", "0:v", "-c", "copy", str(mkv)], check=True
+    )
+    assert media.stream_hash(clip) == media.stream_hash(mkv)
+    assert len(media.stream_hash(clip)) == 64

@@ -90,11 +90,17 @@ def fast_key(path: Path) -> str:
 
 def stream_hash(path: Path) -> str:
     """sha256 of the first video stream's packets, independent of the container and the other tracks"""
-    r = _run(FFMPEG + ["-i", str(path), "-map", "0:v:0", "-c", "copy", "-f", "streamhash", "-hash", "sha256", "-"])
-    for line in r.stdout.splitlines():
-        if "SHA256=" in line:
-            return line.split("SHA256=", 1)[1].strip()
-    raise MediaError(f"no stream hash for {path}")
+    cmd = FFMPEG + ["-i", str(path), "-map", "0:v:0", "-c", "copy", "-f", "data", "-"]
+    h = hashlib.sha256()
+    n = 0
+    with subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE) as p:
+        for b in iter(lambda: p.stdout.read(1 << 20), b""):
+            h.update(b)
+            n += len(b)
+        err = p.stderr.read().decode(errors="replace")
+    if p.returncode != 0 or n == 0:
+        raise MediaError(f"no stream hash for {path}: " + " | ".join(err.strip().splitlines()[-3:]))
+    return h.hexdigest()
 
 
 def sha256_file(path: Path) -> str:
