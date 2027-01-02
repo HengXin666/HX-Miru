@@ -151,10 +151,33 @@ void configureUpdates(hxui::HxUpdater &updater, hxui::HxReleaseNotes &notes, boo
 
 } // namespace
 
+namespace {
+
+// `hx-mitemite [file]`, as the file manager starts it: the one launch that can hand over before Qt starts
+bool plainOpen(int argc, char *argv[])
+{
+    return argc == 1 || (argc == 2 && argv[1][0] != '-');
+}
+
+} // namespace
+
 int main(int argc, char *argv[])
 {
     QElapsedTimer sinceStart;
     sinceStart.start();
+    // a double-clicked file goes to the running instance before QGuiApplication connects to the display and loads
+    // the platform plugin, which a launch that exits right away does not need
+    const bool triedEarly = plainOpen(argc, argv);
+    if (triedEarly) {
+        const QString path = argc == 2 ? QFileInfo(QString::fromLocal8Bit(argv[1])).absoluteFilePath() : QString();
+        mitemite::trace::mark("handoff");
+        if (mitemite::SingleInstance::handOff(mitemite::SingleInstance::defaultSocketPath(), path,
+                                              qEnvironmentVariable("XDG_ACTIVATION_TOKEN"))) {
+            mitemite::trace::mark("handoff ok");
+            return 0;
+        }
+        mitemite::trace::mark("no running instance");
+    }
     QGuiApplication app(argc, argv);
     mitemite::trace::mark("qt app");
     QGuiApplication::setApplicationName(QStringLiteral("hx-mitemite"));
@@ -168,7 +191,8 @@ int main(int argc, char *argv[])
     const bool tool = cli.start.shooting || !cli.benchDir.isEmpty() || !cli.loadBench.isEmpty() || !cli.pageBench.isEmpty()
         || cli.selfTest;
     mitemite::SingleInstance single(mitemite::SingleInstance::defaultSocketPath());
-    if (!tool && !cli.newWindow && single.handOff(cli.start.path, qEnvironmentVariable("XDG_ACTIVATION_TOKEN")))
+    if (!tool && !cli.newWindow && !triedEarly &&
+        single.handOff(cli.start.path, qEnvironmentVariable("XDG_ACTIVATION_TOKEN")))
         return 0;
     // a freshly installed build counts its starts until the window is up; past the limit the previous one runs
     const QString swapRecord = tool ? QString() : hxui::update::swapRecordForAppImage(QStringLiteral("HX-MiteMite"));
@@ -203,6 +227,7 @@ int main(int argc, char *argv[])
     mitemite::MiteMiteApp::setInstance(&state);
     if (!tool && !cli.newWindow && single.listen())
         QObject::connect(&single, &mitemite::SingleInstance::received, &state, &mitemite::MiteMiteApp::handOff);
+    mitemite::trace::mark("app state");
 
     // the player as the desktop sees it (MPRIS2, idle inhibition, org.hx.MiteMite1); SIGTERM/SIGINT/SIGHUP and the
     // session's commit save the watch position before quitting. Tools get the session but stay off the bus

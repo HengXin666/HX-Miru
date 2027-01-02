@@ -271,6 +271,8 @@ private:
     QSizeF m_viewPx;
     int m_rotate = 0;
     QRect m_crop;           // what the crop shader keeps, empty for none
+    QByteArray m_chainPasses; // the chain localShaders made, without the crop and split passes
+    QByteArray m_armedPasses; // the passes the crash guard was last armed for; empty while the stock chain runs
     video::ZoomPan m_mpvView; // what mpv was last given
     Compare m_compare;
     QTimer m_viewThrottle;  // single shot; a change while it runs waits for it

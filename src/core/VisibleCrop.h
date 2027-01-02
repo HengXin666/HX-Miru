@@ -36,8 +36,12 @@ inline constexpr double kPanMargin = 0.25;
 
 // The rectangle the crop shader keeps (decoded pixels): `visible` grown by margin of its size on each side, then
 // to the frame's own aspect (mpv sizes the cropped texture as the whole frame scaled down, the same on both axes),
-// kept in the frame. Empty when that would be (nearly) the whole frame: then nothing is cropped
-QRect bake(QRectF visible, QSize frame, double margin);
+// kept in the frame. Empty when that would be (nearly) the whole frame: then nothing is cropped. previous is the
+// crop the view just left: on an axis where the view went past it, the new crop sits kLead of the margin further
+// that way, so a drag that goes on crosses fewer crops (each one rebuilds mpv's hook chain)
+QRect bake(QRectF visible, QSize frame, double margin, QRect previous = {});
+// Share of the margin moved ahead of a pan: ahead 1 + kLead, behind 1 - kLead of it, the same size
+inline constexpr double kLead = 0.5;
 // A crop still serves while it holds the visible part and is not much larger than the visible part needs
 // (zoomed further in, the shaders would work mostly off screen)
 bool serves(QRect crop, QRectF visible, QSize frame);

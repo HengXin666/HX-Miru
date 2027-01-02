@@ -106,6 +106,45 @@ private slots:
         QVERIFY(crop::serves({}, QRectF(0, 0, 1920, 1080), k1080));
         QVERIFY(!crop::serves({}, visible, k1080));
     }
+    // A crop baked as the view leaves the last one leans the way it went, at the same size; a zoom (the view's
+    // centre where the crop's was) keeps it centred
+    void rebakeLeansAheadOfThePan()
+    {
+        const QRectF visible(480, 270, 480, 270);
+        const QRect first = crop::bake(visible, k1080, crop::kPanMargin);
+        const QRectF right = visible.translated(150, 0); // past the 120 px margin
+        QVERIFY(!crop::serves(first, right, k1080));
+        const QRect centred = crop::bake(right, k1080, crop::kPanMargin);
+        const QRect ahead = crop::bake(right, k1080, crop::kPanMargin, first);
+        QCOMPARE(ahead.size(), centred.size());
+        QVERIFY(QRectF(ahead).contains(right));
+        QCOMPARE(ahead.top(), centred.top());
+        QCOMPARE(ahead.x() - centred.x(), int(std::lround(crop::kLead * crop::kPanMargin * right.width())));
+        const QRectF zoomed(540, 304, 360, 202);
+        QCOMPARE(crop::bake(zoomed, k1080, crop::kPanMargin, first), crop::bake(zoomed, k1080, crop::kPanMargin));
+    }
+    // A steady drag across the frame, a pixel at a time: leaning ahead needs a third fewer crops, and every crop
+    // holds what the view shows
+    void steadyDragCrossesFewerCrops()
+    {
+        const auto drag = [](bool lean) {
+            QRectF visible(0, 405, 480, 270);
+            QRect c = crop::bake(visible, k1080, crop::kPanMargin);
+            int crops = 1;
+            for (; visible.right() < k1080.width(); visible.translate(1, 0)) {
+                if (crop::serves(c, visible, k1080))
+                    continue;
+                c = crop::bake(visible, k1080, crop::kPanMargin, lean ? c : QRect());
+                ++crops;
+                if (!QRectF(c).contains(visible.intersected(QRectF(0, 0, 1920, 1080))))
+                    return -1;
+            }
+            return crops;
+        };
+        const int centred = drag(false), ahead = drag(true);
+        QVERIFY(ahead > 0 && centred > 0);
+        QVERIFY2(ahead * 4 <= centred * 3, qPrintable(QStringLiteral("%1 vs %2").arg(ahead).arg(centred)));
+    }
     // A drag moves the picture exactly with the cursor: the frame point under the cursor before a move is under the
     // cursor after it, at every zoom, in a view of any shape, and on a HiDPI screen where the pointer moves in
     // logical pixels and mpv draws in device pixels. An axis where the picture fits the view does not move

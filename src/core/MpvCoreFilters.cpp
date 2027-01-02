@@ -154,6 +154,7 @@ QByteArray MpvCore::localShaders(const QByteArray &chain)
             m_enhanceProblem = bad;
             m_crop = {};
             m_chainDir.clear();
+            m_chainPasses.clear();
             return m_enhanceBase.value("glsl-shaders");
         }
     const QSize frame = m_signal.size;
@@ -162,7 +163,8 @@ QByteArray MpvCore::localShaders(const QByteArray &chain)
     // describes; it is kept while it holds the visible part, so small pans move mpv's zoom alone
     QRect crop;
     if (m_enhance == enhance::Preset::Anime && !view.isEmpty() && m_rotate % 180 == 0)
-        crop = crop::serves(m_crop, view.source, frame) ? m_crop : crop::bake(view.source, frame, crop::kPanMargin);
+        crop = crop::serves(m_crop, view.source, frame) ? m_crop
+                                                         : crop::bake(view.source, frame, crop::kPanMargin, m_crop);
     QStringList all;
     if (!crop.isEmpty())
         all << shaderFile(enhance::cropShader(crop));
@@ -179,8 +181,16 @@ QByteArray MpvCore::localShaders(const QByteArray &chain)
     if (all.contains(QString())) { // no temporary directory: the stock chain on the whole frame
         m_crop = {};
         m_chainDir = m_enhanceTarget.shaderDir;
+        m_chainPasses = chain;
         return chain;
     }
+    // the passes without the crop and the split line, which move with the view
+    QStringList passes = all;
+    if (!crop.isEmpty())
+        passes.removeFirst();
+    if (comparing)
+        passes.removeLast();
+    m_chainPasses = passes.join(u':').toUtf8();
     m_crop = crop;
     m_chainDir = m_generated->path();
     return all.join(u':').toUtf8();
@@ -324,9 +334,17 @@ bool MpvCore::applyEnhance()
         mpv_set_property_async(h, kEnhanceReply + quint64(index), it.key().constData(), MPV_FORMAT_STRING, &value);
         if (it.key() == "glsl-shaders" && !it.value().isEmpty())
             trace::mark("glsl-shaders set");
-        if (it.key() == "glsl-shaders" && it.value() != m_enhanceBase.value("glsl-shaders") && m_guard) {
-            m_guard->arm();
-            m_guardSettle.start();
+        // a new crop or split line reuses passes that drew: arming writes and syncs a file on this thread, which
+        // during a drag is the only disk wait left
+        if (it.key() == "glsl-shaders" && m_guard) {
+            const bool stock = it.value() == m_enhanceBase.value("glsl-shaders");
+            if (stock)
+                m_armedPasses.clear();
+            else if (m_chainPasses != m_armedPasses) {
+                m_guard->arm();
+                m_guardSettle.start();
+                m_armedPasses = m_chainPasses;
+            }
         }
         m_enhanceApplied.insert(it.key(), it.value());
     }

@@ -17,8 +17,14 @@ public:
 
     // $XDG_RUNTIME_DIR/hx-mitemite.sock (QStandardPaths::RuntimeLocation)
     static QString defaultSocketPath();
-    // Gives path (empty: just raise) and token to the running instance; true when it took them
-    bool handOff(const QString &path, const QString &activationToken) const;
+    // Gives path (empty: just raise) and token to the running instance; true when it took them. Plain POSIX
+    // socket calls, no Qt event machinery: it runs before QGuiApplication, so a launch that only hands its file
+    // over never connects to the display
+    static bool handOff(const QString &socketPath, const QString &path, const QString &activationToken);
+    bool handOff(const QString &path, const QString &activationToken) const
+    {
+        return handOff(m_socketPath, path, activationToken);
+    }
     // Becomes the running instance; false when another one holds the socket
     bool listen();
     // Stops being the running instance (before starting an updated build, which would hand itself back otherwise)
