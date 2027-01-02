@@ -68,6 +68,20 @@ jobs:
       - name: Release pruning (packaging/prune-releases.sh)
         run: packaging/tests/prune-releases-test.sh
 
+  # the offline refine tier's own process (tools/hx-refine): queue, segments, resume, reference backend end to end
+  hx-refine:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: tools/hx-refine
+    steps:
+      - uses: actions/checkout@v4
+      - name: ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+      - uses: astral-sh/setup-uv@v5
+      - name: Tests (uv.lock)
+        run: uv run --frozen pytest -q
+
   # packaging/default-apps.sh against KDE's own resolver (KApplicationTrader over a fresh ksycoca); Ubuntu 24.04 has
   # no KF6, Debian trixie does
   default-apps:
