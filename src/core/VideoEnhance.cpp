@@ -69,9 +69,10 @@ double upscale(const Target &t)
 {
     if (t.source.isEmpty())
         return 0;
+    const QSize shown = t.quarterTurn ? t.source.transposed() : t.source;
     double fit = 0;
     if (!t.screen.isEmpty())
-        fit = std::min(double(t.screen.width()) / t.source.width(), double(t.screen.height()) / t.source.height());
+        fit = std::min(double(t.screen.width()) / shown.width(), double(t.screen.height()) / shown.height());
     return std::max(fit, t.viewScale);
 }
 

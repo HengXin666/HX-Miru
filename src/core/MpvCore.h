@@ -3,6 +3,7 @@
 
 #include "AudioEffect.h"
 #include "EffectStatus.h"
+#include "EnhanceGuard.h"
 #include "Interpolation.h"
 #include "MpvConfig.h"
 #include "PlaybackBadges.h"
@@ -194,6 +195,7 @@ private:
     QByteArray localShaders(const QByteArray &chain);
     QString shaderFile(const enhance::Shader &shader);
     QString followingCopy(const QString &bundled);
+    QString shaderProblem(const QString &bundled); // enhance::planeOverflow of a bundled shader, cached
     void writeView(); // video-zoom / video-pan for m_view, compensated for the crop
     void applyAudioFx();
     bool updateAudioFxInfo(); // true when audioFxInfo changed
@@ -271,6 +273,10 @@ private:
     bool m_viewPending = false;
     std::unique_ptr<QTemporaryDir> m_generated; // the generated and rewritten shaders, removed with the player
     QHash<QString, QString> m_following;        // bundled shader -> its view-following copy
+    QHash<QString, QString> m_shaderProblems;   // bundled shader -> why it must not run, empty when it may
+    QString m_enhanceProblem;                   // why the chain was left out this time, empty when it runs
+    std::unique_ptr<enhance::CrashGuard> m_guard; // windowed players only
+    QTimer m_guardSettle;                       // a set chain that drew this long disarms the guard
     QString m_chainDir;                         // where the running chain's shaders are
 };
 

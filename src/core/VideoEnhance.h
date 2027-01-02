@@ -27,6 +27,7 @@ struct Target
     double displayFps = 0; // the screen's refresh rate; 0 while unknown
     double viewScale = 0;  // screen pixels per video pixel as shown now, the player's zoom included; 0 while unknown
     bool cropped = false;  // the shaders run on the visible part of a zoomed picture only
+    bool quarterTurn = false; // rotated by 90 or 270 degrees: shown with the source's sides swapped
 };
 
 // Every option a preset may set. Off puts back what they were before the first preset (mpv.conf included)
