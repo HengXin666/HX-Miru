@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # packaging/update.sh against releases on disk (MITEMITE_RELEASE_BASE=file://...) carrying fake AppImages and HX-UI-Qt's
 # hx-appimage-install.sh: install, upgrade, other apps' builds in ~/Apps/.old left alone, 3 kept, the HX-Miru name,
-# a tampered install script refused, rollback
+# a tampered install script refused, the rollback hint, rollback
 # Usage: update-test.sh <path of HX-UI-Qt packaging/hx-appimage-install.sh>
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -52,6 +52,8 @@ check "HX-Miru name is a link to the new one" [ "$(readlink "${A}/HX-Miru.AppIma
 check "HX-Miru build kept in .old" grep -qx miru "$(ls "${A}"/.old/HX-Miru-*.AppImage)"
 for v in 1.1.0 1.2.0 1.3.0 1.4.0 1.5.0; do check "upgrade to ${v}" upd "${v}"; done
 check "link to 1.5.0" linked 1.5.0
+check "rollback hint is update.sh rollback" grep -q 'was 1.4.0; back with: update.sh rollback)' "${d}/out"
+check "no temporary path in the output" not grep -qF "${TMPDIR}" "${d}/out"
 check "3 builds of HX-MiteMite kept" [ "$(mine)" = 3 ]
 for f in HX-Island-0.1.0-x86_64.AppImage HX-Island-0.2.0-x86_64.AppImage HX-Erabu.prev HX-Tokei-legacy.AppImage; do
     check "other app's ${f} untouched" grep -qx other "${A}/.old/${f}"

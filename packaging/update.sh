@@ -73,7 +73,9 @@ esac
 
 # an older release's installer (--tag) has no --extract and installs the AppImage as before
 grep -q -- '--extract)' "${tmp}/${SCRIPT}" && args+=(--extract)
-bash "${tmp}/${SCRIPT}" install --app "${APP}" --base "${base}" --self-test --desktop "${args[@]}"
+# the installer names itself for the way back, but its copy in ${tmp} is gone once this exits
+bash "${tmp}/${SCRIPT}" install --app "${APP}" --base "${base}" --self-test --desktop "${args[@]}" |
+    sed -u "s|back with: .* rollback --app ${APP})|back with: update.sh rollback)|"
 
 legacy="${APPS_DIR}/HX-Miru.AppImage"
 if [[ -e "${legacy}" || -L "${legacy}" ]]; then
