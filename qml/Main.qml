@@ -126,11 +126,7 @@ AppWindow {
     // 设置 → 更新 on 更新日志 (0) or 版本对比 (1)
     function showReleaseNotes(tab) {
         openSettings("更新");
-        pages.withPage("settings", s => {
-            const g = s.groups.find(x => x.title === "更新"); // built with the page: the section asked for comes first
-            if (g)
-                g.tab = tab;
-        });
+        pages.withPage("settings", s => s.withGroup("更新", g => g.tab = tab)); // once its sections are built
     }
     // from: "anime" or "recent" when started from that shelf, so back returns there; else back to the video's folder
     function playVideo(p, from) {
