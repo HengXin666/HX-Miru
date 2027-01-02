@@ -48,8 +48,14 @@ class Manifest:
         f = self.dir / e["file"]
         return f.is_file() and sha256_file(f) == e["sha256"]
 
-    def record(self, i: int, start: int, count: int, path: Path):
-        self.data["segments"][str(i)] = {"file": path.name, "start": start, "count": count, "sha256": sha256_file(path)}
+    def record(self, i: int, start: int, count: int, path: Path, frames_out: int | None = None):
+        self.data["segments"][str(i)] = {
+            "file": path.name,
+            "start": start,
+            "count": count,
+            "frames_out": count if frames_out is None else frames_out,
+            "sha256": sha256_file(path),
+        }
         self.save()
 
     def set_final(self, path: Path | None):

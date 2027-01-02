@@ -7,6 +7,7 @@ import os
 import shutil
 import time
 from dataclasses import dataclass
+from fractions import Fraction
 from pathlib import Path
 
 from . import PIPELINE_VERSION, backends, media, paths, pause
@@ -16,8 +17,26 @@ from .manifest import Manifest, seg_name
 FINAL = "final.mkv"
 EX_PAUSED = 75  # EX_TEMPFAIL: stopped on purpose, run again later
 
-# pipeline params and their defaults; the backend's own settings are filled by the backend
-RUNNER_DEFAULTS = {"segment_frames": 300, "context": 0, "encoder": "x264"}
+# pipeline params and their defaults; the backend's own settings are filled by the backend. fps: a target frame rate
+# (60) reached by the rife post step after the backend; empty keeps the source rate
+RUNNER_DEFAULTS = {"segment_frames": 300, "context": 0, "encoder": "x264", "fps": ""}
+
+
+def rate_ratio(target: str, src_fps: Fraction) -> Fraction:
+    """Output frames per source frame; 1 when no target or the source is already at least that fast"""
+    if not target:
+        return Fraction(1)
+    t = Fraction(target)
+    # an NTSC-family source (30000/1001) goes to 60000/1001, not 60, so the ratio stays whole
+    if src_fps.denominator == 1001 and t.denominator == 1:
+        t = t * 1000 / 1001
+    return t / src_fps if t > src_fps else Fraction(1)
+
+
+def align(n: int, ratio: Fraction) -> int:
+    """n rounded up so n * ratio is whole: segment starts and context then land on output frames"""
+    d = ratio.denominator
+    return -(-n // d) * d
 
 
 def runner_params(backend: backends.Backend, params: dict) -> dict:
@@ -97,7 +116,12 @@ def run_job(q: JobQueue, job: Job, check_pause=pause.reason) -> str:
     stream_sha = media.stream_hash(src)
     key = cache_key(stream_sha, backend, job.params)
     out_dir = paths.ensure(paths.jobs_dir() / key)
-    seg_n = rp["segment_frames"]
+    ratio = rate_ratio(rp["fps"], info.fps)
+    seg_n = align(rp["segment_frames"], ratio)
+    ctx = align(rp["context"], ratio)
+    post_step = backends.get("rife60") if ratio != 1 else None
+    if post_step:
+        post_step.check(job.params)
     total = (info.frames + seg_n - 1) // seg_n
     q.update(job.id, state="running", cache_key=key, segments_total=total, message=None)
     header = {
@@ -133,19 +157,33 @@ def run_job(q: JobQueue, job: Job, check_pause=pause.reason) -> str:
             why = check_pause(backend.uses_gpu)
             if why:
                 raise Paused(why)
-            pre = min(rp["context"], start)
-            post = min(rp["context"], info.frames - start - count)
+            pre = min(ctx, start)
+            # interpolation needs the next segment's first frame
+            post = min(max(ctx, 1 if post_step else 0), info.frames - start - count)
             t0 = time.time()
             s_in, s_out = work / f"in_{i:05d}.mkv", work / f"out_{i:05d}{backend.out_ext}"
             media.extract(src, start - pre, pre + count + post, info.fps, s_in)
             backend.run(s_in, s_out, job.params, log)
+            want = count
+            if post_step:
+                s_post = work / f"post_{i:05d}.mkv"
+                post_step.run(
+                    s_out,
+                    s_post,
+                    {**job.params, "num": str(ratio.numerator), "den": str(ratio.denominator)},
+                    log,
+                )
+                s_out.unlink(missing_ok=True)
+                s_out = s_post
+                # the last segment keeps ceil(count * ratio), the others land whole by align
+                want = -(-count * ratio.numerator // ratio.denominator)
             tmp = work / seg.name
-            media.encode_segment(s_out, tmp, info.fps, pre, count, rp["encoder"])
+            media.encode_segment(s_out, tmp, info.fps * ratio, int(pre * ratio), want, rp["encoder"])
             got = media.count_frames(tmp)
-            if got != count:
-                raise media.MediaError(f"segment {i}: {got} frames, expected {count}")
+            if got != want:
+                raise media.MediaError(f"segment {i}: {got} frames, expected {want}")
             os.replace(tmp, seg)
-            man.record(i, start, count, seg)
+            man.record(i, start, count, seg, frames_out=want)
             for f in (s_in, s_out):
                 f.unlink(missing_ok=True)
             done += 1
@@ -157,8 +195,9 @@ def run_job(q: JobQueue, job: Job, check_pause=pause.reason) -> str:
     tmp = work / FINAL
     media.concat(segs, tmp)
     got = media.count_frames(tmp)
-    if got != info.frames:
-        raise media.MediaError(f"final has {got} frames, source {info.frames}")
+    want = info.frames if ratio == 1 else sum(e.get("frames_out", e["count"]) for e in man.data["segments"].values())
+    if got != want:
+        raise media.MediaError(f"final has {got} frames, expected {want}")
     os.replace(tmp, final)
     man.set_final(final)
     shutil.rmtree(work, ignore_errors=True)

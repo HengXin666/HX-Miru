@@ -3,12 +3,15 @@
     python -m hx_refine.backends.comfy run IN OUT --api URL --workflow GRAPH.json [--comfyui DIR --comfy_python PY]
     python -m hx_refine.backends.comfy stop
 
-GRAPH.json is an API-format ComfyUI graph; the string "{{input_image}}" marks the LoadImage input and every
-SaveImage node's images are collected. The server is started on demand (nice 19, --listen 127.0.0.1) and left up
+GRAPH.json is an API-format ComfyUI graph; the string "{{input_image}}" marks the LoadImage input, "{{restore_cond_pt}}"
+the cached prompt conditioning, and every SaveImage node's images are collected. The ImageScale (reference) and
+EmptyFlux2LatentImage (output) sizes are set per source: the reference must be a multiple of 32 on both axes with the
+exact source aspect, or ID4.6 stretches the picture (s17 notes). The server is started on demand (nice 19, --listen 127.0.0.1) and left up
 between segments; stop ends it so the runner can give the VRAM back when it pauses"""
 
 import argparse
 import json
+import math
 import os
 import signal
 import subprocess
@@ -23,6 +26,43 @@ from pathlib import Path
 from .. import paths
 
 MARK = "{{input_image}}"
+COND = "{{restore_cond_pt}}"
+DEFAULT_WORKFLOW = Path(__file__).parent.parent / "workflows" / "id46_restore.json"
+
+
+def ref_size(w: int, h: int, max_px=1_330_000) -> tuple[int, int]:
+    """Largest reference with both sides multiples of 32 and the exact source aspect; 1280x720 -> 1536x864"""
+    g = math.gcd(w, h)
+    aw, ah = w // g, h // g
+    step = math.lcm(32 // math.gcd(aw, 32), 32 // math.gcd(ah, 32))
+    k = step * math.floor(math.sqrt(max_px / (aw * ah)) / step)
+    if k > 0 and aw * k * ah * k >= 700_000:
+        return aw * k, ah * k
+    # no exact pair in range: the multiples of 32 near 1.2 MP with the smallest aspect error
+    pairs = ((round(hh * w / h / 32) * 32, hh) for hh in range(512, 1248, 32))
+    pairs = [(pw, ph) for pw, ph in pairs if 900_000 <= pw * ph <= max_px]
+    return min(pairs, key=lambda p: abs(p[0] / p[1] - w / h))
+
+
+def out_size(w: int, h: int, height: int) -> tuple[int, int]:
+    """Output latent size: the target height, width by aspect, both multiples of 16"""
+    return round(w * height / h / 16) * 16, round(height / 16) * 16
+
+
+def prepare(graph: dict, w: int, h: int, height: int, cond: str) -> dict:
+    rw, rh = ref_size(w, h)
+    ow, oh = out_size(w, h, height)
+    g = json.loads(json.dumps(graph))
+    for node in g.values():
+        ins = node.get("inputs", {})
+        if node.get("class_type") == "ImageScale":
+            ins["width"], ins["height"] = rw, rh
+        elif node.get("class_type") == "EmptyFlux2LatentImage":
+            ins["width"], ins["height"] = ow, oh
+        for k, v in ins.items():
+            if v == COND:
+                ins[k] = cond
+    return g
 
 
 def _pidfile() -> Path:
@@ -134,10 +174,8 @@ def render(api: str, graph: dict, png: Path, out: Path, timeout_s=900):
     raise SystemExit(f"ComfyUI timed out on {png.name}")
 
 
-def run(a):
-    graph = json.loads(Path(a.workflow).read_text())
-    ensure_server(a.api, a.comfyui, a.comfy_python)
-    fps = subprocess.check_output(
+def _probe(src: str) -> tuple[int, int, str]:
+    out = subprocess.check_output(
         [
             "ffprobe",
             "-v",
@@ -145,13 +183,37 @@ def run(a):
             "-select_streams",
             "v:0",
             "-show_entries",
-            "stream=r_frame_rate",
+            "stream=width,height,r_frame_rate",
             "-of",
             "csv=p=0",
-            a.src,
+            src,
         ],
         text=True,
     ).strip()
+    w, h, fps = out.split(",")[:3]
+    return int(w), int(h), fps
+
+
+def still(src: str, ts: str, out: Path, height: int, api: str, workflow: str, cond: str, comfyui=None, python=None):
+    """One frame at ts (seconds or hh:mm:ss) through ID4.6 to a PNG; returns seconds spent in ComfyUI"""
+    w, h, _ = _probe(src)
+    graph = prepare(json.loads(Path(workflow or DEFAULT_WORKFLOW).read_text()), w, h, height, cond)
+    ensure_server(api, comfyui, python)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="hx-refine-still-", dir=out.parent) as d:
+        png = Path(d, "frame.png")
+        subprocess.run(
+            ["ffmpeg", "-v", "error", "-nostdin", "-ss", str(ts), "-i", src, "-frames:v", "1", str(png)], check=True
+        )
+        t0 = time.time()
+        render(api, graph, png, out)
+        return time.time() - t0
+
+
+def run(a):
+    w, h, fps = _probe(a.src)
+    graph = prepare(json.loads(Path(a.workflow or DEFAULT_WORKFLOW).read_text()), w, h, a.height, a.cond)
+    ensure_server(a.api, a.comfyui, a.comfy_python)
     with tempfile.TemporaryDirectory(prefix="hx-refine-comfy-", dir=Path(a.dst).parent) as d:
         src_dir, out_dir = Path(d, "in"), Path(d, "out")
         src_dir.mkdir(), out_dir.mkdir()
@@ -186,7 +248,9 @@ def main(argv=None):
     r.add_argument("src")
     r.add_argument("dst")
     r.add_argument("--api", default="http://127.0.0.1:8717")
-    r.add_argument("--workflow", required=True)
+    r.add_argument("--workflow", default="")
+    r.add_argument("--height", type=int, default=1440)
+    r.add_argument("--cond", required=True, help="restore_cond.pt: the prompt encoded once (HXSaveCond)")
     r.add_argument("--comfyui")
     r.add_argument("--comfy_python")
     sub.add_parser("stop")
