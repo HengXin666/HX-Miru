@@ -22,10 +22,10 @@ import sys
 import time
 
 CHAINS = {
-    # src/core/VideoEnhance.cpp 的 Anime4K A (标准) 与 FSRCNNX
+    # src/core/VideoEnhance.cpp 的 Anime4K A (标准) 与真人链
     "anime": ["Anime4K_Clamp_Highlights.glsl", "Anime4K_Restore_CNN_M.glsl", "Anime4K_Upscale_CNN_x2_M.glsl",
               "Anime4K_AutoDownscalePre_x2.glsl", "Anime4K_AutoDownscalePre_x4.glsl", "Anime4K_Upscale_CNN_x2_S.glsl"],
-    "live": ["FSRCNNX_x2_8-0-4-1.glsl"],
+    "live": ["ArtCNN_C4F16_DS.glsl", "KrigBilateral.glsl"],
 }
 
 # mpv/client.h, mpv/render.h, mpv/render_gl.h

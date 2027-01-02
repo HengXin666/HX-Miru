@@ -13,7 +13,7 @@
 namespace mitemite::enhance {
 
 enum class Preset { Off, Anime, Live };
-// 高 swaps Anime4K's fast CNNs for the VL ones (about 3x the GPU time); FSRCNNX has a single level
+// 高 swaps Anime4K's fast CNNs for the VL ones (about 3x the GPU time); the live chain has a single level
 enum class Level { Standard, High };
 
 using Options = QList<std::pair<QByteArray, QByteArray>>;
@@ -45,7 +45,7 @@ QString describe(Preset preset, Level level, const Target &target);
 
 // How far the picture is scaled up at most: fullscreen on this screen, or the zoomed view when that is larger
 double upscale(const Target &target);
-// Below this the presets set nothing: scaled up less, there is nothing to reconstruct
+// Below this Anime4K sets nothing: scaled up less, there is nothing to reconstruct. Live runs at any upscale over 1
 inline constexpr double kNativeBelow = 1.2;
 
 // Shaders the player writes per view around a preset's chain. mpv caches a shader file by its path, so the name
@@ -55,11 +55,12 @@ struct Shader
     QString fileName;
     QByteArray text;
 };
-// The plane the chain works on: Anime4K hooks MAIN (RGB), FSRCNNX LUMA (before planes are merged)
+// The plane the comparison splits: Anime4K hooks MAIN (RGB), live ArtCNN LUMA (before planes are merged; its
+// KrigBilateral chroma runs on both halves)
 QByteArray hookOf(Preset preset);
 // Keeps the decoded frame's rectangle crop (storage pixels, the frame's aspect) at NATIVE, before the chain: every
 // pass after works on it alone, and mpv takes it for the whole frame (zoom and pan go through crop::compensate).
-// Anime4K only (FSRCNNX runs on the luma plane, before NATIVE)
+// Anime4K only (the live chain runs on the luma and chroma planes, before NATIVE)
 Shader cropShader(QRect crop);
 // Saves the hooked plane before the chain as MITEMITE_ORIG, for the comparison
 Shader saveOriginal(Preset preset);
@@ -72,7 +73,8 @@ Shader mixShader(Preset preset, double split, bool originalLeft);
 // stock lines see the whole frame against a window-sized OUTPUT, so Anime4K's AutoDownscalePre squeezes its x2
 // result back to the window before mpv blows the visible part up again with its plain scaler. pixelAspect is the
 // video's (display over storage aspect, 1 for square pixels): AutoDownscalePre's two-axis test only fits mpv's
-// 32-term limit as a test on the width's scale, with the height's bounds moved over by it
+// 32-term limit as a test on the width's scale, with the height's bounds moved over by it. A WHEN line without
+// OUTPUT compares planes and is kept
 QByteArray followView(const QByteArray &glsl, double pixelAspect = 1);
 // Terms in a //!WHEN, //!WIDTH or //!HEIGHT line's expression; mpv 0.40 takes at most kMaxExpression
 int expressionSize(const QByteArray &line);
