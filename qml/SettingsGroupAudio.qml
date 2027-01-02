@@ -17,11 +17,10 @@ SettingsSection {
     readonly property string current: rev < 0 ? "" : App.effectFor(kind, "audioFx")
     readonly property string shown: current === "off" ? (rev < 0 ? "" : App.effectLastOn(kind, "audioFx")) : current
 
-    Card {
+    SettingsGroup {
         title: "按视频种类"
         KindPicker { kind: group.kind; onPicked: k => group.kind = k }
         SettingRow {
-            divider: true
             title: "音效"
             text: "番剧: 对白更清楚, 响度缓慢拉平; 真人: 人声增强; 环绕: 多声道片源在耳机里虚拟环绕. 关掉即原声"
             SegmentedControl {

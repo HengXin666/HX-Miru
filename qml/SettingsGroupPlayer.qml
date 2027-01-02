@@ -8,7 +8,7 @@ SettingsSection {
     iconName: "play"
     order: 30
 
-    Card {
+    SettingsGroup {
         SettingRow {
             title: "窗口贴合视频尺寸"
             text: "每个视频按它的尺寸开窗口 (最多占屏幕 90%), 像 mpv 和 IINA"

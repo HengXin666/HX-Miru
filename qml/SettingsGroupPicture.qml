@@ -21,11 +21,10 @@ SettingsSection {
     function index(setting, v) { return Math.max(0, Fx.choices[setting].findIndex(c => c.value === v)); }
     function setSwitch(setting, on) { App.setEffectFor(kind, setting, on ? App.effectLastOn(kind, setting) : "off"); }
 
-    Card {
+    SettingsGroup {
         title: "按视频种类"
         KindPicker { kind: group.kind; onPicked: k => group.kind = k }
         SettingRow {
-            divider: true
             title: "补帧"
             text: App.interpolationBuilt ? "RIFE 实时补帧. 2x 翻倍帧率, 满帧补到屏幕刷新率; 显卡跟不上时自动降档"
                                          : "此版本不含补帧 (libmpv 没带 VapourSynth)"
@@ -43,7 +42,6 @@ SettingsSection {
             }
         }
         SettingRow {
-            divider: true
             title: "画质增强"
             text: "番剧: Anime4K, 线条锐利; 真人: ArtCNN 放大并压块边, KrigBilateral 放大色度. 番剧在画面放大不到 1.2 倍, 真人在没有放大 (全屏或 Ctrl+= 缩放后) 时不跑; 番剧放大局部时只算看得见的部分"
             SegmentedControl {
@@ -68,7 +66,7 @@ SettingsSection {
             }
         }
     }
-    Card {
+    SettingsGroup {
         title: "对比"
         SettingRow {
             title: "打开播放器时进入对比"
@@ -76,7 +74,7 @@ SettingsSection {
             ToggleSwitch { checked: App.compareDefault; onToggled: App.compareDefault = checked }
         }
     }
-    Card {
+    SettingsGroup {
         title: "所有视频"
         SettingRow {
             title: "硬件解码"

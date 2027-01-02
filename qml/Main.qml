@@ -19,7 +19,7 @@ AppWindow {
     property alias recent: recent
     property alias settings: settings
     property alias classify: classify
-    property alias commandPalette: commandPalette
+    property alias actionPalette: actionPalette
     readonly property var player: playerLoader.item
     property point shotHover: Qt.point(-1, -1) // the shooter moves the pointer here (hover shots)
     property var shotUpdater: null // the shooter's stand-in for Updater (a source build has nothing to offer)
@@ -225,24 +225,27 @@ AppWindow {
     showTitleBar: !fullscreen && mode !== "player"
     toastPosition: mode === "player" ? "top" : "bottom"
     titleLeading: [
-        IconButton { iconName: "arrow-left"; visible: win.mode === "viewer"; tip: "返回文件夹 (Esc)"; onClicked: win.showGrid() },
-        IconButton { iconName: "arrow-left"; visible: win.mode === "settings"; tip: "返回 (Esc)"; onClicked: win.closeSettings() },
-        IconButton { iconName: "arrow-up"; visible: win.mode === "grid" && App.parentDir(dir.folder) !== ""; tip: "上一级 (Backspace)"; onClicked: win.goUp() }
+        TitleBarButton { iconName: "arrow-left"; visible: win.mode === "viewer"; tip: "返回文件夹 (Esc)"; onClicked: win.showGrid() },
+        TitleBarButton { iconName: "arrow-left"; visible: win.mode === "settings"; tip: "返回 (Esc)"; onClicked: win.closeSettings() },
+        TitleBarButton { iconName: "arrow-up"; visible: win.mode === "grid" && App.parentDir(dir.folder) !== ""; tip: "上一级 (Backspace)"; onClicked: win.goUp() }
     ]
     titleActions: [
-        IconButton { iconName: "info"; visible: win.mode === "viewer"; active: viewer.infoShown; tip: "信息 (I)"; onClicked: viewer.infoShown = !viewer.infoShown },
-        IconButton { iconName: "layout-dashboard"; visible: dir.folder !== ""; active: win.mode === "grid"; tip: "网格 (Enter)"; onClicked: win.mode === "grid" && viewer.path ? win.showImage(viewer.path) : win.showGrid() },
-        IconButton { iconName: "house"; visible: win.mode !== "settings"; tip: "主页 (Alt+Home)"; onClicked: win.goHome() },
-        IconButton { iconName: "clock"; active: win.mode === "recent"; tip: "最近播放"; onClicked: win.showRecent() },
-        IconButton {
+        TitleBarButton { iconName: "info"; visible: win.mode === "viewer"; active: viewer.infoShown; tip: "信息 (I)"; onClicked: viewer.infoShown = !viewer.infoShown },
+        TitleBarButton { iconName: "layout-dashboard"; visible: dir.folder !== ""; active: win.mode === "grid"; tip: "网格 (Enter)"; onClicked: win.mode === "grid" && viewer.path ? win.showImage(viewer.path) : win.showGrid() },
+        TitleBarButton { iconName: "house"; visible: win.mode !== "settings"; tip: "主页 (Alt+Home)"; onClicked: win.goHome() },
+        TitleBarButton { iconName: "clock"; active: win.mode === "recent"; tip: "最近播放"; onClicked: win.showRecent() },
+        TitleBarButton {
             iconName: "library"; visible: App.animeEnabled; active: win.mode === "anime"
             tip: App.animeReady ? "番剧" : "番剧 (还没设目录)"; onClicked: win.showAnime()
         },
-        IconButton { iconName: "settings"; active: win.mode === "settings"; tip: "设置 (Ctrl+,)"; onClicked: win.mode === "settings" ? win.closeSettings() : win.openSettings() },
-        IconButton { iconName: Theme.dark ? "sun" : "moon"; tip: Theme.dark ? "亮色" : "暗色"; onClicked: App.theme = Theme.dark ? "light" : "dark" }
+        TitleBarButton { iconName: "settings"; active: win.mode === "settings"; tip: "设置 (Ctrl+,)"; onClicked: win.mode === "settings" ? win.closeSettings() : win.openSettings() },
+        TitleBarButton { iconName: Theme.dark ? "sun" : "moon"; tip: Theme.dark ? "亮色" : "暗色"; onClicked: App.theme = Theme.dark ? "light" : "dark" }
     ]
 
     Component.onCompleted: {
+        // 设置 → 外观 (ThemeEditor: preset, material, accent, density) is kept by the theme engine; screenshots use the
+        // defaults and save nothing
+        Theme.engine.persistent = !App.shooting;
         Theme.mode = App.theme;
         if (!App.shooting)
             restoreGeometry();
@@ -350,8 +353,9 @@ AppWindow {
             onVideoSizeKnown: size => win.fitToVideo(size)
         }
     }
-    // 有新版 / 下载中 / 重启生效, floating over the top of the page; never over the player
-    Rectangle {
+    // 有新版 / 下载中 / 重启生效, floating over the top of the page on HX-UI-Qt's floating surface (liquid glass under
+    // the Liquid Glass material); never over the player
+    PopupSurface {
         anchors.top: parent.top
         anchors.topMargin: Theme.space3
         anchors.horizontalCenter: parent.horizontalCenter
@@ -359,13 +363,14 @@ AppWindow {
         height: banner.implicitHeight
         visible: banner.shown && win.mode !== "player" // not banner.visible: that is false while this is hidden
         radius: Theme.radiusLg
-        color: Theme.card
-        border.color: Theme.border
+        elevation: 1
+        liquid: true
         UpdateBanner {
             id: banner
             anchors.left: parent.left
             anchors.right: parent.right
             radius: Theme.radiusLg
+            color: "transparent"
             updater: win.shotUpdater || Updater
             onNotesRequested: win.showReleaseNotes(1)
         }
@@ -397,12 +402,31 @@ AppWindow {
     Shots { id: shots; win: win }
 
     PlayerActions { pane: win.player }
-    CommandPalette { id: commandPalette }
+    // 命令面板: HX-UI-Qt's CommandPalette over the action table (Actions): the actions that can run on this page, by
+    // group, each with its keys as keycaps; fuzzy search over title, group, id and keys. AppWindow's own Ctrl+K opens it
+    // (commandPaletteRequested), the window.palette action Ctrl+Shift+P
+    CommandPalette {
+        id: actionPalette
+        placeholderText: "搜索动作: 截图, 字幕, 全屏, 倍速…"
+        function show(text) {
+            model = Actions.entries.filter(a => a.enabled && a.id !== "window.palette").map(a => ({
+                group: a.group,
+                title: a.title,
+                icon: a.checkable ? (a.checked ? "check" : "") : a.iconName,
+                shortcut: a.keys.length ? a.keys[0] : "",
+                keywords: a.id + " " + a.keys.join(" "),
+                // after the palette has closed, so the action sees the page without it
+                action: () => Qt.callLater(() => Actions.trigger(a.id))
+            }));
+            open(text || "");
+        }
+    }
+    onCommandPaletteRequested: if (!classify.opened && !actionPalette.opened) actionPalette.show()
     component WinAction: AppAction { group: "窗口" }
     readonly property list<string> pageScopes: ["grid", "viewer", "anime", "recent", "settings"]
     WinAction {
-        actionId: "window.palette"; title: "命令面板"; iconName: "search"; defaultKeys: ["Ctrl+Shift+P", "Ctrl+K"]
-        enabled: !classify.opened && !commandPalette.opened; onActivated: commandPalette.show()
+        actionId: "window.palette"; title: "命令面板"; iconName: "search"; defaultKeys: ["Ctrl+Shift+P"] // Ctrl+K: AppWindow's
+        enabled: !classify.opened && !actionPalette.opened; onActivated: actionPalette.show()
     }
     WinAction {
         actionId: "window.openFile"; title: "打开文件…"; iconName: "folder-open"; defaultKeys: ["Ctrl+O"]

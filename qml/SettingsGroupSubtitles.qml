@@ -10,7 +10,7 @@ import HxMiteMite.App
 SettingsSection {
     id: group
     title: "字幕与音轨"
-    subtitle: "字幕大小和位置对所有视频生效; 延迟跟着视频走, 播放时在底栏设置里精调"
+    description: "字幕大小和位置对所有视频生效; 延迟跟着视频走, 播放时在底栏设置里精调"
     iconName: "captions"
     order: 31
 
@@ -33,7 +33,7 @@ SettingsSection {
         Button { size: "sm"; iconName: "plus"; tip: "增大"; onClicked: stepper.step(1) }
     }
 
-    Card {
+    SettingsGroup {
         title: "字幕样式"
         SettingRow {
             title: "字号"
@@ -44,7 +44,6 @@ SettingsSection {
             }
         }
         SettingRow {
-            divider: true
             title: "垂直位置"
             text: "按画面高度的百分比上移; 底栏出现时字幕仍会再让开它. 播放时 R 上移, Shift+R 下移"
             Stepper {
@@ -53,7 +52,6 @@ SettingsSection {
             }
         }
         SettingRow {
-            divider: true
             title: "复位"
             text: "字号 100%, 位置默认; 播放中按 Shift+Backspace 连当前视频的字幕延迟一起复位"
             Button {
@@ -64,7 +62,7 @@ SettingsSection {
             }
         }
     }
-    Card {
+    SettingsGroup {
         title: "外挂字幕与音轨"
         SettingRow {
             title: "自动加载"
@@ -73,7 +71,7 @@ SettingsSection {
                 + "也可以把字幕或音轨文件拖进播放窗口"
         }
     }
-    Card {
+    SettingsGroup {
         title: "按番剧记住"
         SettingRow {
             title: "记住每部番的音轨和字幕"
@@ -81,7 +79,6 @@ SettingsSection {
             ToggleSwitch { checked: App.rememberSeries; onToggled: App.rememberSeries = checked }
         }
         SettingRow {
-            divider: true
             title: "清除记住的设置"
             text: "所有番剧回到默认的音轨和字幕; 正在播放的这一集不受影响"
             Button {

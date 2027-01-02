@@ -7,18 +7,17 @@ import HxMiteMite.App
 
 SettingsSection {
     title: "番剧"
-    subtitle: "按目录整理的番剧架: 封面, 集数, 接着看"
+    description: "按目录整理的番剧架: 封面, 集数, 接着看"
     iconName: "library"
     order: 40
 
-    Card {
+    SettingsGroup {
         SettingRow {
             title: "显示番剧入口"
             text: "关掉后标题栏没有番剧按钮, 也不会当主页"
             ToggleSwitch { checked: App.animeEnabled; onToggled: App.animeEnabled = checked }
         }
         SettingRow {
-            divider: true
             enabled: App.animeEnabled
             opacity: enabled ? 1 : 0.5
             title: "番剧目录"

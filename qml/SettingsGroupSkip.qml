@@ -12,7 +12,7 @@ SettingsSection {
     readonly property var modes: ["skip", "ask", "off"]
     readonly property var modeTexts: ["自动跳过", "询问", "不处理"]
 
-    Card {
+    SettingsGroup {
         SettingRow {
             title: "片头"
             text: "章节名是 OP, Opening, 片头等, 或在播放器设置里给本番标过片头。询问: 右下角显示「跳过片头」"
@@ -23,7 +23,6 @@ SettingsSection {
             }
         }
         SettingRow {
-            divider: true
             title: "片尾"
             text: "章节名是 ED, Ending, Credits, 片尾等, 或标过片尾。跳过结尾的片尾时直接放下一集"
             SegmentedControl {
