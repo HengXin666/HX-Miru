@@ -204,48 +204,47 @@ int MpvCore::interpolationMultiplier() const
 
 void MpvCore::resetInterpolation()
 {
+    m_interpPoll.cancel();
     m_interpRung = 0;
     m_interpNote.clear();
     m_governor.restart();
 }
 
-// Once a second while 补帧 runs: two bad windows after the warm-up and it goes down a rung
+// Once a second while 补帧 runs: two bad windows after the warm-up and it goes down a rung. The readings are async
+// gets answered on the event path, so the GUI thread never waits on mpv's core
 void MpvCore::sampleInterpolation()
 {
-    const int multiplier = interpolationMultiplier();
-    if (!m_handle || multiplier == 0)
+    if (!m_handle || interpolationMultiplier() == 0 || m_interpPoll.busy())
         return;
-    mpv_handle *h = m_handle.get();
-    const auto i64 = [h](const char *name) {
-        int64_t v = 0;
-        mpv_get_property(h, name, MPV_FORMAT_INT64, &v);
-        return qint64(v);
-    };
-    const auto flag = [h](const char *name) {
-        int v = 0;
-        mpv_get_property(h, name, MPV_FORMAT_FLAG, &v);
-        return v != 0;
-    };
-    double avsync = 0;
-    mpv_get_property(h, "avsync", MPV_FORMAT_DOUBLE, &avsync);
-    interp::Sample s;
-    s.time = m_clock.elapsed() / 1000.0;
-    s.drops = i64("frame-drop-count") + i64("decoder-frame-drop-count");
-    s.avsync = avsync;
-    s.playing = !m_path.isEmpty() && !flag("pause") && !flag("seeking") && !flag("paused-for-cache") && !m_eof;
-    double vfFps = 0;
-    mpv_get_property(h, "estimated-vf-fps", MPV_FORMAT_DOUBLE, &vfFps);
-    if (std::lround(vfFps) != std::lround(m_readback.vfFps)) {
-        m_readback.vfFps = vfFps;
+    m_interpPoll.begin(m_clock.elapsed() / 1000.0);
+    for (int f = 0; f < interp::Poll::kFields; ++f) {
+        const auto field = interp::Poll::Field(f);
+        const bool count = field == interp::Poll::Drops || field == interp::Poll::DecoderDrops;
+        const bool flag = field == interp::Poll::Seeking || field == interp::Poll::PausedForCache;
+        const mpv_format format = count ? MPV_FORMAT_INT64 : flag ? MPV_FORMAT_FLAG : MPV_FORMAT_DOUBLE;
+        if (mpv_get_property_async(m_handle.get(), kInterpReply + f, interp::Poll::name(field), format) < 0 &&
+            m_interpPoll.reply(f, std::nullopt))
+            finishInterpolationSample();
+    }
+}
+
+void MpvCore::finishInterpolationSample()
+{
+    const int multiplier = interpolationMultiplier();
+    if (multiplier == 0)
+        return;
+    if (std::lround(m_interpPoll.vfFps()) != std::lround(m_readback.vfFps)) {
+        m_readback.vfFps = m_interpPoll.vfFps();
         updateEffects();
     }
     const double fps = (m_enhanceTarget.sourceFps > 0 ? m_enhanceTarget.sourceFps : 24.0) * multiplier;
-    if (m_governor.overloaded(s, fps))
+    if (m_governor.overloaded(m_interpPoll.sample(!m_path.isEmpty(), m_paused, m_eof), fps))
         stepDownInterpolation(QStringLiteral("显卡跟不上"));
 }
 
 void MpvCore::stepDownInterpolation(const QString &reason)
 {
+    m_interpPoll.cancel();
     ++m_interpRung;
     m_interpNote = reason;
     applyEnhance();
@@ -309,6 +308,7 @@ bool MpvCore::applyEnhance()
         }
     } else {
         m_interpTimer.stop();
+        m_interpPoll.cancel();
         m_readback.vfFps = 0;
     }
     m_interpModel = interp::modelLabel(model);
