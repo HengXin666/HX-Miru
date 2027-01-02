@@ -48,7 +48,7 @@ class MiteMiteApp : public QObject
     Q_PROPERTY(bool recordHistory READ recordHistory WRITE setRecordHistory NOTIFY settingsChanged)
     // 对比 (original vs enhanced at a draggable line) is on when the player opens
     Q_PROPERTY(bool compareDefault READ compareDefault WRITE setCompareDefault NOTIFY settingsChanged)
-    // 真人预设放大用 NVIDIA RTX VSR (off by default); rtxVsrStatus: downloading, checking, ready or why not
+    // 真人预设放大用 NVIDIA RTX VSR (on by default; needs an NVIDIA GPU); rtxVsrStatus: downloading, checking, ready or why not
     Q_PROPERTY(bool rtxVsr READ rtxVsr WRITE setRtxVsr NOTIFY settingsChanged)
     Q_PROPERTY(QString rtxVsrStatus READ rtxVsrStatus NOTIFY rtxVsrStatusChanged)
     // 长按倍速: the speed a held → or long press starts at, one of SpeedHold::gears()

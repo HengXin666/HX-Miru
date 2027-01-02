@@ -180,6 +180,9 @@ void Runtime::start()
         return set(State::Downloading);
     if (!m_bundle)
         return set(State::Failed, QStringLiteral("此版本不含 RTX VSR"));
+    // on by default: without the NVIDIA driver nothing is downloaded
+    if (!QFileInfo::exists(QStringLiteral("/proc/driver/nvidia/version")))
+        return set(State::Failed, QStringLiteral("没有 NVIDIA 显卡驱动"));
     if (installed(cacheDir()))
         return check();
     download();

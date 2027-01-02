@@ -365,7 +365,7 @@ void MiteMiteApp::setCompareDefault(bool on)
 
 bool MiteMiteApp::rtxVsr() const
 {
-    return m_settings.value(QStringLiteral("player/rtxVsr"), false).toBool();
+    return m_settings.value(QStringLiteral("player/rtxVsr"), true).toBool();
 }
 
 void MiteMiteApp::setRtxVsr(bool on)
