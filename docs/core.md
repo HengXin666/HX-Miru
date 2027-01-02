@@ -63,6 +63,8 @@ cmake -S . -B /tmp/mb -G Ninja && ninja -C /tmp/mb && ctest --test-dir /tmp/mb
 /tmp/mb/bench/decode_bench 30   # 首次在 /tmp/mitemite-bench 生成 30 张 8000×6000 大图
 ```
 
+打开视频要多久 (#81): `HX_MITEMITE_TRACE_OPEN=1` 让播放器把每个阶段 (Qt 起来, 播放页建好, 窗口第一帧, render context, loadfile, 第一帧, 设着色器链, 第一张增强帧) 以 `open-trace <进程启动后毫秒> <阶段>` 打到 stdout; `hx-mitemite --bench-open <视频>` 打开它, 等到增强帧 (或第一帧后 3 秒) 退出. 没有显示器时 `QT_QPA_PLATFORM=offscreen` 也能跑到窗口第一帧 (没有 OpenGL, 之后的阶段不出). mpv 那一段用 `bench/open_bench.py` 在解开的 AppImage 里单独测: libmpv 渲染 API 画进 NVIDIA 的 EGL device (不开窗口, 不出声), 分 `--apply late|async|early|after` 比较着色器链什么时候设
+
 容器内 (aarch64 2 核, libvips 8.16, mpv 0.40) 的一次结果, 30 张共 861 MB, JPEG 约 28 MB, PNG 约 41 MB, 目标 2560×1440:
 
 | 测量 (ms) | n | 中位 | p95 | 最大 |

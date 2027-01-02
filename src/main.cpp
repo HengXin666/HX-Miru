@@ -4,7 +4,8 @@
 //   --screenshot-all          in dark and light to DIR/<theme>-<NN>-<name>.png, then quit
 //   --shot-data DIR           fixtures for the shots (scripts/shot-data.sh makes them)
 //   --bench-switch DIR        hold → through the images of DIR and print time to first pixels and to sharp
-//   --bench-open PATH         from a cold thumbnail cache: time to the first image and to every visible thumbnail
+//   --bench-open PATH         from a cold thumbnail cache: time to the first image and to every visible thumbnail;
+//                             a video prints the open trace (HX_MITEMITE_TRACE_OPEN, src/core/OpenTrace.h)
 //   --new-window              do not hand the file to a running HX-MiteMite
 //   --self-test [file...]     check QML, libvips and libmpv on the given images and videos without a window, then quit
 #include "DesktopBus.h"
