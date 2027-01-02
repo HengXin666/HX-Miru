@@ -39,6 +39,9 @@ BUILTIN = [
         ],
         defaults={"height": "1080"},
         targets=("720", "1080", "1440"),
+        tier="fast",
+        label="参考 (lanczos)",
+        priority=0,
     ),
     Backend(
         name="vsr",
@@ -61,6 +64,9 @@ BUILTIN = [
         targets=("1080", "1440"),
         est_fps="see README (4080 Laptop)",
         env="gpu",
+        tier="fast",
+        label="RTX VSR",
+        priority=90,
     ),
     Backend(
         name="span",
@@ -84,6 +90,9 @@ BUILTIN = [
         targets=("1440",),
         est_fps="see README (4080 Laptop)",
         env="gpu",
+        tier="fast",
+        label="SPAN (TensorRT)",
+        priority=80,
     ),
     Backend(
         name="rife60",
@@ -155,6 +164,8 @@ BUILTIN = [
         kind="still",
         targets=("1080", "1440"),
         est_fps="0.05 (18-22 s a frame at 1440p, 45 s at 4K)",
+        tier="still",
+        label="ID4.6 Restore",
     ),
     Backend(
         name="seedvr2",
@@ -190,5 +201,7 @@ BUILTIN = [
         key_params=("height", "batch_size", "temporal_overlap"),
         targets=("1080", "1440"),
         out_ext=".mp4",
+        tier="quality",
+        label="SeedVR2-3B",
     ),
 ]

@@ -44,6 +44,12 @@ class Backend:
     est_fps: str = ""
     # the runtime env (hx_refine.envs) that hx-refine install <name> sets up, when the backend has one
     env: str | None = None
+    # the preset the page puts it under (fast | quality | still; "" none); the highest priority ready backend of a
+    # tier is its default; supports names the targets it takes (height, fps)
+    tier: str = ""
+    label: str = ""
+    priority: int = 50
+    supports: tuple[str, ...] = ("height",)
 
     def settings(self, params: dict) -> dict:
         s = {
@@ -98,6 +104,14 @@ class Backend:
             "installed": installed,
             "message": message,
             "install": self.env or self.model,
+            "label": self.label or self.name,
+            "tier": self.tier,
+            "priority": self.priority,
+            "supports": list(self.supports),
+            "uses_gpu": self.uses_gpu,
+            "model": self.model,
+            "ready": installed,
+            "reason": message or None,
         }
 
     def identity(self, params: dict) -> str:
@@ -156,15 +170,19 @@ def registry() -> dict[str, Backend]:
     for name, c in user_config().items():
         if "argv" in c:
             reg[name] = Backend(
-                name,
-                list(c["argv"]),
-                bool(c.get("uses_gpu")),
-                c.get("model"),
-                dict(c.get("defaults", {})),
-                c.get("close"),
-                tuple(c.get("key_params", ("height",))),
-                c.get("about", "user backend"),
-                c.get("out_ext", ".mkv"),
+                name=name,
+                argv=list(c["argv"]),
+                uses_gpu=bool(c.get("uses_gpu")),
+                model=c.get("model"),
+                defaults=dict(c.get("defaults", {})),
+                close_argv=c.get("close"),
+                key_params=tuple(c.get("key_params", ("height",))),
+                about=c.get("about", "user backend"),
+                out_ext=c.get("out_ext", ".mkv"),
+                tier=c.get("tier", ""),
+                label=c.get("label", ""),
+                priority=int(c.get("priority", 50)),
+                supports=tuple(c.get("supports", ("height",))),
             )
     return reg
 
