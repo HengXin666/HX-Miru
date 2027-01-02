@@ -10,8 +10,10 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 #include <mutex>
 #include <string>
+#include <utility>
 
 namespace mitemite::interp {
 
@@ -200,6 +202,46 @@ bool Governor::overloaded(const Sample &s, double outputFps)
         return false;
     m_started = false; // the next rung warms up from scratch
     return true;
+}
+
+const char *Poll::name(Field field)
+{
+    static constexpr const char *kNames[kFields] = {"frame-drop-count", "decoder-frame-drop-count", "avsync",
+                                                    "seeking",          "paused-for-cache",         "estimated-vf-fps"};
+    return kNames[field];
+}
+
+void Poll::begin(double time)
+{
+    m_pending = kFields;
+    m_stale = false;
+    m_time = time;
+    std::fill(std::begin(m_values), std::end(m_values), 0.0);
+}
+
+void Poll::cancel()
+{
+    m_stale = busy();
+}
+
+bool Poll::reply(int field, std::optional<double> value)
+{
+    if (!busy() || field < 0 || field >= kFields)
+        return false;
+    m_values[field] = value.value_or(0.0);
+    if (--m_pending > 0)
+        return false;
+    return !std::exchange(m_stale, false);
+}
+
+Sample Poll::sample(bool hasFile, bool paused, bool eof) const
+{
+    Sample s;
+    s.time = m_time;
+    s.drops = qint64(m_values[Drops]) + qint64(m_values[DecoderDrops]);
+    s.avsync = m_values[Avsync];
+    s.playing = hasFile && !paused && m_values[Seeking] == 0 && m_values[PausedForCache] == 0 && !eof;
+    return s;
 }
 
 } // namespace mitemite::interp

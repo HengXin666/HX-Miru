@@ -98,4 +98,28 @@ private:
     int m_bad = 0;
 };
 
+// One governor sample asked of mpv without waiting: each reading goes out as an async get, the replies come back on
+// the event path in any order, and the sample is whole once the last one is in
+class Poll
+{
+public:
+    enum Field { Drops, DecoderDrops, Avsync, Seeking, PausedForCache, VfFps, kFields };
+    static const char *name(Field field); // the mpv property
+
+    bool busy() const { return m_pending > 0; }
+    void begin(double time); // a new round; false readings and zeros until their replies come
+    void cancel();           // the round in flight (if any) gives no sample
+    // a reply, no value when mpv could not read it; true when it completed a round that was not cancelled
+    bool reply(int field, std::optional<double> value);
+    // the sample of the last complete round; playing also needs what the player observes itself
+    Sample sample(bool hasFile, bool paused, bool eof) const;
+    double vfFps() const { return m_values[VfFps]; }
+
+private:
+    int m_pending = 0;
+    bool m_stale = false;
+    double m_time = 0;
+    double m_values[kFields] = {};
+};
+
 } // namespace mitemite::interp

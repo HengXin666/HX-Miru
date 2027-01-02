@@ -282,6 +282,51 @@ private slots:
         QCOMPARE(interp::ladder(Mode::Display, 60, 60), QList<int>({2})); // never below 2x once asked for
         QCOMPARE(interp::ladder(Mode::Display, 0, 144), QList<int>({2}));  // frame rate not known yet
     }
+    // The governor's readings come back as async replies in any order; a round is a sample only once all are in,
+    // and a round cancelled by a new rung or mode gives none
+    void interpolationPollCollectsReplies()
+    {
+        using interp::Poll;
+        Poll poll;
+        QVERIFY(!poll.busy());
+        QVERIFY(!poll.reply(Poll::Drops, 5)); // no round asked for
+        poll.begin(7.5);
+        QVERIFY(poll.busy());
+        const std::pair<Poll::Field, double> replies[] = {{Poll::VfFps, 47.95}, {Poll::Avsync, -0.05},
+                                                          {Poll::Seeking, 0},   {Poll::DecoderDrops, 2},
+                                                          {Poll::Drops, 3}};
+        for (const auto &[field, value] : replies)
+            QVERIFY(!poll.reply(field, value));
+        QVERIFY(poll.reply(Poll::PausedForCache, std::nullopt)); // an unreadable flag reads false
+        QVERIFY(!poll.busy());
+        const interp::Sample s = poll.sample(true, false, false);
+        QCOMPARE(s.time, 7.5);
+        QCOMPARE(s.drops, qint64(5));
+        QCOMPARE(s.avsync, -0.05);
+        QVERIFY(s.playing);
+        QCOMPARE(poll.vfFps(), 47.95);
+        QVERIFY(!poll.sample(true, true, false).playing);
+        QVERIFY(!poll.sample(false, false, false).playing);
+        QVERIFY(!poll.sample(true, false, true).playing);
+
+        poll.begin(8.5);
+        QVERIFY(!poll.reply(Poll::Seeking, 1));
+        for (int f = 0; f < Poll::kFields; ++f)
+            if (f != Poll::Seeking)
+                poll.reply(f, 0);
+        QVERIFY(!poll.sample(true, false, false).playing); // seeking
+
+        poll.begin(9.5);
+        poll.cancel();
+        for (int f = 0; f < Poll::kFields; ++f)
+            QVERIFY(!poll.reply(f, 1));
+        QVERIFY(!poll.busy());
+        poll.begin(10.5); // the next round counts again
+        for (int f = 0; f + 1 < Poll::kFields; ++f)
+            QVERIFY(!poll.reply(f, 0));
+        QVERIFY(poll.reply(Poll::kFields - 1, 0));
+        QVERIFY(!poll.reply(Poll::kFields, 0)); // not a field
+    }
     // The rungs the bench machine kept up with (docs/rife-bench.md): 4.6 runs 2x at 1080p and 3x at 720p, nothing
     // at 1440p or 4K; 4.25 lite does not keep up with 2x at 1080p, so a live-action 1080p video runs 4.6
     void interpolationTiersFollowTheBench()

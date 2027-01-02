@@ -281,6 +281,22 @@ void MpvCore::handleEvent(const mpv_event *ev)
             qWarning("mpv: cannot set %s: %s", enhance::kManaged[index], mpv_error_string(ev->error));
         break;
     }
+    case MPV_EVENT_GET_PROPERTY_REPLY: {
+        const auto *p = static_cast<const mpv_event_property *>(ev->data);
+        const quint64 field = ev->reply_userdata - kInterpReply;
+        if (ev->reply_userdata < kInterpReply || field >= interp::Poll::kFields)
+            break;
+        std::optional<double> value;
+        if (ev->error >= 0 && p->format == MPV_FORMAT_INT64)
+            value = double(*static_cast<const int64_t *>(p->data));
+        else if (ev->error >= 0 && p->format == MPV_FORMAT_FLAG)
+            value = *static_cast<const int *>(p->data);
+        else if (ev->error >= 0 && p->format == MPV_FORMAT_DOUBLE)
+            value = *static_cast<const double *>(p->data);
+        if (m_interpPoll.reply(int(field), value))
+            finishInterpolationSample();
+        break;
+    }
     case MPV_EVENT_START_FILE:
         m_lastErrorLog.clear();
         if (!m_error.isEmpty()) {

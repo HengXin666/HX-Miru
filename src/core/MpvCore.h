@@ -190,6 +190,8 @@ private:
     bool applyEnhance(); // true when enhanceInfo changed
     // reply_userdata of applyEnhance's sets: this plus the option's index in enhance::kManaged
     static constexpr quint64 kEnhanceReply = 1000;
+    // reply_userdata of sampleInterpolation's async gets: this plus the interp::Poll field
+    static constexpr quint64 kInterpReply = 2000;
     void viewMoved();    // applies a size or split change at most once per 60 ms
     // the chain as it runs: each shader rewritten to follow the view, with the crop and comparison shaders around it
     QByteArray localShaders(const QByteArray &chain);
@@ -201,6 +203,7 @@ private:
     bool updateAudioFxInfo(); // true when audioFxInfo changed
     void resetInterpolation();
     void sampleInterpolation();
+    void finishInterpolationSample();
     void stepDownInterpolation(const QString &reason);
     void updateEffects();
     void updateBanner();
@@ -252,6 +255,7 @@ private:
     QString m_interpNote; // why it is off or lower than asked
     QString m_interpInfo;
     interp::Governor m_governor;
+    interp::Poll m_interpPoll;
     QTimer m_interpTimer;
     QElapsedTimer m_clock;
     QString m_interpModel; // label of the model the running rung uses
